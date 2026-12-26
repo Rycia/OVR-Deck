@@ -391,7 +391,7 @@ partial class Deck {
         else Midi.StartProfiles(System.IO.Path.Combine(dataDir,"Profiles.xml"),System.IO.Path.GetFullPath(FileAt(@"..\..\Presets\Midi")));
         if(probe&&Array.IndexOf(Environment.GetCommandLineArgs(),"--startup")<0)settings.adaptive=0;
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"--safe")>=0){
-            settings.cap=probe?0:1;settings.filter=0;settings.reflections=settings.detail=settings.mesh=0;settings.resolution=1024;settings.aa=1;settings.shadows=0;settings.adaptive=0;
+            settings.cap=probe?0:1;settings.filter=0;settings.glow=settings.reflections=settings.detail=settings.mesh=0;settings.resolution=1024;settings.aa=1;settings.shadows=0;settings.adaptive=0;
         }
         if(!probe)LocalPlayer.Start(dataDir);
         OpenPanel();RefreshBudget();

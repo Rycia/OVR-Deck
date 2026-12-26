@@ -107,7 +107,7 @@ partial class Deck {
         public Booth(Action<int> output){
             send=output;
             foreach(Module m in modules)foreach(Part p in m.parts){p.slot=all.Count+1;all.Add(p);}
-            // Cap transforms share the existing constant buffer. Slot 58 holds meter levels, 60-63 are pointers.
+            // Cap transforms share the existing constant buffer. Slot 58 holds meter levels and glow enable, 60-63 are pointers.
             int last=all.Count;
             foreach(Part p in all)if(p.kind==Motion.Dial)p.inkSlot=++last;
             if(last>=58)throw new Exception("Control buffer full");

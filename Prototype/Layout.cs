@@ -57,11 +57,17 @@ partial class Deck {
         Text(g,hint,61,y+53,20,dim);
     }
     static void DynamicButton(Graphics g,int index,int y){
-        Button(g,190+index,1050,y,168,"Dynamic",(draft.adaptive&(1<<index))!=0);
+        Button(g,index==7?167:190+index,1050,y,168,"Dynamic",(draft.adaptive&(1<<index))!=0);
     }
     static void OptionsRow(Graphics g,int y,string name,string hint,int id,int active,params string[] labels){
-        Row(g,y,name,hint);
-        int bit=id==10?0:id==20?1:id==156?2:id==50?3:id==197?5:-1;
+        bool compact=tab==DashboardTab.Graphics&&graphicsPage==1;
+        if(compact){
+            Tile(g,new Rectangle(38,y,1204,89),card,12);
+            Text(g,name,60,y+9,25,Color.White,true);
+            Text(g,hint,61,y+45,20,dim);
+            y-=7;
+        }else Row(g,y,name,hint);
+        int bit=id==165?7:id==10?0:id==20?1:id==156?2:id==50?3:id==197?5:-1;
         int w=(bit>=0?630:816)/labels.Length;
         if(bit>=0)DynamicButton(g,bit,y+18);
         for(int i=0;i<labels.Length;i++)Button(g,id+i,410+w*i,y+18,w-8,labels[i],i==active);
@@ -91,23 +97,26 @@ partial class Deck {
                 Text(g,hints[k],x+24,y+94,22,dim);
                 bool selected=draft.resolution==new[]{1024,2048,0,4096}[k]&&draft.aa==new[]{1,1,2,4}[k]&&
                     draft.shadows==k&&draft.filter==(k==1?1:0)&&draft.cap==new[]{1,3,0,0}[k]&&
-                    draft.memory==new[]{1,2,0,4}[k]&&draft.adaptive==(k==0?0:127)&&draft.mesh==draft.detail&&draft.detail==(k<2?0:1)&&draft.reflections==draft.detail;
+                    draft.memory==new[]{1,2,0,4}[k]&&draft.adaptive==(k==0?0:255)&&draft.glow==draft.detail&&draft.mesh==draft.detail&&draft.detail==(k<2?0:1)&&draft.reflections==draft.detail;
                 Button(g,140+k,x+355,y+18,220,titles[k],selected);
             }
             Text(g,"Presets update the settings under Rendering and Performance.",48,571,23,dim);
+            Button(g,159,912,551,308,"2x MSAA + SMAA",draft.filter==2&&draft.aa==2);
             Button(g,96,42,662,290,"Low graphics");
             Text(g,"Recover at 1K and 30 FPS with shadows and antialiasing off.",362,679,23,dim);
         }else if(graphicsPage==1){
             OptionsRow(g,205,"Resolution per eye","Auto follows SteamVR",10,Array.IndexOf(sizes,draft.resolution),"Auto","1K","2K","3K","4K");
-            OptionsRow(g,316,"Multisampling","Geometry edges",20,Array.IndexOf(samples,draft.aa),"Off","2x","4x","8x");
-            OptionsRow(g,427,"Post AA","Applied after multisampling",156,draft.filter,"Off","FXAA","SMAA");
-            OptionsRow(g,538,"Shadows","Table and jog wheels",50,draft.shadows,"Off","Low","Medium","High");
-            Button(g,159,40,672,295,"2x MSAA + SMAA",draft.filter==2&&draft.aa==2);
-            Text(g,"Reflections",361,688,24,Color.White,true);
-            Button(g,161,533,672,142,"Off",draft.reflections==0);
-            Button(g,163,685,672,172,"Studio",draft.reflections==1);
-            Button(g,164,867,672,165,"Club",draft.reflections==2);
-            DynamicButton(g,4,672);
+            OptionsRow(g,301,"Multisampling","Geometry edges",20,Array.IndexOf(samples,draft.aa),"Off","2x","4x","8x");
+            OptionsRow(g,397,"Post AA","Applied after multisampling",156,draft.filter,"Off","FXAA","SMAA");
+            OptionsRow(g,493,"Shadows","Table, platters and knobs",50,draft.shadows,"Off","Low","Medium","High");
+            Tile(g,new Rectangle(38,589,1204,89),card,12);
+            Text(g,"Reflections",60,598,25,Color.White,true);
+            Text(g,"Metal and glass",61,634,20,dim);
+            Button(g,161,410,600,202,"Off",draft.reflections==0);
+            Button(g,163,620,600,202,"Studio",draft.reflections==1);
+            Button(g,164,830,600,202,"Club",draft.reflections==2);
+            DynamicButton(g,4,600);
+            OptionsRow(g,685,"Emissive glow","Light on nearby surfaces",165,draft.glow,"Off","On");
         }else{
             OptionsRow(g,210,"VRAM budget","Estimated usage in MiB",144,draft.memory,"Auto "+autoBudget,"128","256","512","1024");
             int choices=7;

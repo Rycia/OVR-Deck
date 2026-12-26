@@ -20,7 +20,8 @@ partial class Deck {
     }
     static readonly Quality quality=new Quality();
     static int activeShadows=-1;
-    const int ResolutionBit=1,SampleBit=2,PostBit=4,ShadowBit=8,ReflectionBit=16,MeshBit=32,HandBit=64;
+    const int ResolutionBit=1,SampleBit=2,PostBit=4,ShadowBit=8,ReflectionBit=16,MeshBit=32,HandBit=64,GlowBit=128;
+    static bool DesiredGlow(){return settings.glow!=0&&(!Dynamic(GlowBit)||(!distant&&quality.level<2));}
     static bool Dynamic(int bit){return (settings.adaptive&bit)!=0;}
     static int Tier {get{return settings.adaptive!=0?quality.level:0;}}
     static int Level(int bit){return Dynamic(bit)?quality.level:0;}
@@ -99,15 +100,19 @@ partial class Deck {
         var original=settings;
         int oldLevel=quality.level;
         settings=new Options{resolution=2048,aa=4,shadows=2,filter=2,memory=4};
-        for(int flags=0;flags<128;flags++)for(int k=0;k<5;k++){
+        for(int flags=0;flags<256;flags++)for(int k=0;k<5;k++){
             settings.adaptive=flags;quality.level=k;
-            if(DesiredSize()>2048||DesiredAA()>4||DesiredShadows()>2||DesiredFilter()>2||
+            if(DesiredGlow()!=((flags&GlowBit)==0||k<2)||DesiredSize()>2048||DesiredAA()>4||DesiredShadows()>2||DesiredFilter()>2||
                ((flags&1)==0&&DesiredSize()!=2048)||((flags&2)==0&&DesiredAA()!=4)||
                ((flags&4)==0&&DesiredFilter()!=2)||((flags&8)==0&&DesiredShadows()!=2))
                 throw new Exception("Dynamic limits");
         }
+        settings.adaptive=GlowBit;quality.level=0;distant=true;
+        if(DesiredGlow())throw new Exception("Distant glow");
+        distant=false;settings.glow=0;
+        if(DesiredGlow())throw new Exception("Glow cap");
         settings=original;quality.level=oldLevel;
-        Console.WriteLine("640 independent quality combinations passed.");
+        Console.WriteLine("1280 independent quality combinations passed.");
         var q=new Quality();
         int saved=settings.cap;
         foreach(float hz in new[]{30f,59.94f,72f,80f,90f,100f,120f,144f}){

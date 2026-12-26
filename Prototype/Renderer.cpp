@@ -91,6 +91,7 @@ cbuffer Camera {
     float3 az; float reserved;
 };
 cbuffer Controls:register(b1) {float4 control[64];};
+cbuffer Lenses:register(b3) {float4 lensBox[128];};
 Texture2D silk:register(t2);
 Texture2D displayA:register(t8);
 Texture2D artworkA:register(t9);
@@ -103,12 +104,19 @@ Texture2D grain:register(t1);
 Texture2D brushed:register(t13);
 Texture2D alloy:register(t14);
 Texture2D polymer:register(t15);
+Texture2D irradiance:register(t16);
 SamplerState wrapSampler:register(s0);
 SamplerState glass:register(s2);
-struct Output { float4 pos:SV_Position; nointerpolation float4 color:COLOR; float3 local:TEXCOORD0; float2 ink:TEXCOORD1; float3 norm:NORMAL; };
+// One filtered lookup per receiver. Cache dimensions are in deck metres.
+float3 spill(float3 p){
+    float2 uv=p.xy/float2(.960,.448)+.5;
+    float fade=saturate(1-abs(p.z-.008)*22);
+    return irradiance.SampleLevel(glass,uv,0).rgb*fade*fade;
+}
+struct Output { float4 pos:SV_Position; nointerpolation float4 color:COLOR; float3 local:TEXCOORD0; float2 ink:TEXCOORD1; float3 norm:NORMAL; float2 lens:TEXCOORD2; };
 Output vs(float3 p:POSITION,float4 c:COLOR,float3 norm:NORMAL){
     Output o;
-    o.color=c;o.norm=norm;o.ink=p.xy;
+    o.color=c;o.norm=norm;o.ink=p.xy;o.lens=0;
     if(c.a<.5){
         int id=int(c.g*255+.5);
         float4 motion=id==0?float4(0,0,0,0):control[id];
@@ -122,6 +130,12 @@ Output vs(float3 p:POSITION,float4 c:COLOR,float3 norm:NORMAL){
             o.ink=motion.xy+float2(d.x*motion.w-d.y*motion.z,d.x*motion.z+d.y*motion.w);
         }else{
             int mat=int(c.r*255+.5);
+            // Local lens coordinates stay attached even while labels or sliders move.
+            if(mat==16||(mat>=29&&mat<=32)||(mat>=10&&mat<=12)){
+                float4 box=lensBox[id+(mat<=12?64:0)];
+                o.lens=(p.xy*1000-box.xy)*abs(box.zw);
+                if(box.z<0)o.lens.x+=4;
+            }
             if(mat==33){
                 // The stripe follows the shaft even with stationary text.
                 float2 pivot;
@@ -205,6 +219,11 @@ float4 ps(Output i):SV_Target {
             float spec=pow(saturate(dot(n,normalize(l+v))),36);
             lit+=base*.075+spec*float3(.43,.58,.66);
         }
+        [branch] if(control[58].z>0){
+            float3 p=mul(float3x3(ax,ay,az),i.local-basePos);
+            if(p.z>-.004&&p.z<.054&&abs(p.x)<.46&&abs(p.y)<.22)
+                lit+=spill(p)*(.026+.12*saturate(-dot(n,az)));
+        }
         return float4(sqrt(saturate(lit/(1+lit*.32))),1);
     }
     int m=int(i.color.r*255+.5);
@@ -267,7 +286,9 @@ float4 ps(Output i):SV_Target {
         float peak=rightDeck?control[58].y:control[58].x;
         float3 lamp=segment>=16?float3(1,.15,.08):segment>=13?float3(1,.66,.12):float3(.14,1,.69);
         float power=peak>0&&segment<=peak*16?1:.12;
-        return float4(lerp(.035,lamp*power,1-smoothstep(.28,.48,abs(frac(y)-.5))),1);
+        float2 uv=float2((abs(p.x)-.032)/.0035,frac(y)*2-1);
+        float diffuser=saturate(1-dot(uv,uv));
+        return float4(lerp(.035,lerp(lamp*.76,lamp+.13,diffuser)*power,1-smoothstep(.28,.48,abs(frac(y)-.5))),1);
     }
     float3 cueColor=0;
     if(m>=25&&m<=32){
@@ -279,7 +300,13 @@ float4 ps(Output i):SV_Target {
     }
     if(m>=10&&m<=12){
         float3 led=m==10?float3(.09,.94,.82):m==11?float3(1,.64,.21):float3(.54,.72,1);
-        return float4(i.color.g>1.5?float3(1,.7451,.204):i.color.g>.5?1:led,1);
+        if(i.color.g>1.5)return float4(1,.7451,.204,1); // unambiguous contact flash
+        else if(i.color.g>.5)led=1;
+        // The light pipe is brightest on axis. Its side wall absorbs light.
+        float2 uv=i.lens;
+        float edge=uv.x>2?abs(length(uv-float2(4,0))-1)*16:max(abs(uv.x),abs(uv.y));
+        float core=1-smoothstep(.12,1,edge);
+        return float4(saturate(led*(.76+.24*core)+.10*core*core),1);
     }
     float3 l=normalize(float3(-.65,.55,1)),h=normalize(l+v);
     float3 albedo=float3(.07,.09,.12);
@@ -370,13 +397,7 @@ float4 ps(Output i):SV_Target {
     lit+=(albedo*.21*(1-metal)+environment*f0)*(.32+.68*shadow);
     // A narrow satin lip, with twenty-four countersunk circular pockets.
     if(m==22&&travel<=0&&p.z>.002&&p.z<.021&&abs(p.x)<.135){
-        float under=1-smoothstep(.002,.013,p.z);
-        lit+=float3(.19,.085,.024)*under*under;
         lit+=float3(.032,.056,.095)*pow(saturate(dot(n,normalize(float3(-.7,-.6,.15)))),8);
-    }
-    if(m==5&&travel<=0&&abs(p.x)>.14){
-        float halo=1-smoothstep(.08,.091,radius);
-        lit+=float3(.012,.053,.12)*halo;
     }
     if(m==18&&p.z<=.0149&&travel<=0){
         float angle=atan2(delta.y,delta.x)+i.color.g;
@@ -426,7 +447,7 @@ float4 ps(Output i):SV_Target {
         lit+=ice*(1-smoothstep(.45,.86+footprint,rim))*.84;
         if(travel<=0){
             float highlight=pow(abs(dot(radial,normalize(float2(.9,-.42)+.7*v.xy))),56);
-            lit+=(ice*.12+float3(.58,.82,1)*highlight)*exp2(-rim*.75);
+            lit+=float3(.58,.82,1)*highlight*exp2(-rim*.75);
         }
     }
     // Two fixed virtual strip lights in booth space. Their reflections move
@@ -440,22 +461,49 @@ float4 ps(Output i):SV_Target {
         lit*=float3(.72,.61,.82);
         lit+=(tint+bounce*.23)*(strength+f0*(.72-rough)*.48)*(.22+.78*shadow);
     }
+    [branch] if(control[58].z>0&&p.z>-.005&&p.z<.054){
+        // Keep backlit pads, cap faces and their legends readable. The
+        // housings and brushed edges pick up more light at grazing angles.
+        float response=m==5?.148:m==16&&n.z>.9?.032:m==20?.085:.16;
+        lit+=spill(p)*(response+.043*(1-nv))*(.76+.24*shadow);
+    }
     float3 color=sqrt(saturate(lit/(1+lit*.55)));
     if(m==16&&p.y<-.09&&abs(p.x)>.14&&abs(delta.x+.064)<.021&&i.norm.z>.9){
         float2 d=p.xy-float2(rightDeck?.201:-.379,p.y<-.136?-.16:-.113);
         float glint=pow(abs(dot(d/max(.00001,length(d)),normalize(float2(.55,.74)+v.xy*.65))),12);
         if(travel<=0)color+=float3(.16,.18,.2)*glint;
     }
-    if(m==16&&i.color.g>.5&&cueColor.x>0)
-        color=lerp(color,cueColor,.28);
+    // Opal polymer. A broad, saturated skirt surrounds the milky LED core.
+    // This is intrinsic to the lens, independent of secondary light spill.
+    bool luminous=m==16&&i.color.g>.5;
+    if(m==16){
+        bool roundCap=i.lens.x>2;
+        float2 uv=abs(i.lens-float2(roundCap?4:0,0));
+        float rr=dot(uv,uv);
+        float edge=roundCap?rr:max(uv.x,uv.y);
+        float bevel=smoothstep(.72,1,edge);
+        float core=saturate(1-.72*rr);
+        core*=core;
+        if(luminous){
+            float3 hue=cueColor.x>0?cueColor:i.color.g>1.5?float3(1,.66,.18):
+                rightDeck?float3(1,.56,.12):float3(.13,.99,.73);
+            float3 opal=lerp(hue*(.79-.20*bevel),lerp(hue,1,.53),core);
+            color=lerp(color,opal,.85)*(.72+.28*saturate(n.z));
+        }else{
+            color*=1-.18*bevel;
+            if(cueColor.x>0)color+=cueColor*(.042+.13*core);
+        }
+    }
     if((m==5||m==13||m==16||(m==21&&player.y==0))&&n.z>.9){
         float text=silk.Sample(wrapSampler,i.ink*float2(.9765625,-1.953125)+.5).r;
-        color=lerp(color,float3(.87,.96,1),text);
+        color=lerp(color,luminous?float3(.035,.056,.081):float3(.87,.96,1),text);
     }
     return float4(color,1);
 }
 )";
 }
+
+#include "Glow.inl"
 
 static HRESULT Device(){
     if(dev)return S_OK;
@@ -666,6 +714,7 @@ API HRESULT Draw(const Vertex* button,int count,const V* left,const V* right,con
     bool timed=timer.begin();
     stats.draws=stats.triangles=0;
     ctx->UpdateSubresource(controlBuffer.Get(),0,nullptr,controls,0,0);
+    if(controls[58*4+2]>0)glow.update(controls);
     if(button && count){
         std::unordered_map<Vertex,unsigned,Exact,Exact> lookup;
         std::vector<Vertex> unique;
@@ -791,7 +840,7 @@ API void Stop(){
     pending=false;finished.Reset();panel.Reset();
     if(ctx)ctx->ClearState();
     for(auto& v:playerViews)v.Reset();for(auto& t:playerMaps)t.Reset();
-    sphere.clear();post={};timer={};stats={};
+    sphere.clear();glow={};post={};timer={};stats={};
     twoSided.Reset();backCull.Reset();sceneIndex.Reset();sceneLayout.Reset();sceneVS.Reset();scenePS.Reset();sceneSampler.Reset();panelSampler.Reset();
     controlBuffer.Reset();indices.Reset();scene.Reset();vertices.Reset();constants.Reset();target.Reset();depth.Reset();
     resolved.Reset();packed.Reset();msaa.Reset();ctx.Reset();dev.Reset();

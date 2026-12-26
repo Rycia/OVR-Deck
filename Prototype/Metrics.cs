@@ -23,7 +23,7 @@ partial class Deck {
     static bool distant;
     static int DesiredFilter(){int level=Level(PostBit);return level>=3?0:level==2?Math.Min(1,settings.filter):settings.filter;}
     static int BytesPerPixel(int aa,int filter){return (aa==1?16:12+8*aa)+(filter==2?6:0);}
-    const int SceneMiB=78;
+    const int SceneMiB=79;
     static int Estimate(int n,int aa,int filter){return SceneMiB+(int)Math.Ceiling(n*(double)n*BytesPerPixel(aa,filter)/1048576);}
     static float displayHz;
     static float Target(float hz){return settings.cap==0?hz:Math.Min(hz,rates[settings.cap]);}
@@ -116,7 +116,7 @@ partial class Deck {
             draft.resolution=new[]{1024,2048,0,4096}[k];draft.aa=new[]{1,1,2,4}[k];
             draft.memory=new[]{1,2,0,4}[k];draft.cap=new[]{1,3,0,0}[k];
             draft.shadows=k;draft.filter=k==1?1:0;
-            draft.adaptive=k==0?0:127;draft.detail=draft.reflections=draft.mesh=k<2?0:1;
+            draft.adaptive=k==0?0:255;draft.glow=draft.detail=draft.reflections=draft.mesh=k<2?0:1;
         }
         if(id>=144&&id<=148)draft.memory=id-144;
         if(id>=149&&id<=155)draft.cap=id-149;

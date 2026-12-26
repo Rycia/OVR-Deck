@@ -293,6 +293,24 @@ partial class Deck {
                 image.Save(FileAt(file));
             }
         }
+        public void PadPreview(){
+            int n=surface.size;
+            var f=frames[0];
+            Vector3 ray=f.basePos-f.eye-f.ax*.276f-f.ay*.14f+f.az*.01f;
+            float scale=f.scale/-Vector3.Dot(ray,f.normal);
+            int w=n*5/12,h=n/5;
+            int l=(int)((1+f.ox+scale*Vector3.Dot(ray,f.right))*n/2)-w/2;
+            int t=(int)((1-f.oy-scale*Vector3.Dot(ray,f.up))*n/2)-h/2;
+            l=Math.Max(0,Math.Min(n-w,l));t=Math.Max(0,Math.Min(n-h,t));
+            var pixels=surface.Capture();
+            using(var image=new System.Drawing.Bitmap(w,h)){
+                for(int j=0;j<h;j++)for(int i=0;i<w;i++){
+                    int c=pixels[(j+t)*2*n+i+l];
+                    image.SetPixel(i,j,c==0?System.Drawing.Color.FromArgb(23,29,39):System.Drawing.Color.FromArgb(c&255,c>>8&255,c>>16&255));
+                }
+                image.Save(FileAt("Diffusers.png"));
+            }
+        }
         public void Preview(){
             int N=surface.size,W=2*N;
             int[] pixels=surface.Capture();

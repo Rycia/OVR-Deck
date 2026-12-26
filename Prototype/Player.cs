@@ -732,14 +732,22 @@ partial class Deck {
                     }
                     head.m3=0;head.m7=.26f;head.m11=-.12f;
                     now+=900;other.now+=900;Change();view.Reanchor();
+                    settings.adaptive&=~GlowBit;settings.glow=0;
+                    view.Render(head,offsets,rigs,0,false);view.BoothPreview("GlowOff.png");
+                    settings.glow=1;
                     view.Render(head,offsets,rigs,0,false);view.BoothPreview("Studio.png");
                     view.Render(head,offsets,rigs,-1,false);view.BoothPreview("Club.png");
-                    view.lod=4;activeShadows=0;
+                    view.lod=4;activeShadows=0;settings.glow=0;
                     view.Render(head,offsets,rigs,1,false);view.BoothPreview("StudioLow.png");
-                    view.lod=0;activeShadows=-1;
+                    view.lod=0;activeShadows=-1;settings.glow=1;
                     head.m3=-.42f;head.m7=.04f;head.m11=-.21f;view.Reanchor();
                     view.Render(head,offsets,rigs,0,false);view.BoothPreview("StudioSide.png");
                     view.Render(head,offsets,rigs,-1,false);view.BoothPreview("ClubSide.png");
+                    // Inspect the left deck at close range, using the real stereo shader.
+                    var pos=center-x*.38f-y*.29f+z*.24f;
+                    head.m3=pos.X;head.m7=pos.Y;head.m11=pos.Z;
+                    view.Reanchor();view.Render(head,offsets,rigs,0,false);
+                    view.PadPreview();
                 }
             }
             other.Close();Close();

@@ -91,6 +91,50 @@ partial class Deck {
             configured=false;Reanchor();
             Console.WriteLine("Isolated dashboard hands, live offsets, lost tracking and booth restoration passed.");
         }
+        void VerifyGlow(HmdMatrix34_t head,Rig[] hands){
+            var saved=settings;
+            settings=saved.Copy();settings.adaptive=0;
+            Part slider=booth.all.Find(p=>p.kind==Motion.Vertical);
+            float original=slider.value;
+            foreach(int size in new[]{1024,2048}){
+                bool low=size==1024;lod=low?7:0;
+                surface.Resize(size,low?1:4);
+                float travel=low?1:0;
+                int[] off=null;
+                int draws=0,repeatNoise=0;
+                foreach(string test in new[]{"off","off repeat","cached","moving","off again"}){
+                    bool moving=test=="moving";
+                    settings.glow=test.StartsWith("off")?0:1;
+                    float[] times=new float[25];
+                    for(int j=-5;j<times.Length;j++){
+                        slider.value=moving?((j&1)==0?.72f:.28f):original;
+                        Render(head,eyes,hands,travel,false);
+                        if(j>=0){
+                            times[j]=stats.gpu;
+                            if(test=="off")draws=stats.draws;
+                            if(stats.draws!=draws+(moving?1:0))throw new Exception("Unexpected glow pass "+test);
+                        }
+                        System.Threading.Thread.Sleep(5);
+                    }
+                    Array.Sort(times);
+                    var pixels=surface.Capture();
+                    if(off==null)off=pixels;
+                    int changed=0;
+                    for(int k=0;k<pixels.Length;k++){
+                        if(!moving&&(pixels[k]>>24)!=(off[k]>>24))throw new Exception("Light changed overlay coverage");
+                        if(pixels[k]!=off[k])changed++;
+                    }
+                    // At 4x MSAA even two identical off frames can differ on
+                    // subpixel edges. Bound that noise separately from coverage.
+                    if(test=="off repeat")repeatNoise=changed;
+                    int tolerance=Math.Max(size/2,repeatNoise*2);
+                    if(test=="cached"&&changed<500||test=="off again"&&changed>tolerance)
+                        throw new Exception("Glow toggle "+test+" changed "+changed);
+                    Console.WriteLine("Glow "+size+" "+test+" GPU median "+times[times.Length/2].ToString("F3")+" ms, "+stats.draws+" draws, "+changed+" changed");
+                }
+            }
+            settings=saved;lod=0;
+        }
         public void VerifyCulling(HmdMatrix34_t head,Rig hand){
             var empty=new Rig[0];
             var away=head;away.m0=away.m10=-1;away.m11+=.6f;
@@ -139,6 +183,8 @@ partial class Deck {
                 if(covered<100000||(mode!=0&&changed<100))throw new Exception("AA coverage");
             }
             int full=stats.triangles;
+            VerifyGlow(head,hands);
+            surface.Resize(1024,8);
             lod=7;Render(head,eyes,hands,0,false);lod=0;
             Console.WriteLine("Hands LOD "+full+" -> "+stats.triangles+" stereo triangles. Static vertices "+vertices.Length+" -> "+stats.unique);
             if(stats.triangles>=full||stats.unique>=vertices.Length)throw new Exception("Detail reduction");
