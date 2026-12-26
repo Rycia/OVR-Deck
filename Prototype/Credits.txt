@@ -8,3 +8,6 @@ Brushed steel https://ambientcg.com/a/Metal009
 Smooth metal https://ambientcg.com/a/Metal032
 Molded plastic https://ambientcg.com/a/Plastic001
 Maps packed from 1K JPGs into 512 x 512 raw BGRA8. R and G contain NormalDX XY, B roughness, A metalness (zero for plastic).
+Printed legends use IBM Plex Mono Bold by IBM Corp. https://github.com/google/fonts/tree/main/ofl/ibmplexmono
+Player and mixer displays use JetBrains Mono Bold by the JetBrains Mono Project Authors. https://github.com/JetBrains/JetBrainsMono
+Both typefaces are unmodified, licensed under SIL Open Font License 1.1. See Documentation/Licensing for the two OFL files.

@@ -56,6 +56,7 @@ partial class Deck {
                 throw new IOException("Config or icon missing");
             Valve.VR.OpenVR.IsRuntimeInstalled();
             if(typeof(TagLib.File).Assembly==null)throw new IOException("Tags");
+            if(Typefaces.Labels.Name!="IBM Plex Mono"||Typefaces.Displays.Name!="JetBrains Mono")throw new IOException("Packaged hardware fonts");
             new Stereo();
             using(var gpu=new Surface(1024)){}
             int n=0;

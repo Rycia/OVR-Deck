@@ -112,7 +112,7 @@ partial class Deck {
             });
         }
         void Marquee(Graphics g,string text,int x,int y,int width,int height,int size,Color color,bool panel=false){
-            using(var font=new Font(panel?"Segoe UI":"Consolas",size,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var font=Typefaces.Screen(size,panel))
             using(var brush=new SolidBrush(color))
             using(var format=new StringFormat{FormatFlags=StringFormatFlags.NoWrap,LineAlignment=StringAlignment.Center}){
                 float length=g.MeasureString(text,font,PointF.Empty,format).Width;
@@ -151,7 +151,7 @@ partial class Deck {
                 Color fg=active?ink:Color.White;
                 Marquee(g,t.trackName??t.title,20,y,288,49,22,fg);
                 Fit(g,Artist(t),323,y,144,49,21,fg);
-                Fit(g,String.IsNullOrWhiteSpace(t.genre)?"—":t.genre,473,y,132,49,20,fg);
+                Fit(g,String.IsNullOrWhiteSpace(t.genre)?"—":t.genre,473,y,132,49,19,fg);
                 Fit(g,KeyText(t),610,y,78,49,22,active?ink:Color.Gold);
                 Fit(g,BpmLabel(t),693,y,94,49,23,active?ink:Accent);
             }

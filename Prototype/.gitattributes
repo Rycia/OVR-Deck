@@ -1,1 +1,3 @@
 *.pbr binary
+Fonts/*.ttf binary
+Fonts/*-OFL.txt -text -whitespace

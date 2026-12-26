@@ -4,6 +4,26 @@ using System.Drawing.Drawing2D;
 using System.Numerics;
 
 partial class Deck {
+    // Keep private GDI+ collections alive for the lifetime of their glyphs.
+    // These fonts never have to be installed on the user's machine.
+    static class Typefaces {
+        static readonly System.Drawing.Text.PrivateFontCollection fonts=new System.Drawing.Text.PrivateFontCollection();
+        public static readonly FontFamily Labels=Read("IBMPlexMono");
+        public static readonly FontFamily Displays=Read("JetBrainsMono");
+        static FontFamily Read(string name){
+            string folder=System.IO.Directory.Exists(FileAt("Assets"))?@"Assets\Fonts\":"";
+            string path=FileAt(folder+name+"-Bold.ttf");
+            if(!System.IO.File.Exists(path))return FontFamily.GenericMonospace;
+            fonts.AddFontFile(path);
+            foreach(var family in fonts.Families)
+                if(family.Name.Replace(" ","")==name&&family.IsStyleAvailable(FontStyle.Bold))return family;
+            return FontFamily.GenericMonospace;
+        }
+        public static Font Screen(int size,bool dashboard=false){
+            return dashboard?new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel):
+                new Font(Displays,size,FontStyle.Bold,GraphicsUnit.Pixel);
+        }
+    }
     partial class Stereo {
         // A single mipmapped silk-screen atlas. All module geometry stays resident on the GPU.
         public static Bitmap Print(){
@@ -30,7 +50,8 @@ partial class Deck {
                             g.DrawArc(printing,mid-111,-78,172,172,49,262);
                             using(var triangle=new SolidBrush(Color.FromArgb(192,192,192)))
                                 g.FillPolygon(triangle,new[]{new PointF(mid-126,154),new PointF(mid-126,166),new PointF(mid-119,160)});
-                            Label(g,mid-122,-113,"|◀",6);
+                            g.DrawLine(printing,mid-125,109,mid-125,117);
+                            g.FillPolygon(Brushes.LightGray,new[]{new PointF(mid-123,113),new PointF(mid-117,109),new PointF(mid-117,117)});
                             g.DrawLine(printing,mid-116,154,mid-116,166);
                             g.DrawLine(printing,mid-113,154,mid-113,166);
                         }
@@ -80,7 +101,7 @@ partial class Deck {
                                     g.DrawLine(pen,u+x*rad,-v-y*rad,u+x*(rad+2.5f),-v-y*(rad+2.5f));
                                 }
                             }
-                            if(p.ch==5)Label(g,u,v,p.label,p.code==30?8:6);
+                            if(p.ch==5)Label(g,u,v,p.label,p.code==30?8:p.code==31?5:6);
                             else {
                                 Label(g,u+(p.ch==1?33:-33),v,p.label,8);
                                 Label(g,u,v,p.label,p.code==29?6:7);
@@ -93,7 +114,7 @@ partial class Deck {
             return b;
         }
         static void Label(Graphics g,float u,float v,string name,int size){
-            using(var font=new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var font=new Font(Typefaces.Labels,size,FontStyle.Bold,GraphicsUnit.Pixel))
             using(var style=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
                 g.DrawString(name,font,Brushes.White,u,-v,style);
         }

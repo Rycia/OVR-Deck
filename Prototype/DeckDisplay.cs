@@ -42,8 +42,8 @@ partial class Deck {
             Tile(g,box,active?accent:Color.FromArgb(56,68,79),5);
             if(!active)Tile(g,Rectangle.Inflate(box,-2,-2),Color.FromArgb(22,29,37),4);
             if((id!=2&&id!=15&&id<30)||id>=80)label=label.ToUpperInvariant();
-            if(label.Length>0)size=Math.Min(size,Math.Max(16,(int)((w-13)/(.56*label.Length))));
-            using(var f=new Font("Consolas",size,FontStyle.Bold,GraphicsUnit.Pixel))
+            if(label.Length>0)size=Math.Min(size,Math.Max(16,(int)((w-13)/(.62*label.Length))));
+            using(var f=Typefaces.Screen(size))
             using(var pen=new SolidBrush(active?ink:Color.White))
             using(var align=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap})
                 g.DrawString(label,f,pen,box,align);
@@ -81,10 +81,10 @@ partial class Deck {
                     Key(g,81,375,8,79,57,"L",ear==1,26);
                     Key(g,82,461,8,79,57,"R",ear==2,26);
                     Key(g,1,549,8,239,57,"Browse",false,26);
-                    Marquee(g,song==null?Title:song.trackName??song.title,17,68,287,46,25,Color.White);
+                    Marquee(g,song==null?Title:song.trackName??song.title,17,68,292,46,23,Color.White);
                     if(song!=null){
-                        Fit(g,KeyText(song,true),316,68,129,46,21,Color.Gold);
-                        Fit(g,DisplayTempo(),450,67,119,49,33,Accent);
+                        Fit(g,KeyText(song,true),316,68,129,46,20,Color.Gold);
+                        Fit(g,DisplayTempo(),450,67,119,49,31,Accent);
                         Fit(g,"BPM",562,70,49,44,20,dim);
                         Marquee(g,Artist(song)+"   /   "+Genre(song),17,111,370,39,21,dim);
                         Fit(g,(synced?"SYNC "+Other.letter+"  ":"")+(Looping?"4 LOOP":manualGrid?"GRID":foundGrid?"AUTO":"GRID ?"),400,111,206,39,21,Looping?Color.Orange:Accent);
@@ -103,10 +103,10 @@ partial class Deck {
                         }
                         MarkOverview(g,scale);
                         keys[10]=new Rectangle(16,154,768,145);
-                        Fit(g,Time(frame),14,298,113,62,34,Color.White);
-                        Fit(g,"/ "+Time(song.frames),125,299,103,62,23,dim);
-                        Fit(g,"CUE "+Time(cue),235,299,132,62,22,dim);
-                        Fit(g,"BASE "+BpmLabel(song),373,299,142,62,21,dim);
+                        Fit(g,Time(frame),14,298,113,62,32,Color.White);
+                        Fit(g,"/ "+Time(song.frames),125,299,103,62,22,dim);
+                        Fit(g,"CUE "+Time(cue),235,299,132,62,21,dim);
+                        Fit(g,"BASE "+BpmLabel(song),373,299,142,62,19,dim);
                         Fit(g,((speed-1)*100).ToString("+0.0;-0.0;0.0")+"%",511,299,103,62,23,Accent);
                         Key(g,19,614,306,170,51,keyLock?"Key Lock ✓":"Key Lock",keyLock,23);
                     }else Fit(g,"Browse to select a local track",70,185,650,80,34,dim);
