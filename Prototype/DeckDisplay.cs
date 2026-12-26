@@ -55,7 +55,8 @@ partial class Deck {
                     Marquee(g,song==null?Title:song.trackName??song.title,17,68,406,46,27,Color.White);
                     if(song!=null){
                         Fit(g,DisplayTempo()+" BPM",429,68,182,46,26,mint);
-                        Marquee(g,Artist(song)+"   /   "+Genre(song),17,111,575,39,21,dim);
+                        Marquee(g,Artist(song)+"   /   "+Genre(song),17,111,370,39,21,dim);
+                        Fit(g,(synced?"SYNC "+Other.letter+"  ":"")+(Looping?"4 LOOP":manualGrid?"GRID":foundGrid?"AUTO":"GRID ?"),400,111,206,39,21,Looping?Color.Orange:mint);
                         Key(g,14,611,76,177,64,"Tap BPM",false,25);
                     }
                     Tile(g,new Rectangle(16,154,768,145),card,9);

@@ -52,7 +52,9 @@ partial class Deck {
         }
         void DrawBpm(Graphics g){
             Fit(g,"Deck "+letter+"   /   Original BPM",20,4,760,58,32,mint);
-            Marquee(g,song.title,20,62,760,50,28,Color.White);
+            Fit(g,manualGrid?"Manual grid":foundGrid?"Auto grid":"Grid from zero",20,54,223,60,23,dim);
+            Key(g,68,251,55,280,55,"Set beat here",manualGrid,21);
+            Key(g,69,544,55,239,55,"Auto grid",!manualGrid,21);
             Key(g,60,15,121,117,78,"−1");Key(g,61,143,121,123,78,"−0.1");
             Fit(g,tempoDraft.ToString("0.0"),322,110,196,96,48,Color.White);
             Key(g,62,532,121,123,78,"+0.1");Key(g,63,666,121,117,78,"+1");
@@ -61,6 +63,10 @@ partial class Deck {
             Key(g,67,500,342,283,89,"Save BPM",true);
         }
         void EditTempo(int id){
+            if(id==68||id==69){
+                if(id==68)anchors[song.path]=frame/(double)song.rate;else anchors.Remove(song.path);
+                UpdateGrid();Save();Change();return;
+            }
             if(id>=60&&id<=63){
                 tempoDraft+=new[]{-1,-.1,.1,1}[id-60];taps=0;
             }
@@ -68,14 +74,14 @@ partial class Deck {
                 if(taps==0||now-lastTap>3000){firstTap=lastTap=now;taps=1;return;}
                 if(now-lastTap<125)return;
                 lastTap=now;taps++;
-                tempoDraft=60000.0*(taps-1)/(now-firstTap)/(playing?speed+bend:1);
+                tempoDraft=60000.0*(taps-1)/(now-firstTap)/(playing?Ratio:1);
             }
             tempoDraft=Math.Round(Math.Max(20,Math.Min(480,tempoDraft)),1);
             if(id==65||id==66||id==67){
                 editingBpm=false;
                 if(id==65)return;
                 if(id==66)tempos.Remove(song.path);else tempos[song.path]=tempoDraft;
-                Refilter();
+                UpdateGrid();Refilter();
                 Save();Change();
             }
         }
@@ -97,24 +103,29 @@ partial class Deck {
                 PlayerB.Lane(g,319,Color.FromArgb(255,167,67));
                 Marker(g,400,57,387,Color.White,5);
                 PlayerA.LaneBadges(g,123);PlayerB.LaneBadges(g,319);
-                Fit(g,"CUE GRID    /    4 SEC",20,394,365,50,25,dim);
+                Fit(g,"BEAT GRID    /    4 SEC",20,394,365,50,25,dim);
                 var a=PlayerA.LiveBpm();var b=PlayerB.LiveBpm();
                 Fit(g,a*b>0?"B − A    "+(b-a).ToString("+0.0;-0.0;0.0")+" BPM":"TRACK ALIGNMENT",436,394,353,50,26,Color.White);
             }
             Surface.UploadMap(alignMap,12);lastAlign=ms;alignDirty=false;
         }
-        double LiveBpm(){return enabled&&song!=null?BaseTempo()*(speed+bend):0;}
+        double LiveBpm(){return enabled&&song!=null?BaseTempo()*(Ratio):0;}
         void Lane(Graphics g,int y,Color color){
             double bpm=LiveBpm();
             string status=!enabled?"MIDI ONLY":song==null?"LOAD TRACK":bpm>0?bpm.ToString("0.0")+" BPM":"SET BPM";
             Fit(g,letter+"    /    "+status,20,y-122,370,52,28,color);
             if(!enabled||song==null)return;
             Fit(g,Title,422,y-122,357,52,25,Color.White);
-            double perPixel=4.0*song.rate*(speed+bend)/750;
+            double perPixel=4.0*song.rate*(Ratio)/750;
             double scale=song.detail.Length/(double)song.frames;
             using(var pen=new Pen(color,1)){
                 for(int x=25;x<775;x++){
-                    double from=(frame+(x-400)*perPixel)*scale;
+                    double source=frame+(x-400)*perPixel;
+                    if(Looping){
+                        int span=loopEnd-loopStart;
+                        source-=Math.Floor((source-loopStart)/span)*span;
+                    }
+                    double from=source*scale;
                     int start=(int)Math.Floor(from);
                     if(start<0||start>=song.detail.Length)continue;
                     int end=Math.Min(song.detail.Length,(int)Math.Ceiling(from+perPixel*scale));
@@ -124,17 +135,17 @@ partial class Deck {
                 }
             }
             if(bpm>0&&bpm<1200){
-                double step=750*60/(4*bpm),origin=400+(cue-frame)/perPixel;
+                double step=750*60/(4*bpm),origin=400+(grid-frame)/perPixel;
                 for(double x=origin+Math.Ceiling((25-origin)/step)*step;x<=775;x+=step){
                     double pos=frame+(x-400)*perPixel;
-                    if(pos>=-.01&&pos<song.frames)
-                        Marker(g,(float)x,y-64,y+64,Math.Abs(x-origin)<.01?Color.Gold:Color.White,3);
+                    if(Looping||pos>=-.01&&pos<song.frames)
+                        Marker(g,(float)x,y-64,y+64,Math.Abs(Math.IEEERemainder(x-origin,4*step))<.01?Color.Gold:Color.White,3);
                 }
             }
         }
         void LaneBadges(Graphics g,int y){
             if(!enabled||song==null)return;
-            double perPixel=4.0*song.rate*(speed+bend)/750;
+            double perPixel=4.0*song.rate*(Ratio)/750;
             for(int k=0;k<4;k++){
                 int point=HotFrame(k);
                 double x=400+(point-frame)/perPixel;
@@ -191,7 +202,7 @@ partial class Deck {
         void MonitorMix(float program){
             if(!monitorActive||!playing)return;
             float level=MonitorLevel(program);
-            int hr=LocalMonitor(song.clip,headphones,ear,level,speed+bend);
+            int hr=LocalMonitor(song.clip,headphones,ear,level,Ratio);
             if(hr<0){
                 Console.WriteLine("Monitor failed "+hr.ToString("X8"));
                 monitorActive=false;

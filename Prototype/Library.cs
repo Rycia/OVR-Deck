@@ -49,6 +49,7 @@ partial class Deck {
                         p.snap=(bool?)doc.Attribute("snap"+p.letter)??false;
                     }
                     ReadHot(doc);
+                    foreach(var e in doc.Elements("grid"))anchors[e.Value]=(double)e.Attribute("seconds");
                     float blend=(float?)doc.Attribute("cueMix")??.5f;
                     cueMix=blend>=0&&blend<=1?blend:.5f;
                     float level=(float?)doc.Attribute("monitorLevel")??.25f;
@@ -80,6 +81,7 @@ partial class Deck {
                     players.Select(p=>new XAttribute("ear"+p.letter,p.ear)),
                     players.Select(p=>new XAttribute("snap"+p.letter,p.snap)),
                     WriteHot(),
+                    anchors.Select(t=>new XElement("grid",new XAttribute("seconds",t.Value),t.Key)),
                     tempos.Select(t=>new XElement("tempo",new XAttribute("bpm",t.Value),t.Key)),
                     excluded.Select(r=>new XElement("exclude",r)),roots.Where(r=>!cmp.Equals(r,bundled)).Select(r=>new XElement("folder",r)),cues.Select(c=>new XElement("cue",new XAttribute("seconds",c.Value),c.Key)));
                 doc.Save(config+".tmp");

@@ -38,9 +38,9 @@ partial class Deck {
             double bpm=BaseTempo();
             if(!snap||bpm<=0)return pos;
             double beat=60*song.rate/bpm;
-            double n=Math.Round((pos-cue)/beat);
-            n=Math.Max(Math.Ceiling(-cue/beat),Math.Min(Math.Floor((song.frames-1-cue)/beat),n));
-            return (int)Math.Round(cue+n*beat);
+            double n=Math.Round((pos-grid)/beat);
+            n=Math.Max(Math.Ceiling(-grid/beat),Math.Min(Math.Floor((song.frames-1-grid)/beat),n));
+            return (int)Math.Round(grid+n*beat);
         }
         void RefreshPads(){
             for(int i=0;i<4;i++)Control(48+i).lit=HotFrame(i)>=0;
@@ -90,6 +90,7 @@ partial class Deck {
             return row;
         }
         void MarkOverview(Graphics g,float scale){
+            ShowLoop(g,scale);
             float x=40+frame*scale;
             for(int k=0;k<4;k++){
                 int pos=HotFrame(k);

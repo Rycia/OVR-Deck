@@ -18,6 +18,7 @@ partial class Deck {
             "Select a control in Edit to change its outgoing MIDI message."};
         const int FirstCustom=5;
         const int None=-1;
+        public static bool ExternalMaster {get{return routing[2]!=None;}}
         static int[] routing={None,None,None}; // players in physical order, followed by the master
         static int module,selected,copyFrom=-1;
         static bool editing;

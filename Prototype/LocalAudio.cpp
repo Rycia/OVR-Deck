@@ -4,6 +4,9 @@
 #include <mfidl.h>
 #include <mfreadwrite.h>
 #include <xaudio2.h>
+#include <atomic>
+#include <xapobase.h>
+#pragma comment(lib,"xapobase.lib")
 #include <mmdeviceapi.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <string>
@@ -22,7 +25,10 @@ using Microsoft::WRL::ComPtr;
 #define EXPORT extern "C" __declspec(dllexport)
 #define OK(x) do{HRESULT hr=(x);if(FAILED(hr))return hr;}while(0)
 namespace {
+#include "Mixer.inl"
 struct Clip {
+    Strip strip;
+    std::vector<double> pulses;
     WAVEFORMATEX fmt{};
     std::vector<short> pcm;
     unsigned frames() const {return unsigned(pcm.size()/fmt.nChannels);}
@@ -76,11 +82,11 @@ struct Clip {
 };
 // Positive energy changes in bass and broadband bands at 200 Hz.
 // Bound both analysis and preview decoding independently of track length.
-double estimate(const Clip& clip){
+void analyze(Clip& clip){
     const int rate=clip.fmt.nSamplesPerSec,ch=clip.fmt.nChannels;
     int n=int(std::min<unsigned>(rate*60,clip.frames())*200ull/rate);
-    if(n<1200)return 0;
-    std::vector<double> onset(n);
+    if(!clip.pulses.empty())return;
+    auto& onset=clip.pulses;onset.resize(n);
     double low=0,prev=0,prevBass=0,avg=0;
     for(int t=0;t<n;t++){
         double energy=0,bass=0;
@@ -96,6 +102,33 @@ double estimate(const Clip& clip){
         avg+=.025*(change-avg);
         onset[t]=std::sqrt(std::max(0.,change-avg));
     }
+}
+// Fold onset energy into one beat. Smooth the circular histogram over
+// roughly 15ms so a soft attack and a strong kick agree on a single phase.
+int phase(Clip& clip,double bpm){
+    if(!(bpm>=20&&bpm<=480)||clip.pulses.empty())return -1;
+    constexpr int bins=512;
+    double hist[bins]={},total=0,best=0,period=12000./bpm;
+    for(size_t i=0;i<clip.pulses.size();i++){
+        double energy=clip.pulses[i];
+        int k=int(std::round(i*bins/period))%bins;
+        hist[k]+=energy;total+=energy;
+    }
+    if(total<=0)return -1;
+    int center=0,radius=std::clamp(int(3*bins/period),3,56);
+    for(int i=0;i<bins;i++){
+        double sum=0;
+        for(int j=1-radius;j<radius;j++)sum+=hist[(i+j+bins)%bins]*(radius-std::abs(j));
+        if(sum>best){best=sum;center=i;}
+    }
+    if(best<total*radius*radius/bins*1.35)return -1;
+    return int(std::round(center*period*clip.fmt.nSamplesPerSec/(bins*200.)));
+}
+double estimate(Clip& clip){
+    analyze(clip);
+    auto& onset=clip.pulses;
+    int n=int(onset.size());
+    if(n<1200)return 0;
     double score[362]={};
     for(int lag=55;lag<=360;lag++){
         double dot=0,a=0,b=0;
@@ -121,7 +154,19 @@ double estimate(const Clip& clip){
     }
     double l=score[best-1],c=score[best],h=score[best+1],curvature=2*c-l-h;
     double shift=curvature>0?std::clamp(.5*(h-l)/curvature,-.5,.5):0;
-    return std::round(120000/(best+shift))*.1;
+    // A longer baseline reduces rounding drift between the first and last bars.
+    double lag=best+shift;
+    int multiple=std::min(32,int(n/(3*lag)));
+    if(multiple>=4){
+        int mid=int(std::round(multiple*lag)),radius=std::min(16,1+multiple/2);
+        double quality=0;
+        for(int d=mid-radius;d<=mid+radius;d++){
+            double dot=0;
+            for(int j=d+10;j<n;j++)dot+=onset[j]*onset[j-d];
+            if(dot>quality){lag=double(d)/multiple;quality=dot;}
+        }
+    }
+    return std::round(120000/lag)*.1;
 }
 struct Player {
     std::shared_ptr<Clip> clip;
@@ -130,7 +175,7 @@ struct Player {
     IXAudio2MasteringVoice* master=nullptr;
     IXAudio2SourceVoice* voice=nullptr;
     bool running=false;
-    unsigned offset=0;
+    unsigned offset=0,loopStart=0,loopEnd=0;
     UINT64 baseline=0;
     std::wstring device;
     void release(){
@@ -144,7 +189,11 @@ struct Player {
         release();mode=-1;
         OK(XAudio2Create(&engine));
         OK(engine->CreateMasteringVoice(&master,0,0,device.empty()?0:XAUDIO2_NO_VIRTUAL_AUDIO_CLIENT,device.empty()?nullptr:device.c_str(),nullptr,AudioCategory_GameMedia));
-        OK(engine->CreateSourceVoice(&voice,&clip->fmt));
+        ComPtr<IXAPO> fx;fx.Attach(new(std::nothrow) ChannelFX(clip->strip));
+        if(!fx)return E_OUTOFMEMORY;
+        XAUDIO2_EFFECT_DESCRIPTOR effect={fx.Get(),TRUE,clip->fmt.nChannels};
+        XAUDIO2_EFFECT_CHAIN chain={1,&effect};
+        OK(engine->CreateSourceVoice(&voice,&clip->fmt,0,2.f,nullptr,nullptr,&chain));
         return voice->SetVolume(0.f);
     }
     int mode=-1;
@@ -164,7 +213,9 @@ struct Player {
         if(!running)return offset;
         XAUDIO2_VOICE_STATE s{};voice->GetState(&s);
         if(!s.BuffersQueued){running=false;offset=0;voice->Stop();return 0;}
-        return std::min(clip->frames(),offset+unsigned(s.SamplesPlayed-baseline));
+        UINT64 actual=offset+s.SamplesPlayed-baseline;
+        if(loopEnd>loopStart&&actual>=loopEnd)return loopStart+unsigned((actual-loopStart)%(loopEnd-loopStart));
+        return unsigned(std::min<UINT64>(clip->frames(),actual));
     }
     HRESULT seek(unsigned frame,bool play){
         if(voice){
@@ -176,9 +227,18 @@ struct Player {
         if(!voice)OK(init());
         XAUDIO2_VOICE_STATE s{};voice->GetState(&s);baseline=s.SamplesPlayed;
         XAUDIO2_BUFFER b{};
-        b.pAudioData=reinterpret_cast<const BYTE*>(clip->pcm.data()+offset*clip->fmt.nChannels);
-        b.AudioBytes=(clip->frames()-offset)*clip->fmt.nBlockAlign;
-        OK(voice->SubmitSourceBuffer(&b));OK(voice->Start());
+        auto submit=[&](unsigned begin,unsigned end,bool repeat){
+            b.pAudioData=reinterpret_cast<const BYTE*>(clip->pcm.data()+begin*clip->fmt.nChannels);
+            b.AudioBytes=(end-begin)*clip->fmt.nBlockAlign;
+            b.LoopCount=repeat?XAUDIO2_LOOP_INFINITE:0;
+            b.LoopLength=repeat?end-begin:0;
+            return voice->SubmitSourceBuffer(&b);
+        };
+        if(loopEnd>loopStart&&offset<loopEnd){
+            if(offset!=loopStart)OK(submit(offset,loopEnd,false));
+            OK(submit(loopStart,loopEnd,true));
+        }else OK(submit(offset,clip->frames(),false));
+        OK(voice->Start());
         running=true;return S_OK;
     }
 };
@@ -221,6 +281,7 @@ EXPORT HRESULT ReadLocalPcm(HANDLE pipe,Player** out,float* peaks,int count,int*
         *frames=c.frames();*rate=48000;*out=p.release();return S_OK;
     }catch(...){return E_OUTOFMEMORY;}
 }
+EXPORT int BeatPhase(Player* p,double bpm){return phase(*p->clip,bpm);}
 EXPORT double EstimateLocal(Player* player,const wchar_t* path){
     if(player){try{return estimate(*player->clip);}catch(...){return 0;}}
     if(!path||FAILED(CoInitializeEx(nullptr,COINIT_MULTITHREADED)))return 0;
@@ -244,7 +305,12 @@ EXPORT HRESULT DefaultOutput(wchar_t* name,int capacity){
     if(SUCCEEDED(hr))wcscpy_s(name,capacity,id);
     CoTaskMemFree(id);return hr;
 }
-EXPORT HRESULT LocalSeek(Player* p,int frame,int play,const wchar_t* endpoint){
+EXPORT void LocalDial(Player* p,int index,int value){
+    if(index>=0&&index<5)p->clip->strip.dials[index].store(std::clamp(value,0,127),std::memory_order_relaxed);
+}
+EXPORT HRESULT LocalSeek(Player* p,int frame,int play,const wchar_t* endpoint,int start,int end){
+    if(start<0||end<start||unsigned(end)>p->clip->frames()||(end&&frame>=end))return E_INVALIDARG;
+    p->loopStart=start;p->loopEnd=end;
     if(p->phones)p->phones->seek(0,false);
     if(play&&p->device!=endpoint){p->release();p->device=endpoint;}
     return p->seek(std::max(frame,0),play!=0);
@@ -262,6 +328,7 @@ EXPORT HRESULT LocalMonitor(Player* p,const wchar_t* id,int side,float level,flo
         OK(m.voice->SetVolume(level));
         OK(m.voice->SetFrequencyRatio(speed));
         if(!m.running){
+            m.loopStart=p->loopStart;m.loopEnd=p->loopEnd;
             auto pos=p->pos();
             if(p->running)return m.seek(pos,true);
         }
@@ -312,3 +379,16 @@ EXPORT void LocalMix(Player* p,float level,float ratio){
     if(p->voice){p->voice->SetVolume(level);p->voice->SetFrequencyRatio(ratio);}
 }
 EXPORT void LocalClose(Player* p){delete p;}
+
+EXPORT int MonitorPosition(Player* p){return p->phones&&p->phones->running?int(p->phones->pos()):-1;}
+EXPORT double TestTone(int dial,int value,int hz){
+    Strip strip;
+    strip.dials[dial]=value;
+    Tone tone;
+    float pcm[4800];
+    for(int i=0;i<4800;i++)pcm[i]=float(std::sin(i*6.28318530718*hz/48000));
+    tone.process(strip,pcm,4800,1,48000);
+    double energy=0;
+    for(int i=2400;i<4800;i++)energy+=pcm[i]*pcm[i];
+    return std::sqrt(energy/1200);
+}

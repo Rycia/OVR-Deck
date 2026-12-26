@@ -13,7 +13,7 @@ partial class Deck {
     partial class LocalPlayer {
         const string dll="DeckRenderer.dll";
         [DllImport(dll,CharSet=CharSet.Unicode,ExactSpelling=true)] static extern int DecodeLocal(string path,out IntPtr clip,[Out]float[] peaks,int count,out int frames,out int rate);
-        [DllImport(dll)] static extern int LocalSeek(IntPtr clip,int position,int play,[MarshalAs(UnmanagedType.LPWStr)]string endpoint);
+        [DllImport(dll)] static extern int LocalSeek(IntPtr clip,int position,int play,[MarshalAs(UnmanagedType.LPWStr)]string endpoint,int start,int end);
         [DllImport(dll)] static extern float MutedTestLevel(IntPtr clip,int monitor);
         [DllImport(dll)] static extern float LocalSendLevel(IntPtr clip,int monitor,int destIndex);
         [DllImport(dll)] static extern int LocalPosition(IntPtr clip,out int running);
@@ -172,12 +172,18 @@ partial class Deck {
         }
         void Activate(){
             SyncPhones();Control(37).lit=pfl=false;
+            Detach();
+            for(int i=0;i<strip.Length;i++){
+                Part dial=Control(25+i);savedStrip[i]=dial.value;dial.value=strip[i]==64?.5f:strip[i]/127f;
+            }
             lamp=Control(36);level=Control(20);tempo=Control(24);jog=Control(23);
             savedLevel=level.value;savedTempo=tempo.value;savedJog=jog.value;
-            level.value=volume/.4f;tempo.value=(speed-1)/.16f+.5f;jog.value=0;
+            level.value=volume/.4f;tempo.value=Math.Max(0,Math.Min(1,(speed-1)/.16f+.5f));jog.value=0;
             RefreshPads();lamp.lit=false;typing=false;browsing=song==null;Change();
         }
         void Deactivate(){
+            Detach();
+            for(int i=0;i<strip.Length;i++)Control(25+i).value=savedStrip[i];
             padEdit=0;Control(37).lit=pfl=false;
             for(int k=0;k<4;k++)Control(48+k).lit=false;
             level.value=savedLevel;tempo.value=savedTempo;jog.value=savedJog;lamp.lit=false;Change();
@@ -188,7 +194,6 @@ partial class Deck {
             if(playing){Tell("Pause Deck "+letter+" before loading.");return;}
             string path=Selected;
             if(path==null){browsing=true;Tell("Choose music in Library.");return;}
-            bool detect=!tempos.ContainsKey(path);
             loading=true;Tell("Loading "+Path.GetFileName(path));
             ThreadPool.QueueUserWorkItem(delegate{
                 var next=new Song{path=path,title=Path.GetFileNameWithoutExtension(path)};
@@ -204,19 +209,22 @@ partial class Deck {
                         next.detail=next.peaks;next.peaks=new float[720];
                         for(int k=0;k<next.detail.Length;k++)next.peaks[k/256]=Math.Max(next.peaks[k/256],next.detail[k]);
                         try{next.IndexTags(true);}catch(Exception){Console.WriteLine("Skipped unreadable tags.");}
-                        if(detect&&Tagged(next)==0){next.detected=EstimateLocal(next.clip,null);next.analyzed=true;}
+                        double estimated=EstimateLocal(next.clip,null);
+                        if(Tagged(next)==0){next.detected=estimated;next.analyzed=true;}
                     }
                 }catch(Exception e){error="Cannot open track. Check file and drive.";Console.WriteLine(e.Message);}
                 Post(delegate{
                     loading=false;
                     if(error!=null||playing||!enabled){next.Dispose();Tell(error??"Load cancelled.");return;}
-                    if(song!=null)song.Dispose();
+                    Detach();if(song!=null)song.Dispose();
                     Song info;
                     if(catalog.TryGetValue(path,out info)){
                         if(Tagged(next)>0)info.bpm=next.bpm;
                         if(next.analyzed){if(next.detected>0)info.detected=next.detected;info.analyzed=true;}
                     }
                     song=next;typing=editingBpm=false;frame=cue=0;speed=1;bend=0;bendEnd=0;
+                    Grid();
+                    for(int i=0;i<strip.Length;i++)SetDial(i,strip[i]);
                     tempo.value=.5f;jog.value=0;browsing=false;
                     double seconds;
                     if(cues.TryGetValue(path,out seconds)&&seconds>0&&seconds<song.frames/(double)song.rate)
@@ -228,23 +236,26 @@ partial class Deck {
         }
         float ProgramLevel(){
             float pan=channel==1?1-cross:cross;
-            return volume*(PlayerA.enabled&&PlayerB.enabled?Math.Min(1,2*pan)*mainGain:1);
+            if(!(PlayerA.enabled&&PlayerB.enabled)&&Midi.ExternalMaster)return volume;
+            return volume*Math.Min(1,2*pan)*mainGain;
         }
         void UpdatePhones(){if(song!=null)MonitorMix(ProgramLevel());}
         void Mix(){
             alignDirty=true;
             if(song!=null){
-                LocalMix(song.clip,ProgramLevel(),speed+bend);
+                LocalMix(song.clip,ProgramLevel(),Ratio);
                 UpdatePhones();
             }
         }
         void Seek(int target,bool run){
             if(song==null)return;
             bend=0;
+            correction=0;
             frame=Math.Max(0,Math.Min(song.frames-1,target));
+            if(Looping&&(frame<loopStart||frame>=loopEnd))ClearLoop();
             if(run&&!PlayerA.playing&&!PlayerB.playing)ResolveDefault();
             monitorActive=run&&MonitorSafe();
-            int result=LocalSeek(song.clip,frame,run?1:0,Destination());
+            int result=LocalSeek(song.clip,frame,run?1:0,Destination(),loopStart,loopEnd);
             playing=run&&result>=0;
             if(result<0)Tell("Audio unavailable. Check selected output.");
             else if(run&&headphones!=""&&!monitorActive)Tell("Headphones blocked. Check Audio routing.");
@@ -258,6 +269,7 @@ partial class Deck {
                 if(step!=0){
                     // Play starts at frame. No need to flush a paused voice for each hand sample.
                     frame=Math.Max(0,Math.Min(song.frames-1,frame+step));
+                    if(Looping&&(frame<loopStart||frame>=loopEnd))ClearLoop();
                     screenDirty=alignDirty=true;
                 }
                 return;
@@ -270,18 +282,21 @@ partial class Deck {
         }
         void Play(){
             if(song==null){browsing=true;Tell("Load a track first.");return;}
-            if(!loading)Seek(frame,!playing);
+            if(!loading){
+                if(!playing&&synced&&Other.playing&&MatchSpeed())frame=MatchedFrame();
+                Seek(frame,!playing);
+            }
         }
         void Cue(){
             if(song==null||loading)return;
-            if(playing){Seek(cue,false);return;}
+            if(playing){ClearLoop();Seek(cue,false);return;}
             cue=Snap(frame);cues[song.path]=cue/(double)song.rate;
             Save();Tell("Cue saved   "+Time(cue));
         }
         string DisplayTempo(){
             double bpm=BaseTempo();
             if(bpm<=0)return "Tap";
-            return (bpm*(speed+bend)).ToString("0.0");
+            return (bpm*(Ratio)).ToString("0.0");
         }
         string Time(int pos){
             int seconds=pos/song.rate;
@@ -300,9 +315,10 @@ partial class Deck {
             if(playing){
                 int run;
                 frame=LocalPosition(song.clip,out run);
-                if(run==0){playing=false;lamp.lit=false;Change();}
+                if(run==0){playing=false;lamp.lit=false;ClearLoop();Change();}
                 if(!browsing&&now>=nextPaint){nextPaint=now+200;screenDirty=true;}
             }
+            MaintainSync();
         }
         static float cross=.5f,mainGain=1;
         public static void RefreshMix(){PlayerA.Mix();PlayerB.Mix();}
@@ -315,13 +331,13 @@ partial class Deck {
                 dirty=true;savePhonesAt=now+450;
                 return true;
             }
-            if(p.ch==5&&channel==1&&PlayerB.enabled&&(p.code==21||p.code==30)){
+            if(p.ch==5&&(PlayerA.enabled&&PlayerB.enabled||!Midi.ExternalMaster)&&(p.code==21||p.code==30)){
                 if(p.code==21)cross=value==64?.5f:value/127f;
                 else mainGain=value/64f;
                 RefreshMix();return true;
             }
-            if(p.ch==5&&(p.code==42||p.code==43)&&browsing&&current==this&&PlayerA.enabled&&PlayerB.enabled){
-                if(value!=0)Move(p.code==42?-1:1);
+            if(p.ch==5&&(p.code==42||p.code==43)&&(current==this||!current.enabled)&&(PlayerA.enabled&&PlayerB.enabled||!Midi.ExternalMaster)){
+                if(value!=0){current=this;browsing=true;typing=editingBpm=false;Move(p.code==42?-1:1);}
                 return true;
             }
             if(p.ch!=channel)return false;
@@ -332,11 +348,14 @@ partial class Deck {
                     if(headphones=="")Tell("Choose headphones in Library / Audio");
                     Change();break;
                 case 48:case 49:case 50:case 51:Hot(p.code-48);break;
+                case 25:case 26:case 27:case 28:case 29:SetDial(p.code-25,value);break;
+                case 39:Sync();break;
+                case 40:FourLoop();break;
                 case 36:Play();break;
                 case 38:Load();break;
                 case 41:Cue();break;
                 case 20:volume=.4f*value/127;Mix();screenDirty=true;break;
-                case 24:speed=1+.08f*(value-64)/(value<64?64:63);Mix();screenDirty=true;break;
+                case 24:Unlink();speed=1+.08f*(value-64)/(value<64?64:63);Mix();screenDirty=true;break;
                 case 23:Jog((value>63?value-128:value)/32f,16);break;
                 default:Tell("Not available in this player yet.");break;
             }
@@ -359,11 +378,19 @@ partial class Deck {
                     b.Write(16000);b.Write(32000);b.Write((short)2);b.Write((short)16);
                     b.Write(Encoding.ASCII.GetBytes("data"));b.Write(length*2);
                     for(int i=0;i<length;i++){
-                        double age=(i*target%960000)/Math.Max(1,target);
-                        b.Write((short)(target==0?0:18000*Math.Exp(-age/250)*Math.Sin(.032*age)));
+                        double age=((i-2192)*target%960000)/Math.Max(1,target);
+                        b.Write((short)(target==0||i<2192?0:18000*Math.Exp(-age/250)*Math.Sin(.032*age)));
                     }
                 }
-                double actual=EstimateLocal(IntPtr.Zero,path);
+                IntPtr clip;int frames,rate;
+                if(DecodeLocal(path,out clip,new float[720],720,out frames,out rate)<0)throw new Exception("Pulse decode");
+                double actual;
+                try{
+                    actual=EstimateLocal(clip,null);
+                    int origin=BeatPhase(clip,actual);
+                    Console.WriteLine("Beat grid offset in frames "+origin);
+                    if(target>0?Math.Abs(origin-rate*.137)>rate*.015:origin>=0)throw new Exception("Beat phase "+target);
+                }finally{LocalClose(clip);}
                 Console.WriteLine("Pulse BPM "+target+" -> "+actual);
                 if(Math.Abs(actual-target)>1)throw new Exception("Tempo estimate "+target+" -> "+actual);
             }
@@ -464,6 +491,7 @@ partial class Deck {
             if(Math.Abs(other.frame-other.song.rate*2.2)>1)throw new Exception("Jog seek");
             other.Seek(other.song.rate*2,false);
             if(other.BaseTempo()!=120||frame!=savedFrame||!XElement.Load(config).Elements("tempo").Any())throw new Exception("Tempo recall");
+            VerifyControls(other);
             if(ids.Count>1){
                 other.SwitchOutput(1);
                 if(endpoint!=""||XElement.Load(config).Attribute("outputB").Value!=ids[1])throw new Exception("Output routing");
@@ -482,7 +510,15 @@ partial class Deck {
                 int listen=labels.FindIndex(x=>x.Contains(args[test+2]));
                 if(output<=0||listen<=0)throw new Exception("No test endpoints");
                 stream=ids[output];headphones=ids[listen];split=true;phonesLevel=0;
-                Play();other.Play();Thread.Sleep(150);
+                other.Seek(other.song.rate/4,false);other.FourLoop();
+                other.Seek(other.loopEnd-other.song.rate/10,false);
+                Play();other.Play();Thread.Sleep(360);Tick(now+360);other.Tick(now);
+                int monitor=MonitorPosition(other.song.clip);
+                if(!other.playing||!other.Looping||other.frame<other.loopStart||other.frame>=other.loopStart+other.song.rate||
+                   monitor<other.loopStart||monitor>=other.loopStart+other.song.rate)throw new Exception("Loop wrap failed");
+                other.FourLoop();
+                Console.WriteLine("Muted four-beat loop wrapped on both outputs.");
+                Thread.Sleep(100);
                 foreach(var deck in new[]{this,other}){
                     var clip=deck.song.clip;
                     int ear=deck.channel-1;
@@ -577,6 +613,10 @@ partial class Deck {
             view.BoothPreview("Cues.png");
             other.display.Save(FileAt("HotCues.png"),ImageFormat.Png);
             playing=lamp.lit=false;Change();
+            other.Sync();other.FourLoop();other.message="";other.browsing=false;
+            now+=500;other.now+=500;Change();
+            view.Render(head,offsets,rigs,0,false);view.BoothPreview("Transport.png");
+            other.ClearLoop();other.Handle(other.tempo,64);
             Handle(tempo,127);DrawDisplay(display);display.Save(FileAt("LiveBPM.png"),ImageFormat.Png);
             Handle(tempo,64);
             if(song.art!=null){
