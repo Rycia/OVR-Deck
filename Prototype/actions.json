@@ -1,0 +1,102 @@
+{
+  "action_sets": [
+    {
+      "name": "/actions/deck",
+      "usage": "leftright"
+    }
+  ],
+  "actions": [
+    {
+      "name": "/actions/deck/in/leftbones",
+      "type": "skeleton",
+      "requirement": "optional",
+      "skeleton": "/skeleton/hand/left"
+    },
+    {
+      "name": "/actions/deck/in/leftgrip",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/deck/in/leftthumb",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/deck/in/leftindex",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/deck/in/leftpull",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/deck/in/leftreset",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/deck/in/rightbones",
+      "type": "skeleton",
+      "requirement": "optional",
+      "skeleton": "/skeleton/hand/right"
+    },
+    {
+      "name": "/actions/deck/in/rightgrip",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/deck/in/rightthumb",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/deck/in/rightindex",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/deck/in/rightpull",
+      "type": "boolean",
+      "requirement": "optional"
+    },
+    {
+      "name": "/actions/deck/in/rightreset",
+      "type": "boolean",
+      "requirement": "optional"
+    }
+  ],
+  "default_bindings": [
+    {
+      "controller_type": "knuckles",
+      "binding_url": "knuckles.json"
+    },
+    {
+      "controller_type": "oculus_touch",
+      "binding_url": "oculus_touch.json"
+    },
+    {
+      "controller_type": "addcon_oculus_touch",
+      "binding_url": "addcon_oculus_touch.json"
+    },
+    {
+      "controller_type": "vive_controller",
+      "binding_url": "vive_controller.json"
+    },
+    {
+      "controller_type": "holographic_controller",
+      "binding_url": "holographic_controller.json"
+    },
+    {
+      "controller_type": "vive_cosmos_controller",
+      "binding_url": "vive_cosmos_controller.json"
+    },
+    {
+      "controller_type": "hand_tracking",
+      "binding_url": "hand_tracking.json"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "controller_type": "vive_cosmos_controller",
+  "name": "Deck hands",
+  "bindings": {
+    "/actions/deck": {
+      "skeleton": [
+        {
+          "path": "/user/hand/left/input/skeleton/left",
+          "output": "/actions/deck/in/leftbones"
+        },
+        {
+          "path": "/user/hand/right/input/skeleton/right",
+          "output": "/actions/deck/in/rightbones"
+        }
+      ],
+      "sources": [
+        {
+          "path": "/user/hand/left/input/grip",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/deck/in/leftgrip"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/grip",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/deck/in/rightgrip"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

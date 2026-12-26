@@ -1,0 +1,19 @@
+{
+  "controller_type": "hand_tracking",
+  "name": "Deck hands",
+  "bindings": {
+    "/actions/deck": {
+      "skeleton": [
+        {
+          "path": "/user/hand/left/input/skeleton/left",
+          "output": "/actions/deck/in/leftbones"
+        },
+        {
+          "path": "/user/hand/right/input/skeleton/right",
+          "output": "/actions/deck/in/rightbones"
+        }
+      ],
+      "sources": []
+    }
+  }
+}

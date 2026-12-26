@@ -1,0 +1,140 @@
+{
+  "controller_type": "oculus_touch",
+  "name": "Deck hands",
+  "bindings": {
+    "/actions/deck": {
+      "skeleton": [
+        {
+          "path": "/user/hand/left/input/skeleton/left",
+          "output": "/actions/deck/in/leftbones"
+        },
+        {
+          "path": "/user/hand/right/input/skeleton/right",
+          "output": "/actions/deck/in/rightbones"
+        }
+      ],
+      "sources": [
+        {
+          "path": "/user/hand/left/input/trigger",
+          "mode": "trigger",
+          "inputs": {
+            "touch": {
+              "output": "/actions/deck/in/leftindex"
+            },
+            "click": {
+              "output": "/actions/deck/in/leftpull"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/grip",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/deck/in/leftgrip"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/joystick",
+          "mode": "joystick",
+          "inputs": {
+            "touch": {
+              "output": "/actions/deck/in/leftthumb"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/x",
+          "mode": "button",
+          "inputs": {
+            "touch": {
+              "output": "/actions/deck/in/leftthumb"
+            },
+            "click": {
+              "output": "/actions/deck/in/leftreset"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/y",
+          "mode": "button",
+          "inputs": {
+            "touch": {
+              "output": "/actions/deck/in/leftthumb"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/thumbrest",
+          "mode": "button",
+          "inputs": {
+            "touch": {
+              "output": "/actions/deck/in/leftthumb"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/trigger",
+          "mode": "trigger",
+          "inputs": {
+            "touch": {
+              "output": "/actions/deck/in/rightindex"
+            },
+            "click": {
+              "output": "/actions/deck/in/rightpull"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/grip",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/deck/in/rightgrip"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/joystick",
+          "mode": "joystick",
+          "inputs": {
+            "touch": {
+              "output": "/actions/deck/in/rightthumb"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/a",
+          "mode": "button",
+          "inputs": {
+            "touch": {
+              "output": "/actions/deck/in/rightthumb"
+            },
+            "click": {
+              "output": "/actions/deck/in/rightreset"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/b",
+          "mode": "button",
+          "inputs": {
+            "touch": {
+              "output": "/actions/deck/in/rightthumb"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/thumbrest",
+          "mode": "button",
+          "inputs": {
+            "touch": {
+              "output": "/actions/deck/in/rightthumb"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Diagnostics;
+partial class Deck {
+    partial class LocalPlayer {
+        string[] words=new string[0];
+        bool Unfiltered {get{return words.Length==0&&genreIndex==0&&rangeIndex==0;}}
+        static readonly HashSet<string> extensions=new HashSet<string>(
+            ".mp3 .wav .wave .flac .aif .aiff .aifc .m4a .m4b .aac .alac .mp4 .ogg .oga .opus .wma .asf .ape .wv .mpc .mp2 .mpa .ac3 .eac3 .dts .amr .au .snd .caf .mka .webm .mkv .mov .tta .spx .tak .w64 .dsf .dff .3gp .3g2 .m4v .avi .m4r .ofr .shn .a52 .ra .rm .flv .mpg .mpeg .m2ts .weba .adts".Split(' '),StringComparer.OrdinalIgnoreCase);
+        static BlockingCollection<Action> updates;
+        static long repaint;
+        static void PumpScan(){
+            if(!scanning)return;
+            Action apply;
+            var start=Stopwatch.GetTimestamp();
+            for(int i=0;i<8&&scanning&&updates.TryTake(out apply);i++){
+                apply();
+                if(Stopwatch.GetTimestamp()-start>Stopwatch.Frequency/500)break;
+            }
+        }
+        static void Scan(){
+            var job=new ScanJob();
+            job.id=Interlocked.Increment(ref scanVersion);
+            job.sources=roots.ToArray();
+            job.blocked=new HashSet<string>(excluded,cmp);
+            job.cachePath=config==null?null:Path.ChangeExtension(config,"tags-v1");
+            updates=job.queue;
+            scanning=true;repaint=0;notice="Scanning folders...";
+            tracks=new List<string>();catalog=new Dictionary<string,Song>(cmp);
+            foreach(var p in players){
+                p.restoreSelection=p.Selected??p.restoreSelection;
+                p.Filter(p.query);
+            }
+            ThreadPool.QueueUserWorkItem(delegate{job.Run();});
+        }
+        string restoreSelection;
+        sealed class ScanJob {
+            public int id;
+            public string[] sources;
+            public HashSet<string> blocked;
+            public string cachePath;
+            public readonly BlockingCollection<Action> queue=new BlockingCollection<Action>(12);
+            readonly Dictionary<string,Song> cached=new Dictionary<string,Song>(cmp);
+            readonly HashSet<string> seen=new HashSet<string>(cmp);
+            readonly List<Song> all=new List<Song>();
+            readonly List<Song> winners=new List<Song>();
+            readonly Dictionary<string,List<Cluster>> groups=new Dictionary<string,List<Cluster>>(cmp);
+            readonly Dictionary<string,string> aliases=new Dictionary<string,string>(cmp);
+            sealed class Cluster { public int position;public double min,max; }
+            // Return the position to insert or replace. Do not bridge versions
+            // whose extreme durations differ by more than three seconds.
+            public int Accept(Song row){
+                string key=row.Identity();
+                if(key!=null){
+                    List<Cluster> variants;
+                    if(!groups.TryGetValue(key,out variants))groups[key]=variants=new List<Cluster>();
+                    if(variants.Count!=0){
+                        row.Probe();
+                        foreach(var group in variants){
+                            if(row.seconds<=0)break;
+                            var old=winners[group.position];
+                            if(group.min==0){
+                                old.Probe();
+                                group.min=group.max=old.seconds;
+                            }
+                            if(group.min<=0||row.seconds<group.max-3||row.seconds>group.min+3)continue;
+                            group.min=Math.Min(group.min,row.seconds);group.max=Math.Max(group.max,row.seconds);
+                            if(!Better(row,old)){aliases[row.path]=old.path;return -1;}
+                            aliases[old.path]=row.path;
+                            winners[group.position]=row;
+                            return group.position;
+                        }
+                    }
+                    variants.Add(new Cluster{position=winners.Count,min=row.seconds,max=row.seconds});
+                }
+                winners.Add(row);return winners.Count-1;
+            }
+            readonly List<Song> batch=new List<Song>();
+            readonly Stopwatch timer=Stopwatch.StartNew();
+            int skipped,hits;
+            bool Cancel {get{return id!=Volatile.Read(ref scanVersion);}}
+            void Publish(Action a){
+                while(!Cancel&&!queue.TryAdd(a,50)){}
+            }
+            bool Excluded(string path){
+                for(var dir=new DirectoryInfo(path);dir!=null;dir=dir.Parent)
+                    if(blocked.Contains(NormalFolder(dir.FullName)))return true;
+                return false;
+            }
+            void Flush(){
+                if(batch.Count==0||Cancel)return;
+                var rows=batch.ToArray();batch.Clear();
+                Parallel.For(0,rows.Length,new ParallelOptions{MaxDegreeOfParallelism=4},i=>{
+                    if(Cancel)return;
+                    var s=rows[i];
+                    if(!s.cached)try{s.IndexTags();s.cached=true;}catch(TagLib.UnsupportedFormatException){s.cached=true;}catch(Exception){}
+                });
+                if(Cancel)return;
+                all.AddRange(rows);
+                var positions=new int[rows.Length];
+                for(int i=0;i<rows.Length;i++){
+                    if(Cancel)return;
+                    positions[i]=Accept(rows[i]);
+                }
+                timer.Restart();
+                Publish(delegate{
+                    for(int i=0;i<rows.Length;i++){
+                        int position=positions[i];if(position<0)continue;
+                        var s=rows[i];
+                        string old=position<tracks.Count?tracks[position]:null;
+                        if(old==null)tracks.Add(s.path);
+                        else{catalog.Remove(old);tracks[position]=s.path;}
+                        catalog[s.path]=s;
+                        foreach(var p in players){
+                            if(!p.Unfiltered){
+                                int slot=old==null?-1:p.matches.IndexOf(old);
+                                if(p.Matches(s,p.words)){
+                                    if(slot<0)p.matches.Add(s.path);else p.matches[slot]=s.path;
+                                }else if(slot>=0){
+                                    p.matches.RemoveAt(slot);
+                                    if(slot<p.selection||p.selection>=p.matches.Count)p.selection=Math.Max(0,p.selection-1);
+                                }
+                            }
+                            if(cmp.Equals(p.restoreSelection,s.path)){
+                                p.selection=Math.Max(0,p.matches.IndexOf(s.path));p.restoreSelection=null;
+                            }
+                        }
+                    }
+                    long tick=Stopwatch.GetTimestamp();
+                    if(tick>=repaint){
+                        notice="Scanning   /   "+tracks.Count+" files";
+                        repaint=tick+Stopwatch.Frequency/5;
+                        dirty=true;foreach(var p in players)if(p.browsing)p.screenDirty=true;
+                    }
+                });
+            }
+            void Walk(){
+                var dirs=new Stack<DirectoryInfo>();
+                foreach(string path in sources.Reverse()){
+                    try{
+                        if(Excluded(path)||new DriveInfo(Path.GetPathRoot(path)).DriveType==DriveType.Network)continue;
+                        dirs.Push(new DirectoryInfo(path));
+                    }catch(Exception){skipped++;}
+                }
+                while(dirs.Count>0&&!Cancel){
+                    var dir=dirs.Pop();
+                    try{
+                        if(!seen.Add(NormalFolder(dir.FullName))||Unavailable(dir.Attributes))continue;
+                        foreach(var item in dir.EnumerateFileSystemInfos()){
+                            if(Cancel)return;
+                            if(Unavailable(item.Attributes))continue;
+                            var child=item as DirectoryInfo;
+                            if(child!=null){
+                                if(!blocked.Contains(child.FullName))dirs.Push(child);
+                                continue;
+                            }
+                            if(!extensions.Contains(item.Extension))continue;
+                            try{
+                                var file=(FileInfo)item;
+                                long length=file.Length,stamp=file.LastWriteTimeUtc.Ticks;
+                                Song row;
+                                if(cached.TryGetValue(file.FullName,out row)&&row.bytes==length&&row.stamp==stamp)hits++;
+                                else row=new Song{path=file.FullName,title=Path.GetFileNameWithoutExtension(file.Name),bytes=length,stamp=stamp};
+                                batch.Add(row);
+                                if(batch.Count>=(all.Count==0?4:all.Count<128?32:256)||timer.ElapsedMilliseconds>=100)Flush();
+                            }catch(IOException){skipped++;}catch(UnauthorizedAccessException){skipped++;}
+                        }
+                    }catch(Exception){skipped++;}
+                }
+                Flush();
+            }
+            void ReadCache(){
+                if(cachePath==null||!File.Exists(cachePath))return;
+                try{
+                    using(var r=new BinaryReader(File.OpenRead(cachePath))){
+                        int n=r.ReadInt32();
+                        for(int i=0;i<n&&!Cancel;i++){
+                            var t=new Song{cached=true,path=r.ReadString(),bytes=r.ReadInt64(),stamp=r.ReadInt64(),
+                                title=r.ReadString(),trackName=r.ReadString(),artist=r.ReadString(),genre=r.ReadString(),
+                                bpm=r.ReadString(),album=r.ReadString(),credits=r.ReadString(),tagTitle=r.ReadString(),
+                                seconds=r.ReadDouble(),bitrate=r.ReadInt32(),lossless=r.ReadBoolean(),precision=r.ReadInt64()};
+                            if(t.trackName=="")t.trackName=null;
+                            cached[t.path]=t;
+                        }
+                    }
+                }catch(Exception){cached.Clear();}
+            }
+            void StoreCache(){
+                if(cachePath==null||Cancel||hits==all.Count&&cached.Count==all.Count)return;
+                string temp=cachePath+".tmp";
+                try{
+                    using(var w=new BinaryWriter(File.Create(temp))){
+                        w.Write(all.Count(t=>t.cached));
+                        foreach(var t in all){
+                            if(Cancel)return;
+                            if(!t.cached)continue;
+                            w.Write(t.path);w.Write(t.bytes);w.Write(t.stamp);
+                            foreach(string field in new[]{t.title,t.trackName,t.artist,t.genre,t.bpm,t.album,t.credits,t.tagTitle})w.Write(field??"");
+                            w.Write(t.seconds);w.Write(t.bitrate);w.Write(t.lossless);w.Write(t.precision);
+                        }
+                    }
+                    if(Cancel)return;
+                    if(File.Exists(cachePath))File.Replace(temp,cachePath,null);else File.Move(temp,cachePath);
+                }catch(Exception e){Console.WriteLine("Tag cache unavailable: "+e.Message);}
+            }
+            static readonly object gate=new object();
+            public void Run(){
+                lock(gate){
+                    if(Cancel)return;
+                    try{
+                        ReadCache();Walk();if(Cancel)return;
+                        var sorted=winners.OrderBy(t=>Path.GetFileNameWithoutExtension(t.path),cmp).ThenBy(t=>t.path,cmp).Select(t=>t.path).ToList();
+                        var styles=winners.Select(t=>Genre(t)).Distinct(cmp).OrderBy(x=>x,cmp).ToArray();
+                        StoreCache();
+                        Publish(delegate{
+                            scanning=false;tracks=sorted;
+                            foreach(var p in players){
+                                string keep=p.restoreSelection??p.Selected;
+                                p.restoreSelection=null;
+                                string genre=p.genreIndex==0?null:p.GenreLabel();
+                                p.genreIndex=Array.FindIndex(styles,v=>cmp.Equals(v,genre))+1;
+                                while(keep!=null&&aliases.ContainsKey(keep))keep=aliases[keep];
+                                p.keepAfterSort=keep;
+                            }
+                            genres=styles;
+                            foreach(var p in players){
+                                p.Filter(p.query);
+                                if(p.keepAfterSort!=null)p.selection=Math.Max(0,p.matches.IndexOf(p.keepAfterSort));
+                                p.keepAfterSort=null;
+                            }
+                            notice=tracks.Count+" tracks"+(aliases.Count>0?"   /   "+aliases.Count+" duplicates":"")+(skipped>0?"   /   "+skipped+" skipped":"");
+                            Change();
+                        });
+                    }catch(Exception e){
+                        Console.WriteLine("Library scan: "+e.Message);
+                        Publish(delegate{scanning=false;notice="Scan incomplete. Check folders and rescan.";Change();});
+                    }
+                }
+            }
+        }
+        string keepAfterSort;
+        static void VerifyMerges(){
+            var job=new ScanJob();
+            Func<string,string,string,string,double,int,bool,Song> item=(path,title,artist,album,len,rate,lossless)=>
+                new Song{path=path,tagTitle=title,credits=artist,album=album,seconds=len,bitrate=rate,lossless=lossless};
+            if(job.Accept(item("a","One","A;B","Album",100,128,false))!=0||
+               job.Accept(item("b","ONE","b;a","ALBUM",103,320,false))!=0||
+               job.Accept(item("c","one","A;B","Album",101,256,false))!=-1||
+               job.Accept(item("d","One","A;B","Album",101,200,true))!=0||
+               job.Accept(item("e","One","A;C","Album",101,320,false))!=1||
+               job.Accept(item("f","One","A;B","Album",103.1,320,false))!=2||
+               job.Accept(item("g","One","A;B","Other",100,320,false))!=3||
+               job.Accept(item("h","One","","Album",100,320,false))!=4)
+                throw new Exception("Library identity, bitrate or duration");
+        }
+        static bool Unavailable(FileAttributes flags){return ((int)flags&(0x400|0x1000|0x40000|0x400000))!=0;}
+    }
+}

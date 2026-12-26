@@ -1,0 +1,630 @@
+using System;
+using System.IO;
+using System.Numerics;
+using System.Xml.Linq;
+using System.Linq;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Text;
+using System.Threading;
+using System.Runtime.InteropServices;
+using System.Collections.Generic;
+partial class Deck {
+    partial class LocalPlayer {
+        const string dll="DeckRenderer.dll";
+        [DllImport(dll,CharSet=CharSet.Unicode,ExactSpelling=true)] static extern int DecodeLocal(string path,out IntPtr clip,[Out]float[] peaks,int count,out int frames,out int rate);
+        [DllImport(dll)] static extern int LocalSeek(IntPtr clip,int position,int play,[MarshalAs(UnmanagedType.LPWStr)]string endpoint);
+        [DllImport(dll)] static extern float MutedTestLevel(IntPtr clip,int monitor);
+        [DllImport(dll)] static extern float LocalSendLevel(IntPtr clip,int monitor,int destIndex);
+        [DllImport(dll)] static extern int LocalPosition(IntPtr clip,out int running);
+        [DllImport(dll)] static extern void LocalMix(IntPtr clip,float volume,float speed);
+        [DllImport(dll)] static extern void LocalClose(IntPtr clip);
+        partial class Song:IDisposable {
+            public IntPtr clip;
+            public string path,title,bpm,artist="",genre="",trackName;
+            public double detected;
+            public bool analyzed;
+            public Bitmap art;
+            public int frames,rate;
+            public float[] peaks;
+            public float[] detail;
+            public void Dispose(){
+                if(clip!=IntPtr.Zero){LocalClose(clip);clip=IntPtr.Zero;}
+                if(art!=null)art.Dispose();
+            }
+            static int Size(byte[] bytes,int offset,bool syncSafe){
+                int n=0;
+                for(int i=offset;i<offset+4;i++)n=checked(n*(syncSafe?128:256)+bytes[i]);
+                return n;
+            }
+            static string ReadText(byte[] b){
+                Encoding enc=b[0]==0?Encoding.GetEncoding(28591):b[0]==3?Encoding.UTF8:b[0]==2||b.Length>2&&b[1]==254?Encoding.BigEndianUnicode:Encoding.Unicode;
+                return enc.GetString(b,1,b.Length-1).Trim('\0','\ufeff',' ');
+            }
+            static string FirstArtist(string value){
+                return value.Split(new[]{"\0",";"," / ",", "," feat. "," ft. "},StringSplitOptions.RemoveEmptyEntries)
+                    .FirstOrDefault()??"";
+            }
+            // Walk bounded RIFF INFO chunks without reading the PCM payload.
+            void WaveInfo(BinaryReader rd){
+                var file=rd.BaseStream;
+                file.Position=12;
+                for(int i=0;i<256&&file.Position+8<=file.Length;i++){
+                    var code=Encoding.ASCII.GetString(rd.ReadBytes(4));
+                    long size=rd.ReadUInt32(),end=file.Position+size;
+                    if(end>file.Length)break;
+                    if(code=="LIST"&&size>=4&&Encoding.ASCII.GetString(rd.ReadBytes(4))=="INFO"){
+                        for(int j=0;j<256&&file.Position+8<=end;j++){
+                            var key=Encoding.ASCII.GetString(rd.ReadBytes(4));
+                            long n=rd.ReadUInt32(),next=file.Position+n;
+                            if(next>end)break;
+                            if(n>0&&n<=4096){
+                                var bytes=rd.ReadBytes((int)n);
+                                var text=Encoding.UTF8.GetString(bytes);
+                                if(text.Contains("\ufffd"))text=Encoding.GetEncoding(1252).GetString(bytes);
+                                text=text.Trim('\0',' ');
+                                if(key=="IART"){artist=FirstArtist(text);credits=text;}
+                                if(key=="IGNR")genre=text;
+                                if(key=="INAM"&&text!="")tagTitle=title=text;
+                                if(key=="IPRD")album=text;
+                                if(key=="IBPM")bpm=text;
+                            }
+                            file.Position=next+(n&1);
+                        }
+                    }
+                    file.Position=end+(size&1);
+                }
+                trackName=title;
+                if(artist!="")title=artist+"  /  "+title;
+            }
+            // Read only common ID3v2.3/4 frames. Unknown or malformed tags
+            // leave the filename and the standard platter intact.
+            public void Tags(bool cover=true){
+                using(var rd=new BinaryReader(File.OpenRead(path))){
+                    byte[] h=rd.ReadBytes(10);
+                    if(h.Length==10&&Encoding.ASCII.GetString(h,0,4)=="RIFF"){WaveInfo(rd);return;}
+                    if(h.Length!=10||Encoding.ASCII.GetString(h,0,3)!="ID3"||h[3]<2||h[3]>4)return;
+                    bool legacy=h[3]==2;
+                    long end=Math.Min(rd.BaseStream.Length,10L+Size(h,6,true));
+                    if(end>16*1024*1024)return;
+                    if((h[5]&64)!=0){
+                        if(legacy||end<14)return;
+                        int ext=Size(rd.ReadBytes(4),0,h[3]==4);
+                        long start=(h[3]==4?10L:14L)+ext;
+                        if(start<14||start>end)return;
+                        rd.BaseStream.Position=start;
+                    }
+                    int frameBudget=4096;
+                    while(rd.BaseStream.Position+(legacy?6:10)<=end&&--frameBudget>0){
+                        var f=rd.ReadBytes(legacy?6:10);string id=Encoding.ASCII.GetString(f,0,legacy?3:4);
+                        int n=legacy?(f[3]<<16)+(f[4]<<8)+f[5]:Size(f,4,h[3]==4);
+                        if(legacy){
+                            if(id=="TBP")id="TBPM";
+                            if(id=="TAL")id="TALB";
+                            if(id=="TXX")id="TXXX";
+                            if(id=="TCO")id="TCON";
+                            if(id=="TT2")id="TIT2";
+                            if(id=="TP1")id="TPE1";
+                        }
+                        if(n<=0||rd.BaseStream.Position+n>end)break;
+                        if((!legacy&&f[9]!=0&&!(h[3]==4&&(f[9]&~3)==0))||!(id=="TALB"||id=="TXXX"||id=="TIT2"||id=="TPE1"||id=="TBPM"||id=="TCON"||cover&&id=="APIC")){rd.BaseStream.Position+=n;continue;}
+                        if(id!="APIC"&&n>=1024){rd.BaseStream.Position+=n;continue;}
+                        var b=rd.ReadBytes(n);
+                        if(!legacy&&h[3]==4&&(f[9]&1)!=0){
+                            if(n<=4)continue;
+                            n-=4;Buffer.BlockCopy(b,4,b,0,n);Array.Resize(ref b,n);
+                        }
+                        if(id=="APIC"&&art==null){
+                            int pos=Array.IndexOf(b,(byte)0,1)+1;
+                            if(pos<=1||pos>=n||b[pos++]!=3)continue;
+                            int step=b[0]==1||b[0]==2?2:1;
+                            while(pos+step<=n&&(b[pos]!=0||step==2&&b[pos+1]!=0))pos+=step;
+                            pos+=step;
+                            if(pos>=n)continue;
+                            using(var stream=new MemoryStream(b,pos,n-pos))
+                            using(var img=Image.FromStream(stream)){
+                                int side=Math.Min(img.Width,img.Height);
+                                if(side<100||(long)img.Width*img.Height>24000000)continue;
+                                art=new Bitmap(384,384);
+                                using(var g=Graphics.FromImage(art)){
+                                    g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                                    g.DrawImage(img,new Rectangle(0,0,384,384),(img.Width-side)/2,(img.Height-side)/2,side,side,GraphicsUnit.Pixel);
+                                }
+                            }
+                        }else if(n<1024){
+                            var s=ReadText(b);
+                            if(id=="TIT2"&&s.Length>0)tagTitle=title=s;
+                            if(id=="TALB")album=s;
+                            if(id=="TPE1")credits+=credits==""?s:"\0"+s;
+                            if(id=="TPE1")artist=FirstArtist(s);
+                            if(id=="TPE1"&&h[3]==3&&artist!="AC/DC")artist=artist.Split('/')[0].Trim();
+                            if(id=="TCON")genre=s.Split('\0',';')[0].Trim();
+                            if(id=="TBPM"&&ParseTempo(s)>0)bpm=s;
+                            if(id=="TXXX"&&ParseTempo(bpm)==0){
+                                string[] fields=s.Split('\0');
+                                if(fields.Length>=2&&(cmp.Equals(fields[0],"BPM")||cmp.Equals(fields[0],"TEMPO")||cmp.Equals(fields[0],"TBPM")))
+                                    bpm=fields[1].Trim('\ufeff',' ');
+                            }
+                        }
+                    }
+                    trackName=title;
+                    if(!String.IsNullOrEmpty(artist))title=artist+"  /  "+title;
+                }
+            }
+        }
+        static Dictionary<string,double> cues=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
+        Song song;
+        int frame,cue;
+        long now,nextPaint,bendEnd;
+        float speed=1,bend,volume=.2f;
+        bool playing,loading,browsing=true;
+        string message="";
+        long messageUntil;
+        string Title {get{return song==null?"No track loaded":song.title;}}
+        Part Control(int code){return booth.all.Find(p=>p.ch==channel&&p.code==code);}
+        Part lamp,level,tempo,jog;
+        float savedLevel,savedTempo,savedJog;
+        bool pfl;
+        static float cueMix=.5f;
+        static Part Mixer(int code){return booth.all.Find(p=>p.ch==5&&p.code==code);}
+        static void SyncPhones(){
+            Mixer(31).value=cueMix;Mixer(32).value=phonesLevel;
+        }
+        void Activate(){
+            SyncPhones();Control(37).lit=pfl=false;
+            lamp=Control(36);level=Control(20);tempo=Control(24);jog=Control(23);
+            savedLevel=level.value;savedTempo=tempo.value;savedJog=jog.value;
+            level.value=volume/.4f;tempo.value=(speed-1)/.16f+.5f;jog.value=0;
+            RefreshPads();lamp.lit=false;typing=false;browsing=song==null;Change();
+        }
+        void Deactivate(){
+            padEdit=0;Control(37).lit=pfl=false;
+            for(int k=0;k<4;k++)Control(48+k).lit=false;
+            level.value=savedLevel;tempo.value=savedTempo;jog.value=savedJog;lamp.lit=false;Change();
+        }
+        void Tell(string text){message=notice=text;messageUntil=now+3000;Change();}
+        void Load(){
+            if(loading||!enabled)return;
+            if(playing){Tell("Pause Deck "+letter+" before loading.");return;}
+            string path=Selected;
+            if(path==null){browsing=true;Tell("Choose music in Library.");return;}
+            bool detect=!tempos.ContainsKey(path);
+            loading=true;Tell("Loading "+Path.GetFileName(path));
+            ThreadPool.QueueUserWorkItem(delegate{
+                var next=new Song{path=path,title=Path.GetFileNameWithoutExtension(path)};
+                string error=null;
+                try{
+                    if(Skip(path))throw new IOException();
+                    next.peaks=new float[720*256];
+                    int result=DecodeLocal(path,out next.clip,next.peaks,next.peaks.Length,out next.frames,out next.rate);
+                    if(result<0&&result!=unchecked((int)0x800700df)&&decoder!=null)
+                        result=Fallback(next,false);
+                    if(result<0)error=result==unchecked((int)0x800700df)?"Track exceeds 192 MiB decoded.":"Cannot decode track ("+result.ToString("X8")+").";
+                    else {
+                        next.detail=next.peaks;next.peaks=new float[720];
+                        for(int k=0;k<next.detail.Length;k++)next.peaks[k/256]=Math.Max(next.peaks[k/256],next.detail[k]);
+                        try{next.IndexTags(true);}catch(Exception){Console.WriteLine("Skipped unreadable tags.");}
+                        if(detect&&Tagged(next)==0){next.detected=EstimateLocal(next.clip,null);next.analyzed=true;}
+                    }
+                }catch(Exception e){error="Cannot open track. Check file and drive.";Console.WriteLine(e.Message);}
+                Post(delegate{
+                    loading=false;
+                    if(error!=null||playing||!enabled){next.Dispose();Tell(error??"Load cancelled.");return;}
+                    if(song!=null)song.Dispose();
+                    Song info;
+                    if(catalog.TryGetValue(path,out info)){
+                        if(Tagged(next)>0)info.bpm=next.bpm;
+                        if(next.analyzed){if(next.detected>0)info.detected=next.detected;info.analyzed=true;}
+                    }
+                    song=next;typing=editingBpm=false;frame=cue=0;speed=1;bend=0;bendEnd=0;
+                    tempo.value=.5f;jog.value=0;browsing=false;
+                    double seconds;
+                    if(cues.TryGetValue(path,out seconds)&&seconds>0&&seconds<song.frames/(double)song.rate)
+                        Seek((int)Math.Round(seconds*song.rate),false);
+                    cue=frame;padEdit=0;RefreshPads();
+                    notice="Ready   /   "+Title;message="";Change();
+                });
+            });
+        }
+        float ProgramLevel(){
+            float pan=channel==1?1-cross:cross;
+            return volume*(PlayerA.enabled&&PlayerB.enabled?Math.Min(1,2*pan)*mainGain:1);
+        }
+        void UpdatePhones(){if(song!=null)MonitorMix(ProgramLevel());}
+        void Mix(){
+            alignDirty=true;
+            if(song!=null){
+                LocalMix(song.clip,ProgramLevel(),speed+bend);
+                UpdatePhones();
+            }
+        }
+        void Seek(int target,bool run){
+            if(song==null)return;
+            bend=0;
+            frame=Math.Max(0,Math.Min(song.frames-1,target));
+            if(run&&!PlayerA.playing&&!PlayerB.playing)ResolveDefault();
+            monitorActive=run&&MonitorSafe();
+            int result=LocalSeek(song.clip,frame,run?1:0,Destination());
+            playing=run&&result>=0;
+            if(result<0)Tell("Audio unavailable. Check selected output.");
+            else if(run&&headphones!=""&&!monitorActive)Tell("Headphones blocked. Check Audio routing.");
+            else message="";
+            lamp.lit=playing;Mix();Change();
+        }
+        public void Jog(float radians,long elapsed){
+            if(song==null||loading||elapsed<=0)return;
+            if(!playing){
+                int step=(int)Math.Round(radians*.8*song.rate);
+                if(step!=0){
+                    // Play starts at frame. No need to flush a paused voice for each hand sample.
+                    frame=Math.Max(0,Math.Min(song.frames-1,frame+step));
+                    screenDirty=alignDirty=true;
+                }
+                return;
+            }
+            // Filter angular velocity in real time, independent of MIDI quantization.
+            float target=Math.Max(-.65f,Math.Min(.65f,radians*35/elapsed));
+            float next=bend+(target-bend)*(1-(float)Math.Exp(-elapsed/32.0));
+            if(Math.Abs(next)<.0005f)next=0;
+            if(next!=bend){bend=next;bendEnd=now+85;Mix();}
+        }
+        void Play(){
+            if(song==null){browsing=true;Tell("Load a track first.");return;}
+            if(!loading)Seek(frame,!playing);
+        }
+        void Cue(){
+            if(song==null||loading)return;
+            if(playing){Seek(cue,false);return;}
+            cue=Snap(frame);cues[song.path]=cue/(double)song.rate;
+            Save();Tell("Cue saved   "+Time(cue));
+        }
+        string DisplayTempo(){
+            double bpm=BaseTempo();
+            if(bpm<=0)return "Tap";
+            return (bpm*(speed+bend)).ToString("0.0");
+        }
+        string Time(int pos){
+            int seconds=pos/song.rate;
+            return (seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
+        }
+        public void Tick(long ms){
+            now=ms;
+            if(padEdit!=0&&ms>=padUntil){padEdit=0;screenDirty=true;}
+            if(savePhonesAt!=0&&now>=savePhonesAt){savePhonesAt=0;Save();}
+            Action action;
+            while(pending.TryDequeue(out action))action();
+            PumpScan();
+            BrowserTick();
+            if(message!=""&&now>=messageUntil){message="";screenDirty=true;}
+            if(bend!=0&&now>=bendEnd){bend=0;Mix();screenDirty=true;}
+            if(playing){
+                int run;
+                frame=LocalPosition(song.clip,out run);
+                if(run==0){playing=false;lamp.lit=false;Change();}
+                if(!browsing&&now>=nextPaint){nextPaint=now+200;screenDirty=true;}
+            }
+        }
+        static float cross=.5f,mainGain=1;
+        public static void RefreshMix(){PlayerA.Mix();PlayerB.Mix();}
+        public bool Handle(Part p,int value){
+            if(!enabled)return false;
+            if(p.ch==5&&(p.code==31||p.code==32)){
+                float dial=value==64?.5f:value/127f;
+                if(p.code==31)cueMix=dial;else phonesLevel=dial;
+                PlayerA.UpdatePhones();PlayerB.UpdatePhones();
+                dirty=true;savePhonesAt=now+450;
+                return true;
+            }
+            if(p.ch==5&&channel==1&&PlayerB.enabled&&(p.code==21||p.code==30)){
+                if(p.code==21)cross=value==64?.5f:value/127f;
+                else mainGain=value/64f;
+                RefreshMix();return true;
+            }
+            if(p.ch==5&&(p.code==42||p.code==43)&&browsing&&current==this&&PlayerA.enabled&&PlayerB.enabled){
+                if(value!=0)Move(p.code==42?-1:1);
+                return true;
+            }
+            if(p.ch!=channel)return false;
+            if(p.kind==Motion.Key&&value==0)return true;
+            switch(p.code){
+                case 37:
+                    p.lit=pfl=!pfl;PlayerA.UpdatePhones();PlayerB.UpdatePhones();
+                    if(headphones=="")Tell("Choose headphones in Library / Audio");
+                    Change();break;
+                case 48:case 49:case 50:case 51:Hot(p.code-48);break;
+                case 36:Play();break;
+                case 38:Load();break;
+                case 41:Cue();break;
+                case 20:volume=.4f*value/127;Mix();screenDirty=true;break;
+                case 24:speed=1+.08f*(value-64)/(value<64?64:63);Mix();screenDirty=true;break;
+                case 23:Jog((value>63?value-128:value)/32f,16);break;
+                default:Tell("Not available in this player yet.");break;
+            }
+            return true;
+        }
+        static long savePhonesAt;
+        public void Close(){if(savePhonesAt!=0){Save();savePhonesAt=0;}if(song!=null)song.Dispose();song=null;playing=false;enabled=false;}
+
+        void WaitForPlayer(){
+            for(int i=0;i<800&&(scanning||loading||listing);i++){Thread.Sleep(10);Tick(now+10);}
+            if(scanning||loading||listing)throw new Exception("Player timeout");
+        }
+        static void VerifyEstimates(){
+            string path=FileAt("BpmTest.wav");
+            foreach(int target in new[]{93,120,128,155,0}){
+                using(var b=new BinaryWriter(File.Create(path))){
+                    int length=16000*14;
+                    b.Write(Encoding.ASCII.GetBytes("RIFF"));b.Write(36+length*2);
+                    b.Write(Encoding.ASCII.GetBytes("WAVEfmt "));b.Write(16);b.Write((short)1);b.Write((short)1);
+                    b.Write(16000);b.Write(32000);b.Write((short)2);b.Write((short)16);
+                    b.Write(Encoding.ASCII.GetBytes("data"));b.Write(length*2);
+                    for(int i=0;i<length;i++){
+                        double age=(i*target%960000)/Math.Max(1,target);
+                        b.Write((short)(target==0?0:18000*Math.Exp(-age/250)*Math.Sin(.032*age)));
+                    }
+                }
+                double actual=EstimateLocal(IntPtr.Zero,path);
+                Console.WriteLine("Pulse BPM "+target+" -> "+actual);
+                if(Math.Abs(actual-target)>1)throw new Exception("Tempo estimate "+target+" -> "+actual);
+            }
+        }
+        public void VerifyPlayer(Stereo view,Valve.VR.HmdMatrix34_t head){
+            Midi.Init(null);
+            var dir=FileAt("PlayerTests");
+            var sub=Path.Combine(dir,"Tracks");
+            Directory.CreateDirectory(sub);
+            var wav=Path.Combine(sub,"Level check.wav");
+            using(var b=new BinaryWriter(File.Create(wav))){
+                int length=44100*4;
+                b.Write(Encoding.ASCII.GetBytes("RIFF"));b.Write(36+length*2);
+                b.Write(Encoding.ASCII.GetBytes("WAVEfmt "));b.Write(16);b.Write((short)1);b.Write((short)1);
+                b.Write(44100);b.Write(88200);b.Write((short)2);b.Write((short)16);
+                b.Write(Encoding.ASCII.GetBytes("data"));b.Write(length*2);
+                for(int i=0;i<length;i++)b.Write((short)(15000*Math.Sin(i*.04)*(1+.82*Math.Sin(i*.0004))));
+                b.Write(Encoding.ASCII.GetBytes("LIST"));long start=b.BaseStream.Position;
+                b.Write(0);b.Write(Encoding.ASCII.GetBytes("INFO"));
+                foreach(string tag in new[]{"IARTSignal Lab; Test Artist","IGNRTest","INAMLevel check"}){
+                    b.Write(Encoding.ASCII.GetBytes(tag.Substring(0,4)));
+                    b.Write(tag.Length-4);b.Write(Encoding.ASCII.GetBytes(tag.Substring(4)));
+                    if(tag.Length%2!=0)b.Write((byte)0);
+                }
+                long end=b.BaseStream.Position;b.BaseStream.Position=start;b.Write((int)(end-start-4));
+                b.BaseStream.Position=4;b.Write((int)end-8);
+            }
+            VerifyEstimates();VerifyMerges();
+            var tagFile=FileAt("ExtendedBpm.test");
+            using(var writer=new BinaryWriter(File.Create(tagFile))){
+                byte[] field=Encoding.UTF8.GetBytes("\u0003BPM\0"+"128,5 BPM");
+                writer.Write(new byte[]{73,68,51,4,0,64,0,0,0,(byte)(16+field.Length)});
+                writer.Write(new byte[]{0,0,0,6,1,0,84,88,88,88,0,0,0,(byte)field.Length,0,0});
+                writer.Write(field);
+            }
+            var tagged=new Song{path=tagFile};tagged.Tags(false);
+            if(Tagged(tagged)!=128.5)throw new Exception("Extended BPM");
+            config=Path.Combine(dir,"test.xml");enabled=true;Activate();volume=0;
+            AddRoot(dir);AddRoot(sub);WaitForPlayer();
+            tab=DashboardTab.Library;LibraryClick(336);Folders(sub);WaitForPlayer();FolderAction(322);WaitForPlayer();
+            if(catalog.ContainsKey(wav)||!XElement.Load(config).Elements("exclude").Any())throw new Exception("Subtree exclusion");
+            using(var screen=Paint())screen.Save(FileAt("Exclusions.png"),ImageFormat.Png);
+            LibraryClick(305);LibraryClick(336);WaitForPlayer();
+            if(!catalog.ContainsKey(wav)||excluded.Count!=0)throw new Exception("Exclusion restore");
+            Console.WriteLine("Merge quality, duration boundaries, exclusion and restore passed.");
+            Filter("level check");
+            if(matches.Count!=1||Selected!=wav)throw new Exception("Library deduplication");
+            if(catalog[wav].genre!="Test"||catalog[wav].artist!="Signal Lab")throw new Exception("Wave metadata");
+            genreIndex=Array.IndexOf(genres,"Test")+1;Filter("Signal Lab");
+            if(matches.Count!=1||Selected!=wav)throw new Exception("Genre and artist filters");
+            genreIndex=0;Filter("level check");
+            Load();WaitForPlayer();
+            if(song==null||song.frames!=176400||song.peaks.Max()<.5)throw new Exception("WAV "+notice);
+            Seek(44100,false);Cue();Seek(88200,false);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--audio-test")>=0){
+                Midi.Send(lamp.Message(127));Midi.Send(lamp.Message(0));Thread.Sleep(300);Tick(now+300);
+                if(!playing||frame<=88200)throw new Exception("Output failed "+notice);
+                Load();if(loading)throw new Exception("Live load");
+                Midi.Send(Control(41).Message(127));Midi.Send(Control(41).Message(0));if(playing||frame!=44100)throw new Exception("Cue return");
+                Play();Thread.Sleep(300);Tick(now+300);Play();
+                if(playing||frame<45000||frame>82000)throw new Exception("Pause "+frame);
+                Console.WriteLine("Muted XAudio2 playback clock, live load lock, cue, resume and pause passed.");
+            }
+            Load();WaitForPlayer();
+            if(frame!=44100)throw new Exception("Cue restore");
+            if(File.Exists(Path.Combine(sub,"Pulse.mp3"))){
+                Filter("Pulse.mp3");Load();WaitForPlayer();
+                if(song.art==null||song.bpm!="124"||song.title!="Signal Lab  /  Pulse Test"||song.frames<40000)throw new Exception("MP3 metadata "+notice+" "+song.bpm);
+                Console.WriteLine("MP3 decode, artist/title, BPM and embedded artwork passed.");
+            }
+            var loaded=song;
+            Filter("level check");matches=new List<string>{Path.Combine(sub,"missing.wav")};selection=0;
+            Load();WaitForPlayer();
+            if(song!=loaded)throw new Exception("Failed load discarded the previous song");
+            Filter("");selection=Math.Max(0,matches.IndexOf(song.path));message="";notice="Ready   /   "+Title;volume=.2f;Save();
+            Seek(song.frames/3,false);cue=frame/2;
+            if(XElement.Load(config).Elements("folder").Count()!=2)throw new Exception("Roots not saved");
+            tab=DashboardTab.Library;
+            using(var dashboard=Paint())dashboard.Save(FileAt("Library.png"),ImageFormat.Png);
+            if(Hit(735,149)!=320||Hit(935,149)!=301)throw new Exception("Library tab");
+            Folders(dir);WaitForPlayer();
+            if(!entries.Contains(sub))throw new Exception("Folder picker missing subdirectory");
+            FolderAction(330+Array.IndexOf(entries,sub));WaitForPlayer();
+            if(parentDir!=sub)throw new Exception("Folder navigation failed");
+            FolderAction(323);WaitForPlayer();FolderAction(321);
+            if(choosing||roots.Count!=2)throw new Exception("Folder cancellation");
+            RefreshOutputs();
+            var other=PlayerB;other.enabled=true;other.Activate();other.Filter("level check");
+            other.Load();other.WaitForPlayer();
+            if(other.song==null||other.song==song)throw new Exception("Independent player load");
+            int savedFrame=frame;
+            other.Seek(other.song.rate*2,false);
+            other.OpenTempo();other.now=10000;other.EditTempo(64);other.now+=500;other.EditTempo(64);other.EditTempo(67);
+            other.Handle(other.tempo,127);
+            if(other.DisplayTempo()!=129.6.ToString("0.0")||other.BaseTempo()!=120)throw new Exception("Adjusted BPM");
+            other.Handle(other.tempo,64);
+            other.Jog(.25f,10);
+            if(Math.Abs(other.frame-other.song.rate*2.2)>1)throw new Exception("Jog seek");
+            other.Seek(other.song.rate*2,false);
+            if(other.BaseTempo()!=120||frame!=savedFrame||!XElement.Load(config).Elements("tempo").Any())throw new Exception("Tempo recall");
+            if(ids.Count>1){
+                other.SwitchOutput(1);
+                if(endpoint!=""||XElement.Load(config).Attribute("outputB").Value!=ids[1])throw new Exception("Output routing");
+                other.SwitchOutput(-1);
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--audio-test")>=0){
+                volume=other.volume=0;Play();other.Play();Thread.Sleep(220);Tick(now+220);other.Tick(now);
+                if(!playing||!other.playing||frame<=savedFrame||other.frame<=other.song.rate*2)throw new Exception("Dual playback");
+                Seek(savedFrame,false);other.Seek(other.song.rate*2,false);
+            }
+            Console.WriteLine("Independent playback state, BPM save and routing passed. Windows outputs "+(ids.Count-1));
+            var args=Environment.GetCommandLineArgs();
+            int test=Array.IndexOf(args,"--monitor-test");
+            if(test>0&&Array.IndexOf(args,"--audio-test")>=0){
+                int output=labels.FindIndex(x=>x.Contains(args[test+1]));
+                int listen=labels.FindIndex(x=>x.Contains(args[test+2]));
+                if(output<=0||listen<=0)throw new Exception("No test endpoints");
+                stream=ids[output];headphones=ids[listen];split=true;phonesLevel=0;
+                Play();other.Play();Thread.Sleep(150);
+                foreach(var deck in new[]{this,other}){
+                    var clip=deck.song.clip;
+                    int ear=deck.channel-1;
+                    if(!deck.playing||!deck.monitorActive||LocalSendLevel(clip,1,ear)!=1||LocalSendLevel(clip,1,1-ear)!=0)
+                        throw new Exception("Headphone isolation "+deck.letter+" "+deck.message);
+                    float left=LocalSendLevel(clip,0,0),right=LocalSendLevel(clip,0,1);
+                    if(left<=0||right<=0)throw new Exception("Missing program channel");
+                    AudioClick(345);Thread.Sleep(60);
+                    if(LocalSendLevel(clip,1,1-ear)!=1||LocalSendLevel(clip,0,0)!=left||LocalSendLevel(clip,0,1)!=right)
+                        throw new Exception("Monitor changed program");
+                    AudioClick(346);Thread.Sleep(60);
+                }
+                AssignEar(2);Thread.Sleep(60);
+                if(other.ear!=0||LocalSendLevel(song.clip,1,0)!=0||LocalSendLevel(other.song.clip,1,0)!=1)
+                    throw new Exception("Right handover");
+                other.AssignEar(1);AssignEar(1);Thread.Sleep(60);
+                if(other.ear!=0||LocalSendLevel(song.clip,1,1)!=0||LocalSendLevel(other.song.clip,1,1)!=1)
+                    throw new Exception("Left handover");
+                other.AssignEar(2);
+                foreach(var deck in new[]{this,other})
+                    if(MutedTestLevel(deck.song.clip,0)!=0||MutedTestLevel(deck.song.clip,1)!=0)throw new Exception("Output mute failed");
+                Thread.Sleep(60);
+                Midi.Send(other.Control(37).Message(127));Midi.Send(other.Control(37).Message(0));
+                Midi.Send(Mixer(31).Message(0));Midi.Send(Mixer(32).Message(64));Thread.Sleep(60);
+                if(!other.pfl||!other.Control(37).lit||MutedTestLevel(other.song.clip,0)!=0||
+                   Math.Abs(MutedTestLevel(other.song.clip,1)-.2f)>.001||MutedTestLevel(song.clip,1)!=0)
+                    throw new Exception("Private cue isolation");
+                Midi.Send(Mixer(31).Message(127));Thread.Sleep(60);
+                if(MutedTestLevel(other.song.clip,1)!=0)throw new Exception("Cue mix failed");
+                Midi.Send(Mixer(31).Message(0));Midi.Send(Mixer(32).Message(0));Thread.Sleep(60);
+                if(MutedTestLevel(other.song.clip,1)!=0)throw new Exception("Phones mute failed");
+                Midi.Send(other.Control(37).Message(127));Midi.Send(other.Control(37).Message(0));
+                Midi.Send(Mixer(31).Message(64));
+                Console.WriteLine("Muted masters verified private PFL, Cue / Mix and Phones.");
+                Seek(savedFrame,false);other.Seek(other.song.rate*2,false);phonesLevel=.25f;SyncPhones();
+                Console.WriteLine("Muted master and headphone channel isolation passed.");
+            }
+            AudioClick(339);
+            using(var panelImage=Paint())panelImage.Save(FileAt("Audio.png"),ImageFormat.Png);
+            if(Hit(800,421)!=346||Hit(1180,335)!=344)throw new Exception("Audio controls");
+            if(defaultId!=""){
+                stream=headphones=defaultId;
+                if(MonitorSafe())throw new Exception("Monitor collision");
+                stream=headphones="";
+            }
+            AudioClick(346);
+            if(!split||!(bool)XElement.Load(config).Attribute("split"))throw new Exception("Split state");
+            AudioClick(345);AudioClick(339);
+            if(song.bpm=="124"){
+                CycleFilter(false);
+                if(matches.Count!=1||Selected!=wav)throw new Exception("BPM range");
+                CycleFilter(false);
+                if(!matches.Contains(song.path))throw new Exception("BPM expansion");
+                rangeIndex=0;Filter("");selection=matches.IndexOf(song.path);
+            }
+            var meta=catalog[Selected];var title=meta.trackName;
+            meta.trackName="A very long track title for verifying the horizontal scrolling text in the browser";
+            browsing=true;DrawDisplay(display);
+            if(!scrolling)throw new Exception("Long track title did not scroll");
+            meta.trackName=title;browsing=false;Change();
+            Console.WriteLine("Tag, artist, genre, BPM range, adjusted tempo, marquee and jog checks passed.");
+            other.snap=true;
+            other.Seek(other.song.rate*2+100,false);other.Hot(2);
+            if(other.HotFrame(2)!=other.song.rate*2)throw new Exception("Hot cue snap");
+            other.Seek(other.song.rate,false);other.Hot(0);
+            other.Seek(other.song.rate*3,false);other.Hot(1);
+            other.Seek(other.song.rate*7/2,false);other.Hot(3);
+            ReadHot(XElement.Load(config));
+            other.Adjacent(false);
+            if(other.frame!=other.song.rate*3)throw new Exception("Previous cue");
+            other.Adjacent(true);
+            if(other.frame!=other.song.rate*7/2)throw new Exception("Next cue");
+            other.padEdit=2;other.Hot(3);
+            if(other.HotFrame(3)>=0)throw new Exception("Hot cue clear");
+            other.Hot(3);other.Hot(2);other.message="";
+            if(other.frame!=other.song.rate*2||!other.Control(50).lit)throw new Exception("Hot cue recall");
+            AssignEar(1);other.AssignEar(2);Save();
+            if((int)XElement.Load(config).Attribute("earB")!=2)throw new Exception("Headphone persistence");
+            Console.WriteLine("Numbered cue persistence, beat snap, previous/next, pad recall and ear selection passed.");
+            head.m7=.16f;head.m11=-.12f;
+            view.Reanchor();
+            var rigs=new Rig[0];var offsets=new[]{Vector3.Zero,Vector3.Zero};
+            for(int n=0;n<3;n++){
+                browsing=n!=0;typing=n==2;now+=500;Change();
+                view.Render(head,offsets,rigs,0,false);
+                view.BoothPreview(new[]{"Player.png","Browser.png","Qwerty.png"}[n]);
+                display.Save(FileAt("Screen"+n+".png"),ImageFormat.Png);
+            }
+            typing=browsing=false;
+            playing=lamp.lit=true;now+=500;Change();view.Render(head,offsets,rigs,0,false);
+            if(booth.anim[lamp.slot].Y>=0||booth.anim[other.lamp.slot].Y!=0)throw new Exception("Transport legends");
+            view.BoothPreview("Cues.png");
+            other.display.Save(FileAt("HotCues.png"),ImageFormat.Png);
+            playing=lamp.lit=false;Change();
+            Handle(tempo,127);DrawDisplay(display);display.Save(FileAt("LiveBPM.png"),ImageFormat.Png);
+            Handle(tempo,64);
+            if(song.art!=null){
+                now+=500;Change();view.Render(head,offsets,rigs,0,false);
+                var initial=surface.Capture();jog.value=.9f;view.Render(head,offsets,rigs,0,false);
+                var turned=surface.Capture();int differences=0;
+                for(int i=0;i<initial.Length;i++)if(initial[i]!=turned[i])differences++;
+                if(differences<500)throw new Exception("Jog art did not turn");
+                jog.value=0;Console.WriteLine("Rotating artwork changed "+differences+" stereo pixels.");
+            }
+            foreach(string angle in new[]{"Side","Above","Rear"}){
+                var h=head;
+                if(angle=="Side"){h.m3=-.65f;h.m7=.01f;h.m11=.18f;}
+                if(angle=="Above"){h.m7=.28f;h.m11=-.50f;}
+                if(angle=="Rear"){h.m7=.05f;h.m11=-1.3f;}
+                view.Reanchor();now+=500;Change();
+                view.Render(h,offsets,rigs,0,false);
+                view.BoothPreview("Mount"+angle+".png");
+            }
+            typing=false;browsing=true;DrawDisplay(display);
+            var loadRay=bottom+rise*16+Vector3.UnitX*86+front*220;
+            Point(0,loadRay,-front,true,true,true);now+=640;
+            Point(0,loadRay,-front,true,false,true);
+            if(loading||!ScreenHeld(0))throw new Exception("Load hold missing");
+            Point(0,loadRay,-front,true,false,false);
+            if(loading||ScreenHeld(0))throw new Exception("Early load");
+            Point(0,loadRay,-front,true,true,true);now+=655;
+            Point(0,loadRay,-front,true,false,true);
+            if(!loading)throw new Exception("Held load failed");
+            WaitForPlayer();
+            browsing=typing=true;DrawDisplay(display);
+            var target=bottom+rise*108-Vector3.UnitX*112;
+            if(!Point(0,target+front*220,-front,true,true)||draftQuery!="q")throw new Exception("Keyboard hit failed");
+            if(Point(0,target-front*220,front,true,true))throw new Exception("Rear display interaction");
+            typing=false;
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--render-test")>=0)view.VerifyCulling(head,new Rig(0));
+            LibraryClick(300);
+            if(enabled||!other.enabled||other.song==null)throw new Exception("MIDI switch failed");
+            now+=500;view.Render(head,offsets,rigs,0,false);
+            view.BoothPreview("MidiA.png");
+            LibraryClick(300);
+            if(!enabled)throw new Exception("Internal switch failed");
+            other.LibraryClick(300);
+            if(other.enabled||!enabled)throw new Exception("B MIDI switch failed");
+            now+=500;view.Render(head,offsets,rigs,0,false);
+            view.BoothPreview("MidiB.png");
+            other.Close();Close();
+            Console.WriteLine("Local folders, search, WAV decode, peaks, cue recall and mounted display input passed.");
+        }
+    }
+}

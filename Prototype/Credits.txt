@@ -1,0 +1,5 @@
+Wood Table 001, Poly Haven, CC0. Diffuse and roughness maps, 2K. https://polyhaven.com/a/wood_table_001
+OpenVR bindings and runtime by Valve Corporation. See Documentation/Licensing/OpenVR License.md.
+TagLibSharp 2.3.0 by Brian Nickel, Gabriel Burt, Stephen Shaw and contributors. LGPL 2.1. Source and build instructions at https://github.com/mono/taglib-sharp/tree/TaglibSharp-2.3.0.0
+SMAA by Jorge Jimenez, Jose I. Echevarria, Belen Masia, Fernando Navarro and Diego Gutierrez. See SMAA license.txt.
+Optional FFmpeg comes from your local installation and is not distributed with OVR Deck.
