@@ -35,7 +35,7 @@ partial class Deck {
             float a=DX,b=DY;
             if(kind==Motion.Dial||kind==Motion.Jog){
                 double angle=kind==Motion.Jog?value:(value-.5)*Math.PI*1.55;
-                float radius=w*(kind==Motion.Jog?.431f:.32f);
+                float radius=kind==Motion.Jog?58f:w*.32f;
                 a=radius*(float)Math.Sin(angle);b=radius*(float)Math.Cos(angle);
             }
             return new Vector4(a*.001f,b*.001f,depth*.001f,owner>=0||flashUntil>System.Diagnostics.Stopwatch.GetTimestamp()?2:lit?1:0);
@@ -107,10 +107,10 @@ partial class Deck {
         public Booth(Action<int> output){
             send=output;
             foreach(Module m in modules)foreach(Part p in m.parts){p.slot=all.Count+1;all.Add(p);}
-            // Cap transforms share the existing constant buffer. Slot 58 holds meter levels and glow enable, 60-63 are pointers.
+            // Cap transforms share the existing constant buffer. Slots 56-57 hold skins and LED colors, 58 holds meters and glow, 60-63 are pointers.
             int last=all.Count;
             foreach(Part p in all)if(p.kind==Motion.Dial)p.inkSlot=++last;
-            if(last>=58)throw new Exception("Control buffer full");
+            if(last>=56)throw new Exception("Control buffer full");
         }
         public void Release(int hand){
             if(this==booth){PlayerA.ReleaseScreen(hand);PlayerB.ReleaseScreen(hand);}
@@ -308,6 +308,10 @@ partial class Deck {
                 Vector4 visual=p.Visual();
                 if(p.code==36&&p.lit&&IsLocal(p.ch))visual.Y=-.060f;
                 anim[p.slot]=visual;
+                if(p.kind==Motion.Jog){
+                    // Keep rotating printed skins on MIDI-only decks too.
+                    anim[p.ch==1?0:59]=new Vector4(0,0,visual.X/.058f,visual.Y/.058f);
+                }
                 if(p.kind!=Motion.Dial)continue;
                 // Reuse the indicator displacement to avoid another sin/cos pair.
                 float scale=settings.rotateText==1?1000f/(p.w*.32f):0;

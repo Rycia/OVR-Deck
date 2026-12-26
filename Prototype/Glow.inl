@@ -97,6 +97,17 @@ struct Glow {
                     else if(active>1)a.rgb={.74f,.31f,.03f};
                     break;
             }
+            int module=std::abs(s.shape.x)<140?1:s.shape.x<0?0:2;
+            int finish=int(controls[56*4+module]);
+            if(finish&&s.kind!=4&&active<1.5f){
+                unsigned rgb=unsigned(controls[57*4+module]);
+                if(s.kind==3&&finish==4&&s.shape.rgb.x>.8f)rgb=0xff1075;
+                if(s.kind!=3||finish!=1&&finish!=3){
+                    V tone={float(rgb>>16)/255,float((rgb>>8)&255)/255,float(rgb&255)/255};
+                    float strength=std::max(a.rgb.x,std::max(a.rgb.y,a.rgb.z));
+                    a.rgb=V{tone.x*tone.x,tone.y*tone.y,tone.z*tone.z}*strength;
+                }
+            }
             if(memcmp(&cache[i],&a,sizeof(a))){cache[i]=a;dirty=true;}
             ++i;
         }

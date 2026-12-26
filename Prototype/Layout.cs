@@ -20,7 +20,7 @@ partial class Deck {
     }
     static void Button(Graphics g,int id,int px,int py,int width,string label,bool active=false){
         bool navButton=id>=0&&id<=7;
-        bool sub=id>=180&&id<=184;
+        bool sub=id>=180&&id<=185;
         Rectangle box=new Rectangle(px,py,width,navButton||sub||id==44?60:66);
         targets.Add(id,box);
         Color bg=id==44?Color.FromArgb(73,37,48):navButton?active?Color.FromArgb(25,60,63):ink:
@@ -84,8 +84,10 @@ partial class Deck {
         Button(g,180,40,124,205,"Presets",graphicsPage==0);
         Button(g,181,255,124,205,"Rendering",graphicsPage==1);
         Button(g,182,470,124,205,"Performance",graphicsPage==2);
-        Text(g,"NEXT FRAME",730,120,17,dim,true);
-        Text(g,DesiredSize()+" px   /   "+DesiredAA()+"x   /   "+filters[DesiredFilter()]+"   /   ~"+Estimate(DesiredSize(),DesiredAA(),DesiredFilter())+" MiB",728,148,23,mint,true);
+        Button(g,185,685,124,149,"Skins",graphicsPage==3);
+        if(graphicsPage==3){SkinPanel(g);return;}
+        Text(g,"NEXT FRAME",858,120,17,dim,true);
+        Text(g,DesiredSize()+" px   /   "+DesiredAA()+"x   /   "+filters[DesiredFilter()]+"   /   ~"+Estimate(DesiredSize(),DesiredAA(),DesiredFilter())+" MiB",856,148,20,mint,true);
         if(graphicsPage==0){
             string[] titles={"Potato","Performance","Balanced","Ultra"};
             string[] hints={"1K    /    30 FPS    /    No AA","2K    /    60 FPS    /    FXAA","Auto    /    Native    /    2x MSAA","4K    /    Native    /    4x MSAA"};
@@ -116,7 +118,7 @@ partial class Deck {
             Button(g,163,620,600,202,"Studio",draft.reflections==1);
             Button(g,164,830,600,202,"Club",draft.reflections==2);
             DynamicButton(g,4,600);
-            OptionsRow(g,685,"Emissive glow","Light on nearby surfaces",165,draft.glow,"Off","On");
+            OptionsRow(g,685,"Emissive glow",GlowMode()==0?(draft.glow==0?"Off":"Paused at distance"):GlowMode()==1?"Light spill  /  Reduced":"Light spill  /  Full",165,draft.glow,"Off","On");
         }else{
             OptionsRow(g,210,"VRAM budget","Estimated usage in MiB",144,draft.memory,"Auto "+autoBudget,"128","256","512","1024");
             int choices=7;

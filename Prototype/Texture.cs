@@ -130,6 +130,7 @@ partial class Deck {
                 try{Marshal.ThrowExceptionForHR(Wood(pin.AddrOfPinnedObject(),512,512,2048,slot++));}
                 finally{pin.Free();}
             }
+            using(var decals=SkinAtlas())UploadMap(decals,17);
             InitLamps();
             PlayerA.Refresh();PlayerB.Refresh();LocalPlayer.RefreshAlignment();
             texture=new Texture_t{handle=handle,eType=ETextureType.DirectX,eColorSpace=EColorSpace.Gamma};
@@ -149,7 +150,9 @@ partial class Deck {
                     booth.anim[58]=new Vector4(PlayerA.Meter(),PlayerB.Meter(),0,0);
                 }
             }
-            booth.anim[58].Z=count!=0&&(mask&7)!=0&&DesiredGlow()?1:0;
+            booth.anim[56]=new Vector4(settings.skinA,settings.skinMixer,settings.skinB,0);
+            booth.anim[57]=new Vector4(lampColors[settings.skinA],lampColors[settings.skinMixer],lampColors[settings.skinB],0);
+            booth.anim[58].Z=count!=0&&(mask&7)!=0?GlowMode():0;
             Marshal.ThrowExceptionForHR(Draw(loaded?null:button,count,
                 (mask&16)!=0?rigs[0].joints:null,
                 (mask&32)!=0?rigs[1].joints:null,frames,booth.anim,ends,mask,rects,lod,out stats));

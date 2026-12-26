@@ -195,13 +195,13 @@ partial class Deck {
         public void Refresh(){uploaded=null;screenDirty=true;}
         long lastUpload;
         public void UploadPlayer(Vector4[] anim){
-            anim[channel==1?0:59]=Vector4.Zero;
             if(!enabled)return;
             if(screenDirty&&(now-lastUpload>=33||lastUpload==0)){
                 DrawDisplay(display);Surface.UploadMap(display,channel==1?8:10);lastUpload=now;screenDirty=false;
             }
             if(song!=null&&song.art!=null&&uploaded!=song){Surface.UploadMap(song.art,channel==1?9:11);uploaded=song;}
-            anim[channel==1?0:59]=new Vector4(1,song!=null&&song.art!=null?1:0,(float)Math.Sin(jog.value),(float)Math.Cos(jog.value));
+            int slot=channel==1?0:59;
+            anim[slot].X=1;anim[slot].Y=song!=null&&song.art!=null?1:0;
         }
     }
     partial class Stereo {

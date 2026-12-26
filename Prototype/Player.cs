@@ -737,6 +737,18 @@ partial class Deck {
                     settings.glow=1;
                     view.Render(head,offsets,rigs,0,false);view.BoothPreview("Studio.png");
                     view.Render(head,offsets,rigs,-1,false);view.BoothPreview("Club.png");
+                    if(Array.IndexOf(args,"--skins")>=0){
+                        for(int k=1;k<=9;k++){
+                            settings.skinA=k==9?3:k;settings.skinMixer=k==9?5:k;settings.skinB=k==9?7:k;
+                            view.Render(head,offsets,rigs,0,false);
+                            view.BoothPreview((k==9?"Mixed":skinNames[k])+".png");
+                        }
+                        SkinGallery();
+                        settings.skinA=settings.skinMixer=settings.skinB=0;
+                        settings.adaptive|=GlowBit;quality.level=4;
+                        view.Render(head,offsets,rigs,1,false);view.BoothPreview("ReducedGlow.png");
+                        settings.adaptive&=~GlowBit;
+                    }
                     view.lod=4;activeShadows=0;settings.glow=0;
                     view.Render(head,offsets,rigs,1,false);view.BoothPreview("StudioLow.png");
                     view.lod=0;activeShadows=-1;settings.glow=1;
@@ -748,6 +760,11 @@ partial class Deck {
                     head.m3=pos.X;head.m7=pos.Y;head.m11=pos.Z;
                     view.Reanchor();view.Render(head,offsets,rigs,0,false);
                     view.PadPreview();
+                    if(Array.IndexOf(args,"--skins")>=0){
+                        view.PadPreview(true);
+                        settings.skinA=3;view.Render(head,offsets,rigs,0,false);view.PadPreview(true,"CatscratchRim.png");
+                        settings.skinA=0;
+                    }
                 }
             }
             other.Close();Close();

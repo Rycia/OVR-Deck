@@ -105,6 +105,8 @@ Texture2D brushed:register(t13);
 Texture2D alloy:register(t14);
 Texture2D polymer:register(t15);
 Texture2D irradiance:register(t16);
+Texture2D artwork:register(t17);
+TextureCube studioCube:register(t18);
 SamplerState wrapSampler:register(s0);
 SamplerState glass:register(s2);
 // One filtered lookup per receiver. Cache dimensions are in deck metres.
@@ -165,8 +167,11 @@ Output vs(float3 p:POSITION,float4 c:COLOR,float3 norm:NORMAL){
     o.pos=float4(dot(ray,right)*scale+ox*d,dot(ray,up)*scale+oy*d,d-.032,d);
     return o;
 }
-[earlydepthstencil]
-float4 ps(Output i):SV_Target {
+float3 palette(float packed){
+    uint c=(uint)packed;
+    return float3(c>>16,(c>>8)&255,c&255)/255.;
+}
+float4 shade(Output i,int skin,float3 accent){
     if(i.color.a>.5){
         if(mode<0){
             float3 normal=normalize(i.norm);
@@ -278,7 +283,7 @@ float4 ps(Output i):SV_Target {
         return float4(saturate(image*.94+glint),1);
     }
     if(m==33)return float4(1,.965,.87,1);
-    if(m==34)return float4(.96,.69,.35,1);
+    if(m==34)return skin?float4(accent,1):float4(.96,.69,.35,1);
     if(m==23){
         // Seventeen segments from -40 dB to full scale, with gaps between lenses.
         float y=saturate(p.y/.136+.5)*17;
@@ -295,11 +300,15 @@ float4 ps(Output i):SV_Target {
         int padIndex=(m-25)%4;
         cueColor=padIndex==0?float3(.29,1,.76):padIndex==1?float3(1,.57,.15):
             padIndex==2?float3(.28,.71,1):float3(1,.35,.67);
+        if(skin==4)cueColor=(padIndex%2)==0?accent:float3(1,.06,.46);
+        if(skin==5||skin==6||skin==7)cueColor=lerp(accent,1,padIndex*.11);
+        if(skin==2||skin==8)cueColor=float3(.95,.97,1);
         if(m<29)return float4(cueColor*(i.color.g>.5?1:.55),1);
         m=16;
     }
     if(m>=10&&m<=12){
         float3 led=m==10?float3(.09,.94,.82):m==11?float3(1,.64,.21):float3(.54,.72,1);
+        if(skin)led=accent;
         if(i.color.g>1.5)return float4(1,.7451,.204,1); // unambiguous contact flash
         else if(i.color.g>.5)led=1;
         // The light pipe is brightest on axis. Its side wall absorbs light.
@@ -341,7 +350,9 @@ float4 ps(Output i):SV_Target {
             brightness+=.38*(1-smoothstep(.0003,.001,abs(screw-.003)));
             if(screw<.002)brightness=.025;
             if(abs(depth-.019)<.0007)brightness=.035;
-            return float4(brightness*float3(.92,.97,1),1);
+            float3 wall=skin==1?float3(3.7,3.8,4):skin==5?float3(1.44,1,.42):
+                skin==3?float3(1.65,1.08,.69):skin==4?float3(1,.59,1.42):float3(.92,.97,1);
+            return float4(brightness*wall,1);
         }
         m=8;
     }
@@ -359,6 +370,14 @@ float4 ps(Output i):SV_Target {
     if(m==20){albedo=float3(.026,.029,.035);metal=.68;rough=.29;}
     if(m==21){albedo=float3(.008,.012,.02);metal=.35;rough=.18;}
     if(m==22){albedo=float3(.013,.016,.021);metal=.02;rough=.57;}
+    bool plate=m==5||m==13&&p.y>.135;
+    bool trim=m==18||m==19||m==1||m==8;
+    float2 panel=float2(p.x-(abs(p.x)<.14?0:rightDeck?.29:-.29),p.y);
+    if(skin==1&&trim){albedo=float3(.62,.68,.72);rough=.24;}
+    if(skin==3&&m==18){metal=.06;rough=.73;albedo=float3(.035,.019,.012);}
+    if(skin==4&&trim){albedo=float3(.19,.11,.3);rough=.29;}
+    if(skin==5&&trim){albedo=float3(.94,.46,.094);rough=.22;metal=.98;}
+    if(skin==5&&m==22){albedo=float3(.034,.027,.019);rough=.65;}
     // Sample only the active material. T and B follow the projected surface.
     bool plastic=m==22||m==16||m==15||m==14;
     bool steel=m==5||m==1||m==8||m==18||m==19||m==20||m==9;
@@ -393,31 +412,25 @@ float4 ps(Output i):SV_Target {
         float top=1-smoothstep(.03,.09+soft,abs(r.y+.48));
         environment+=float3(.55,.72,1)*side*(1-rough)+float3(.93,.93,.88)*top*.39;
     }
+    [branch] if(travel<=0&&metal>.48&&m!=5)
+        environment+=studioCube.SampleLevel(glass,r,rough*4.5).rgb*.83;
     float3 lit=((1-F)*(1-metal)*albedo*.31831+F*D*G)*nl*3.4*float3(1,.93,.82)*shadow;
     lit+=(albedo*.21*(1-metal)+environment*f0)*(.32+.68*shadow);
     // A narrow satin lip, with twenty-four countersunk circular pockets.
     if(m==22&&travel<=0&&p.z>.002&&p.z<.021&&abs(p.x)<.135){
         lit+=float3(.032,.056,.095)*pow(saturate(dot(n,normalize(float3(-.7,-.6,.15)))),8);
     }
-    if(m==18&&p.z<=.0149&&travel<=0){
-        float angle=atan2(delta.y,delta.x)+i.color.g;
-        float x=(frac((angle+3.14159265)*3.81971863+.5)-.5)*19.4;
-        float y=p.z*1000-9.5;
-        float recess=length(float2(x*.78,y));
-        lit*=.54+.46*smoothstep(1,5,recess);
-        float rivet=length(float2(abs(x)-9.7,y-3*round(y/3)));
-        lit+=float3(.28,.32,.38)*(1-smoothstep(.24,.74,rivet));
-    }
-    if(m==18&&p.z>.0149){
-        float angle=atan2(delta.y,delta.x)+i.color.g;
-        float2 local=float2((frac((angle+3.14159265)*3.81971863+.5)-.5)*.0175,radius-.069);
-        float pocket=length(local);
-        float mask=1-smoothstep(.0031,.0043,pocket);
-        float bevel=1-smoothstep(.0002,.00085,abs(pocket-.00355));
-        lit=lerp(lit,float3(.004,.007,.011)+pow(saturate(.42-local.y*130+local.x*72),3)*.13,mask);
-        lit+=bevel*saturate(.36+local.y*135)*.18;
-        float stud=length(float2(abs(local.x)-.0087,local.y));
-        lit+=float3(.35,.38,.42)*(1-smoothstep(.45,1.28,stud*1000));
+    if(m==18){
+        // Darken the bowl by its physical depth below the tapered shell.
+        float recess=saturate((.0725-radius-(p.z-.010)*1.083333)*218);
+        lit*=1-.63*recess;
+        if(travel<=0){
+            float angle=atan2(delta.y,delta.x)+i.color.g;
+            float x=(frac(angle*3.81971863)-.5)*18.98;
+            float y=(p.z*1000-10)*1.4743;
+            float stud=length(float2(x,y-clamp(round(y/3.55),-1,1)*3.55));
+            lit+=float3(.32,.36,.41)*(1-smoothstep(.32,.82,stud));
+        }
     }
     if(m==18||m==19||m==1||m==9)lit=lit/(1+lit*1.68);
     // Limit broad reflections on surfaces carrying lettering.
@@ -444,10 +457,59 @@ float4 ps(Output i):SV_Target {
         lit+=.055*(1-smoothstep(.16,.48+footprint,abs(ring-55)));
         float rim=abs(ring-61.6);
         float3 ice=travel<0?float3(.61,.74,1):float3(.08,.41,1);
+        if(skin)ice=accent;
         lit+=ice*(1-smoothstep(.45,.86+footprint,rim))*.84;
         if(travel<=0){
             float highlight=pow(abs(dot(radial,normalize(float2(.9,-.42)+.7*v.xy))),56);
             lit+=float3(.58,.82,1)*highlight*exp2(-rim*.75);
+        }
+    }
+    // Skin layers are below the engraved legends and local light spill.
+    // Neutral Studio bypasses the entire finish, including its decal lookup.
+    [branch] if(skin!=0){
+        bool wheel=m==20||m==18||m==21;
+        bool bright=skin==1||skin==3||skin==6||skin==7;
+        if(plate){
+            float h=saturate(.5+p.y/.38);
+            float3 pigment=0;
+            if(skin==1)pigment=float3(.98,.99,1);
+            if(skin==3)pigment=float3(.88,.69,.45);
+            if(skin==6)pigment=lerp(float3(.97,.25,.34),float3(1,.78,.24),h);
+            if(skin==7)pigment=lerp(float3(.04,.65,.67),float3(.44,1,.87),h);
+            if(bright)lit=(pigment*pigment*(.93+.20*nl)+lit*.42)*(.30+.70*shadow);
+            else if(skin==4)lit=lit*float3(.52,.26,.72)+float3(.004,.001,.013);
+            else lit*=skin==2?.38:.25;
+        }
+        if(skin==1&&m==20)lit=lit*.58+.056;
+        if(skin==4&&m==20)lit=lit*float3(1,.76,1.4)+float3(.055,.025,.065);
+        if((skin>=5&&skin<=7)&&m==20)lit*=.48;
+        if(skin==5&&trim)lit=lit*float3(1,.76,.28)+float3(.058,.027,.002);
+        if(m==8||m==15)lit+=accent*accent*.014;
+        [branch] if((plate||wheel)&&(skin==3||skin==4||skin==5||skin==8)){
+            int col=skin==8?3:skin-3;
+            float2 uv=panel/float2(.280,-.380)+.5;
+            if(wheel){
+                float2 cs=player.wz;
+                uv=float2(delta.x*cs.x-delta.y*cs.y,delta.x*cs.y+delta.y*cs.x)/float2(.16,-.16)+.5;
+            }
+            uv=clamp(uv,.005,.995);
+            uv=float2((col+uv.x)*.25,wheel?(608+448*uv.y)/1056:608*uv.y/1056);
+            float4 sticker=artwork.Sample(glass,uv);
+            float mask=sticker.a;
+            if(wheel&&m==18&&skin!=3)mask*=.28;
+            if(skin==3&&m==18)mask*=.74;
+            // Keep prints clear of the tempo scale, EQ and fader legends.
+            if(plate){
+                if(abs(p.x)>.14){
+                    if(panel.y>-.088&&panel.y<.093&&panel.x>.06&&panel.x<.123)mask*=.12;
+                    if(panel.y<-.090&&panel.y>-.113&&abs(panel.x-.04)<.052)mask*=.08;
+                }else if(abs(panel.x)<.117&&panel.y<.14)mask*=.17;
+                if(skin==8&&abs(panel.x)<.108)mask*=.65;
+            }else if(m==21&&skin==8)mask*=.12;
+            float3 paint=sticker.rgb*sticker.rgb*(.68+.52*nl)*(.42+.58*shadow);
+            if(skin==3&&m==18)paint*=.10+.67*nl;
+            if(skin==4)paint*=1.55;
+            lit=lerp(lit,paint+lit*.14,mask);
         }
     }
     // Two fixed virtual strip lights in booth space. Their reflections move
@@ -458,14 +520,23 @@ float4 ps(Output i):SV_Target {
         float3 tint=float3(.052,.22,1)*cold+float3(1,.042,.41)*rose;
         float3 bounce=lerp(float3(.1,.19,.58),float3(.56,.038,.32),saturate(.5+p.x+p.y));
         float strength=m==5?.048:m==20?.115:m==6?.013:m==16?.018:.035;
-        lit*=float3(.72,.61,.82);
+        if(skin!=1&&skin!=3&&skin!=6&&skin!=7)lit*=float3(.72,.61,.82);
         lit+=(tint+bounce*.23)*(strength+f0*(.72-rough)*.48)*(.22+.78*shadow);
     }
     [branch] if(control[58].z>0&&p.z>-.005&&p.z<.054){
         // Keep backlit pads, cap faces and their legends readable. The
         // housings and brushed edges pick up more light at grazing angles.
         float response=m==5?.148:m==16&&n.z>.9?.032:m==20?.085:.16;
-        lit+=spill(p)*(response+.043*(1-nv))*(.76+.24*shadow);
+        float3 localLight=spill(p);
+        lit+=localLight*(response*1.52+.065*(1-nv))*(.76+.24*shadow);
+        // Project the reflected direction a short distance toward the LED
+        // plane. Rough metal uses a wider, softer lobe. No scene capture.
+        [branch] if(control[58].z>1&&metal>.48&&travel<=0){
+            float dist=clamp(abs(p.z-.009),.005,.019);
+            float3 rayHit=float3(p.xy+r.xy*dist/(.48+abs(r.z)),.008);
+            float3 bounce=spill(rayHit);
+            lit+=lerp(bounce,localLight,rough)*(.12+.41*(1-nv))*(1-rough)*metal;
+        }
     }
     float3 color=sqrt(saturate(lit/(1+lit*.55)));
     if(m==16&&p.y<-.09&&abs(p.x)>.14&&abs(delta.x+.064)<.021&&i.norm.z>.9){
@@ -487,6 +558,7 @@ float4 ps(Output i):SV_Target {
         if(luminous){
             float3 hue=cueColor.x>0?cueColor:i.color.g>1.5?float3(1,.66,.18):
                 rightDeck?float3(1,.56,.12):float3(.13,.99,.73);
+            if(skin&&cueColor.x==0&&i.color.g<1.5)hue=accent;
             float3 opal=lerp(hue*(.79-.20*bevel),lerp(hue,1,.53),core);
             color=lerp(color,opal,.85)*(.72+.28*saturate(n.z));
         }else{
@@ -496,9 +568,27 @@ float4 ps(Output i):SV_Target {
     }
     if((m==5||m==13||m==16||(m==21&&player.y==0))&&n.z>.9){
         float text=silk.Sample(wrapSampler,i.ink*float2(.9765625,-1.953125)+.5).r;
-        color=lerp(color,luminous?float3(.035,.056,.081):float3(.87,.96,1),text);
+        bool black=luminous||plate&&(skin==1||skin==3||skin==6||skin==7);
+        if(m!=21||skin!=3)color=lerp(color,black?float3(.035,.046,.063):skin==5?float3(1,.81,.49):float3(.87,.96,1),text);
     }
     return float4(color,1);
+}
+[earlydepthstencil]
+float4 ps(Output i):SV_Target {
+    int mat=int(i.color.r*255+.5);
+    int module=abs(i.local.x)<.14?1:i.local.x<0?0:2;
+    int skin=(i.color.a>.5||mat==6||mat==9)?0:int(control[56][module]);
+    float4 result=shade(i,skin,palette(control[57][module]));
+    if((skin==2||skin==8)&&!all(result.rgb==float3(1,.7451,.204))){
+        float mono=dot(result.rgb,float3(.26,.62,.12));
+        float grain=0;
+        if(skin==2&&mat==5){
+            float2 xy=floor(i.local.xy*1250);
+            grain=(frac(52.982*frac(dot(xy,float2(.06711,.00584))))-.5)*.066;
+        }
+        result.rgb=saturate((mono-.25)*(skin==2?1.17:1.08)+.25+grain);
+    }
+    return result;
 }
 )";
 }
@@ -540,6 +630,38 @@ API HRESULT ResizeEyes(unsigned n,unsigned aa,unsigned filter,ID3D11Texture2D** 
     CHECK(dev->CreateDepthStencilView(z.Get(),nullptr,&depth));
     CHECK(post.init(filter));
     *output=packed.Get();
+    return S_OK;
+}
+// Small local studio environment with frosted strip lights. Convolve
+// roughness via the hardware mip chain, with no VR mirror or frame downloads.
+static HRESULT StudioEnvironment(){
+    constexpr UINT size=32;
+    D3D11_TEXTURE2D_DESC d={size,size,0,6,DXGI_FORMAT_R8G8B8A8_UNORM,{1,0},D3D11_USAGE_DEFAULT,
+        D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_RENDER_TARGET,0,
+        D3D11_RESOURCE_MISC_GENERATE_MIPS|D3D11_RESOURCE_MISC_TEXTURECUBE};
+    ComPtr<ID3D11Texture2D> cube;
+    ComPtr<ID3D11ShaderResourceView> view;
+    CHECK(dev->CreateTexture2D(&d,nullptr,&cube));cube->GetDesc(&d);
+    D3D11_SHADER_RESOURCE_VIEW_DESC desc={};
+    desc.Format=d.Format;desc.ViewDimension=D3D11_SRV_DIMENSION_TEXTURECUBE;
+    desc.TextureCube.MipLevels=d.MipLevels;
+    CHECK(dev->CreateShaderResourceView(cube.Get(),&desc,&view));
+    unsigned pixels[size*size];
+    for(UINT face=0;face<6;face++){
+        for(UINT j=0;j<size;j++)for(UINT i=0;i<size;i++){
+            float x=(2*i+1.f)/size-1,y=(2*j+1.f)/size-1;
+            V axis[]={{1,-y,-x},{-1,-y,x},{x,1,y},{x,-1,-y},{x,-y,1},{-x,-y,-1}};
+            V r=unit(axis[face]);
+            float ceiling=.05f+.21f*std::max(0.f,r.z);
+            float key=std::exp(-240.f*(r.x-.34f)*(r.x-.34f))*std::max(0.f,r.z);
+            float rim=std::exp(-150.f*(r.z-.18f)*(r.z-.18f))*std::max(0.f,-r.y);
+            auto rgb=[](float v){return unsigned(std::min(v,1.f)*255);};
+            pixels[j*size+i]=0xff000000|rgb(ceiling+key+rim*.45f)|
+                (rgb(ceiling+key*.89f+rim*.7f)<<8)|(rgb(ceiling*1.18f+key*.73f+rim)<<16);
+        }
+        ctx->UpdateSubresource(cube.Get(),D3D11CalcSubresource(0,face,d.MipLevels),nullptr,pixels,size*4,0);
+    }
+    ctx->GenerateMips(view.Get());ctx->PSSetShaderResources(18,1,view.GetAddressOf());
     return S_OK;
 }
 static HRESULT BakeShadows(){
@@ -642,6 +764,7 @@ API HRESULT Start(unsigned n,unsigned aa,unsigned filter,ID3D11Texture2D** outpu
     data.reserve(capacity);
     shapes();
     CHECK(BakeShadows());
+    CHECK(StudioEnvironment());
     *output=packed.Get();
     return S_OK;
 }

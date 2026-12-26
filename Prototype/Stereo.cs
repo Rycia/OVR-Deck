@@ -58,10 +58,13 @@ partial class Deck {
         void SmoothNormals(){
             // Weld coincident corners only within each material. Keep creases over 32 degrees sharp.
             var groups=new Dictionary<Tuple<int,int,int,int>,List<Vector3>>();
-            Func<Vertex,Tuple<int,int,int,int>> key=v=>Tuple.Create(v.color,(int)Math.Round(v.position.X*100000),
+            int level=0;
+            Func<Vertex,Tuple<int,int,int,int>> key=v=>Tuple.Create(v.color|level,(int)Math.Round(v.position.X*100000),
                 (int)Math.Round(v.position.Y*100000),(int)Math.Round(v.position.Z*100000));
             var faces=new Vector3[vertices.Length];
             for(int i=0;i<vertices.Length;i+=3){
+                if(i==ends[3])level=1<<27;
+                if(vertices[i].normal!=Vector3.Zero)continue;
                 Vector3 a=vertices[i].position,b=vertices[i+1].position,c=vertices[i+2].position;
                 Vector3 n=Vector3.Cross(b-a,c-a);
                 if(n.LengthSquared()<1e-17f)continue;
@@ -72,7 +75,9 @@ partial class Deck {
                     if(!list.Exists(q=>Vector3.Dot(q,n)>.999999f))list.Add(n);
                 }
             }
+            level=0;
             for(int i=0;i<vertices.Length;i++){
+                if(i==ends[3])level=1<<27;
                 if(vertices[i].normal!=Vector3.Zero||faces[i]==Vector3.Zero)continue;
                 var sum=Vector3.Zero;
                 foreach(var n in groups[key(vertices[i])])if(Vector3.Dot(n,faces[i])>.848f)sum+=n;
@@ -293,12 +298,12 @@ partial class Deck {
                 image.Save(FileAt(file));
             }
         }
-        public void PadPreview(){
+        public void PadPreview(bool jog=false,string file="JogRim.png"){
             int n=surface.size;
             var f=frames[0];
-            Vector3 ray=f.basePos-f.eye-f.ax*.276f-f.ay*.14f+f.az*.01f;
+            Vector3 ray=f.basePos-f.eye-f.ax*(jog?.315f:.276f)-f.ay*(jog?.027f:.14f)+f.az*.01f;
             float scale=f.scale/-Vector3.Dot(ray,f.normal);
-            int w=n*5/12,h=n/5;
+            int w=jog?n/3:n*5/12,h=jog?n/4:n/5;
             int l=(int)((1+f.ox+scale*Vector3.Dot(ray,f.right))*n/2)-w/2;
             int t=(int)((1-f.oy-scale*Vector3.Dot(ray,f.up))*n/2)-h/2;
             l=Math.Max(0,Math.Min(n-w,l));t=Math.Max(0,Math.Min(n-h,t));
@@ -308,7 +313,7 @@ partial class Deck {
                     int c=pixels[(j+t)*2*n+i+l];
                     image.SetPixel(i,j,c==0?System.Drawing.Color.FromArgb(23,29,39):System.Drawing.Color.FromArgb(c&255,c>>8&255,c>>16&255));
                 }
-                image.Save(FileAt("Diffusers.png"));
+                image.Save(FileAt(jog?file:"Diffusers.png"));
             }
         }
         public void Preview(){

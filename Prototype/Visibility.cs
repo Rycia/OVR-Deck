@@ -87,7 +87,7 @@ partial class Deck {
             center=saved;settings.nearOnly=near;Reanchor();
             if(!Visible(head,hands)||(mask&15)!=15)throw new Exception("Booth lost after calibration");
             Render(head,eyes,hands,0,false);
-            if(stats.draws!=2||stats.unique==0)throw new Exception("Missing booth after hands-only startup");
+            if(stats.draws!=2&&stats.draws!=3||stats.unique==0)throw new Exception("Missing booth after hands-only startup");
             configured=false;Reanchor();
             Console.WriteLine("Isolated dashboard hands, live offsets, lost tracking and booth restoration passed.");
         }
@@ -133,7 +133,37 @@ partial class Deck {
                     Console.WriteLine("Glow "+size+" "+test+" GPU median "+times[times.Length/2].ToString("F3")+" ms, "+stats.draws+" draws, "+changed+" changed");
                 }
             }
-            settings=saved;lod=0;
+            // Reproduce a busy SteamVR session with dynamic glow and
+            // reflections. Test the same pose without fader or meter motion.
+            surface.Resize(1536,1);lod=0;
+            int oldLevel=quality.level;
+            settings.glow=0;settings.adaptive=GlowBit|ReflectionBit;
+            quality.level=4;
+            Render(head,eyes,hands,1,false);var dark=surface.Capture();
+            settings.glow=1;Render(head,eyes,hands,1,false);
+            var fallback=surface.Capture();
+            if(GlowMode()!=1||ChangedLight(dark,fallback,"Tier 4 spill")<2000)
+                throw new Exception("Missing reduced glow");
+            // Keep Studio reflections fixed to isolate just the metal bounce.
+            settings.adaptive=GlowBit;
+            Render(head,eyes,hands,0,false);var diffuse=surface.Capture();
+            settings.adaptive=0;
+            Render(head,eyes,hands,0,false);var full=surface.Capture();
+            if(ChangedLight(diffuse,full,"Metal bounce")<1000)
+                throw new Exception("Missing metal reflections");
+            quality.level=oldLevel;settings=saved;lod=0;
+        }
+        static int ChangedLight(int[] a,int[] b,string title){
+            int count=0;
+            for(int i=0;i<a.Length;i++){
+                if((a[i]>>24)!=(b[i]>>24))throw new Exception("Glow silhouette");
+                int peak=0;
+                for(int shift=0;shift<=16;shift+=8)
+                    peak=Math.Max(peak,((b[i]>>shift)&255)-((a[i]>>shift)&255));
+                if(peak>=8)count++;
+            }
+            Console.WriteLine(title+" brightened "+count+" stereo pixels by at least 8/255");
+            return count;
         }
         public void VerifyCulling(HmdMatrix34_t head,Rig hand){
             var empty=new Rig[0];

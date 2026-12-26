@@ -142,28 +142,86 @@ partial class Deck {
                 prevLow=low;prevSide=side;prevTop=top;
             }
         }
-        // A tapered machined rim with recessed finger grips, closed by the platter.
+        // Develop each of 24 equal cone sectors into a patch in millimetres.
+        // Concentric loops follow a spherical cap, then a small rolled lip,
+        // then join the four shared boundaries of the sector. No overlay discs.
         void Rim(float u,float v,int tag){
-            int flutes=24,n=flutes*(simple?4:10);
-            Vector3[] prev=null;
-            float[] height={3,4,5,7,10,13,14,15,16};
-            float[] radius={78,79,79,78,76,74,74,73,63};
-            float[] dent={0,0,0,2.1f,3.6f,2.3f,0,0,0};
-            for(int layer=0;layer<height.Length;layer++){
-                if(simple&&(layer==3||layer==5))continue;
-                var ring=new Vector3[n];
-                for(int j=0;j<n;j++){
-                    double a=j*2*Math.PI/n;
-                    float d=(float)Math.Max(0,(Math.Cos(flutes*a)+.6)/1.6);
-                    float rad=radius[layer]-dent[layer]*d;
-                    ring[j]=new Vector3(u+rad*(float)Math.Cos(a),v+rad*(float)Math.Sin(a),height[layer])*.001f;
+            const int count=24;
+            int steps=simple?4:8;
+            const double mid=72.5,halfRise=6,halfRun=6.5;
+            double half=Math.Sqrt(halfRise*halfRise+halfRun*halfRun);
+            double pitch=Math.PI*mid/count;
+            double slope=halfRun/half,rise=halfRise/half;
+            float[] rings=simple?new[]{3.6f,5.9f,6.55f}:new[]{1.55f,3.1f,4.5f,5.4f,5.94f,6.22f,6.53f};
+            var origin=new Vector3(u,v,0);
+            for(int cell=0;cell<count;cell++){
+                double phase=cell*2*Math.PI/count;
+                Func<double,Vector3> radial=s=>{
+                    // At a seam both cells evaluate exactly the same angle.
+                    double angle=s==-pitch?2*Math.PI*(cell-.5)/count:
+                        s==pitch?2*Math.PI*((cell+1)%count-.5)/count:phase+s/mid;
+                    return new Vector3((float)Math.Cos(angle),(float)Math.Sin(angle),0);
+                };
+                Func<double,double,Vertex> sample=(s,t)=>{
+                    // The dish stops 2.3 mm before either bevel. A quadratic
+                    // fillet blends its last .6 mm into the cone with C1 normals.
+                    double r=Math.Sqrt(s*s+t*t);
+                    const double radius=7.8,edge=6.24,fillet=.40;
+                    double root=Math.Sqrt(Math.Max(1,radius*radius-r*r));
+                    double raw=root-Math.Sqrt(radius*radius-edge*edge);
+                    double blend=Math.Min(1,Math.Max(0,(raw+fillet)/(2*fillet)));
+                    double cut=raw>fillet?raw:fillet*blend*blend;
+                    var dir=radial(s);
+                    Vector3 along=new Vector3(-dir.Y,dir.X,0);
+                    Vector3 across=Vector3.UnitZ*(float)rise-dir*(float)slope;
+                    Vector3 normal=dir*(float)rise+Vector3.UnitZ*(float)slope;
+                    double rho=mid-t*slope-cut*rise;
+                    var pos=origin+dir*(float)rho+Vector3.UnitZ*(float)(10+t*rise-cut*slope);
+                    var ns=along*(float)(rho/mid)+normal*(float)(blend*s/root);
+                    var nt=across+normal*(float)(blend*t/root);
+                    var n=Vector3.Normalize(Vector3.Cross(ns,nt));
+                    if(Math.Abs(s)<.0001&&Math.Abs(t)<.0001&&Math.Abs(cut-3.12)>.001||
+                       (Math.Abs(t)>=half-.001||Math.Abs(s)>=pitch-.001)&&cut>0)
+                        throw new InvalidOperationException("Rim pocket outside safe margin");
+                    return new Vertex(pos*.001f,18+tag){normal=n};
+                };
+                Action<Vertex,Vertex,Vertex> tri=(a,b,c)=>{
+                    if(Vector3.Dot(Vector3.Cross(b.position-a.position,c.position-a.position),a.normal)<=0)
+                        throw new InvalidOperationException("Folded jog rim triangle");
+                    geometry.Add(a);geometry.Add(b);geometry.Add(c);
+                };
+                Vertex center=sample(0,0);
+                Vertex[] prev=null;
+                for(int side=0;side<4;side++)for(int k=0;k<=steps;k++){
+                    if(side!=0&&k==0)continue;
+                    double q=2.0*k/steps-1;
+                    double s=pitch*(side==0?q:side==1?1:side==2?-q:-1);
+                    double t=half*(side==0?-1:side==1?q:side==2?1:-q);
+                    double len=Math.Sqrt(s*s+t*t);
+                    var loop=new Vertex[rings.Length+1];
+                    for(int j=0;j<rings.Length;j++)loop[j]=sample(s*rings[j]/len,t*rings[j]/len);
+                    loop[rings.Length]=sample(s,t);
+                    if(prev!=null){
+                        tri(center,prev[0],loop[0]);
+                        for(int j=1;j<loop.Length;j++){
+                            tri(prev[j-1],prev[j],loop[j]);tri(prev[j-1],loop[j],loop[j-1]);
+                        }
+                    }
+                    prev=loop;
                 }
-                if(prev!=null)for(int j=0;j<n;j++){
-                    int k=(j+1)%n;
-                    int mat=(layer==1||layer==7?19:18)+tag;
-                    Add(prev[j],prev[k],ring[k],mat);Add(prev[j],ring[k],ring[j],mat);
+                // Separate metal lips have their own normals at the two creases.
+                for(int k=0;k<steps;k++){
+                    double s=pitch*(2.0*k/steps-1),next=pitch*(2.0*(k+1)/steps-1);
+                    Vector3 a=radial(s),b=radial(next);
+                    var loA=sample(s,-half).position;var loB=sample(next,-half).position;
+                    var bottomA=(origin+a*79+Vector3.UnitZ*3)*.001f;
+                    var bottomB=(origin+b*79+Vector3.UnitZ*3)*.001f;
+                    Add(bottomA,bottomB,loB,19+tag);Add(bottomA,loB,loA,19+tag);
+                    var hiA=sample(s,half).position;var hiB=sample(next,half).position;
+                    var topA=(origin+a*65+Vector3.UnitZ*16)*.001f;
+                    var topB=(origin+b*65+Vector3.UnitZ*16)*.001f;
+                    Add(hiA,hiB,topB,19+tag);Add(hiA,topB,topA,19+tag);
                 }
-                prev=ring;
             }
         }
         void BuildModules(){
@@ -213,11 +271,11 @@ partial class Deck {
                         Disc(u,v,82,0,2,14,120);
                         Disc(u,v,80,2,3,glow+tag,120);
                         Rim(u,v,tag);
-                        Disc(u,v,65,15,16.8f,19+tag,120);
+                        Disc(u,v,65,16,16.8f,19+tag,simple?288:192);
                         Disc(u,v,63,16.8f,18,20,144);
                         Disc(u,v,35,18,18.25f,1,96);
                         Disc(u,v,33.5f,18.25f,18.5f,21,96);
-                        Disc(u,v,2.3f,15.1f,16.2f,glow+tag+65536,24);
+                        Disc(u,v,1.75f,18,18.36f,glow+tag+65536,24);
                     }else if(p.kind==Motion.Dial){
                         Disc(u,v+p.w/2+4,1.2f,0,.45f,glow,12);
                         Disc(u,v,p.w/2+2,0,1.6f,14);

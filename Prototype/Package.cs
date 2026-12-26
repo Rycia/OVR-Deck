@@ -29,6 +29,7 @@ partial class Deck {
                 }
             }finally{handle.Free();}
             Directory.CreateDirectory(FileAt(@"Models\Interface"));
+            using(var skins=DrawSkins())skins.Save(FileAt(@"Models\Interface\Skins.png"),ImageFormat.Png);
             using(var map=Print())map.Save(FileAt(@"Models\Interface\Labels.png"),ImageFormat.Png);
         }
         void ReadModels(){
