@@ -548,10 +548,13 @@ partial class Deck {
                         throw new Exception("Monitor changed program");
                     AudioClick(346);Thread.Sleep(60);
                 }
-                AssignEar(2);Thread.Sleep(60);
+                other.Press(80,0);other.Press(82,0);Thread.Sleep(60);
+                if(!split||LocalSendLevel(song.clip,1,1)!=0||LocalSendLevel(other.song.clip,1,0)!=0)
+                    throw new Exception("Direct stereo to right changed the left deck");
+                Press(82,0);Thread.Sleep(60);
                 if(other.ear!=0||LocalSendLevel(song.clip,1,0)!=0||LocalSendLevel(other.song.clip,1,0)!=1)
                     throw new Exception("Right handover");
-                other.AssignEar(1);AssignEar(1);Thread.Sleep(60);
+                other.Press(81,0);Press(81,0);Thread.Sleep(60);
                 if(other.ear!=0||LocalSendLevel(song.clip,1,1)!=0||LocalSendLevel(other.song.clip,1,1)!=1)
                     throw new Exception("Left handover");
                 other.AssignEar(2);
@@ -612,7 +615,17 @@ partial class Deck {
             if(other.HotFrame(3)>=0)throw new Exception("Hot cue clear");
             other.Hot(3);other.Hot(2);other.message="";
             if(other.frame!=other.song.rate*2||!other.Control(50).lit)throw new Exception("Hot cue recall");
-            AssignEar(1);other.AssignEar(2);Save();
+            // Exercise the three glass hit targets, including repeated selection.
+            split=true;
+            other.browsing=other.typing=other.editingBpm=false;
+            foreach(int side in new[]{0,2,2,0,1,0,2}){
+                other.DrawDisplay(other.display);
+                var ray=other.bottom+rise*(144-36*.32f)+Vector3.UnitX*((328+86*side)*.32f-128)+front*220;
+                if(!other.Point(0,ray,-front,true,true)||other.ear!=side||ear!=(side==1?0:1))
+                    throw new Exception("S/L/R routing failed on "+side);
+                if(side==1)AssignEar(1);
+            }
+            Console.WriteLine("Direct S/L/R screen hits, repeat selection and ear handover passed.");
             if((int)XElement.Load(config).Attribute("earB")!=2)throw new Exception("Headphone persistence");
             Console.WriteLine("Numbered cue persistence, beat snap, previous/next, pad recall and ear selection passed.");
             head.m7=.16f;head.m11=-.12f;

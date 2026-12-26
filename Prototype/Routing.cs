@@ -177,7 +177,6 @@ partial class Deck {
                 }
             ear=requested;UpdatePhones();Change();
         }
-        string EarLabel(){return ear==1?"Left":ear==2?"Right":"Stereo";}
         static float phonesLevel=.25f;
         bool monitorActive;
         static void ResolveDefault(){

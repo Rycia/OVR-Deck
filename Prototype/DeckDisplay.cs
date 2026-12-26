@@ -50,7 +50,9 @@ partial class Deck {
                 else{
                     Fit(g,letter+"   /   "+(playing?"PLAYING":"PAUSED"),16,3,209,66,24,mint);
                     if(pfl)Fit(g,"PFL",229,3,62,66,22,Color.Orange);
-                    Key(g,17,289,8,252,57,"Phones   /   "+EarLabel(),ear!=0,22);
+                    Key(g,80,289,8,79,57,"S",ear==0,26);
+                    Key(g,81,375,8,79,57,"L",ear==1,26);
+                    Key(g,82,461,8,79,57,"R",ear==2,26);
                     Key(g,1,549,8,239,57,"Browse",false,26);
                     Marquee(g,song==null?Title:song.trackName??song.title,17,68,300,46,26,Color.White);
                     if(song!=null){
@@ -88,7 +90,10 @@ partial class Deck {
         void Press(int id,int px){
             current=this;
             if(editingBpm)EditTempo(id);
-            else if(id==17){AssignEar((ear+1)%3);Save();}
+            else if(id>=80&&id<=82){
+                int requested=id-80;
+                if(requested!=ear){AssignEar(requested);Save();}
+            }
             else if(id==14&&song!=null)OpenTempo();
             else if(typing){
                 if(id==20)typing=false;
