@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 partial class Deck {
     partial class LocalPlayer {
         [DllImport(dll,CharSet=CharSet.Unicode,ExactSpelling=true)]
-        static extern double EstimateLocal(IntPtr clip,string path);
+        static extern double AnalyzeLocal(IntPtr clip,string path,out int key);
         static Dictionary<string,Song> catalog=new Dictionary<string,Song>(StringComparer.OrdinalIgnoreCase);
         static string[] genres=new string[0];
         static int[] ranges={0,2,4,6,8,10,15,20};
@@ -59,6 +59,7 @@ partial class Deck {
             Filter(query);
         }
         bool Matches(Song t,string[] words){
+            if(keyMode==1&&!Compatible(keyReference,KeyOf(t))||keyMode==2&&keyReference!=KeyOf(t))return false;
             if(genreIndex>0&&!cmp.Equals(Genre(t),GenreLabel()))return false;
             if(rangeIndex>0&&Math.Abs(Tempo(t)-reference)>reference*ranges[rangeIndex]/100+.00001)return false;
             foreach(var w in words)if(t.path.IndexOf(w,StringComparison.OrdinalIgnoreCase)<0&&
@@ -66,8 +67,8 @@ partial class Deck {
             return true;
         }
         static void Refilter(){
-            if(PlayerA.rangeIndex!=0)PlayerA.Filter(PlayerA.query);
-            if(PlayerB.rangeIndex!=0)PlayerB.Filter(PlayerB.query);
+            if(PlayerA.rangeIndex!=0||PlayerA.keyMode!=0)PlayerA.Filter(PlayerA.query);
+            if(PlayerB.rangeIndex!=0||PlayerB.keyMode!=0)PlayerB.Filter(PlayerB.query);
             Change();
         }
         static Song analyzing;
@@ -79,33 +80,34 @@ partial class Deck {
             if(scrolling&&now>=nextScroll){nextScroll=now+90;screenDirty=true;}
             if(panelScroll&&current==this&&tab==DashboardTab.Library&&now>=nextPanel){nextPanel=now+160;dirty=true;}
             if(lastPath!=Selected){lastPath=Selected;analyzeAfter=now+400;scrollStart=now;}
-            if(analyzing!=null||loading||now<analyzeAfter||lastPath==null)return;
-            Song selected;
-            if(!catalog.TryGetValue(lastPath,out selected))return;
-            if(selected.analyzed||Tempo(selected)>0){
-                if(scanning||!browsing||typing||now<analyzeAfter+600)return;
-                // Only fill the visible page, one bounded background decode at a time.
-                int first=selection/5*5;
-                selected=null;
-                for(int i=first;i<first+5&&i<matches.Count;i++){
-                    Song item;
-                    if(catalog.TryGetValue(matches[i],out item)&&!item.analyzed&&Tempo(item)<=0){selected=item;break;}
-                }
-                if(selected==null){analyzeAfter=now+400;return;}
-            }
-            analyzing=selected;Change();
+            if(analyzing!=null||PlayerA.loading||PlayerB.loading)return;
+            Song selected=NextAnalysis();
+            if(selected==null)return;
+            string cache=config==null?null:System.IO.Path.ChangeExtension(config,"keys-v1");
+            analyzing=selected;
+            if(selected.path==lastPath)Change();
             ThreadPool.QueueUserWorkItem(delegate{
-                double bpm=0;
+                double bpm=-1;int code=0;
                 try{
                     if(!Skip(selected.path)){
-                        bpm=EstimateLocal(IntPtr.Zero,selected.path);
+                        bpm=AnalyzeLocal(IntPtr.Zero,selected.path,out code);
                         if(bpm<0&&decoder!=null)using(var sample=new Song{path=selected.path,peaks=new float[1]})
-                            if(Fallback(sample,true)>=0)bpm=EstimateLocal(sample.clip,null);
+                            if(Fallback(sample,true)>=0)bpm=AnalyzeLocal(sample.clip,null,out code);
+                        if(bpm>=0)CacheAnalysis(cache,selected,code,bpm);
                     }
                 }catch(Exception){}
                 Post(delegate{
-                    selected.analyzed=true;if(bpm>0)selected.detected=bpm;analyzing=null;
-                    Refilter();
+                    analyzing=null;
+                    Song active;
+                    if(!catalog.TryGetValue(selected.path,out active)||active!=selected)return;
+                    selected.analyzed=selected.keyChecked=true;
+                    if(bpm>0)selected.detected=bpm;
+                    if(code>0)selected.estimateKey=code;
+                    foreach(var p in players){
+                        p.RefreshResult(selected);
+                        if(p.browsing)p.screenDirty=true;
+                    }
+                    if(tab==DashboardTab.Library)dirty=true;
                 });
             });
         }
@@ -128,13 +130,15 @@ partial class Deck {
             }
         }
         void Browser(Graphics g){
-            Key(g,2,12,6,294,58,query==""?"Search":query,false,23);
-            Key(g,15,314,6,182,58,GenreLabel(),genreIndex!=0,21);
-            Key(g,16,504,6,183,58,RangeLabel(),rangeIndex!=0,21);
+            Key(g,2,12,6,201,58,query==""?"Search":query,false,23);
+            Key(g,15,220,6,163,58,GenreLabel(),genreIndex!=0,21);
+            Key(g,16,390,6,163,58,RangeLabel(),rangeIndex!=0,21);
+            Key(g,4,560,6,128,58,KeyLabel(),keyMode!=0,21);
             Key(g,3,695,6,94,58,"Clear",false,21);
-            Fit(g,"TITLE",21,66,354,34,18,dim);
-            Fit(g,"ARTIST",372,66,158,34,18,dim);
-            Fit(g,"GENRE",543,66,135,34,18,dim);
+            Fit(g,"TITLE",21,66,296,34,18,dim);
+            Fit(g,"ARTIST",323,66,151,34,18,dim);
+            Fit(g,"GENRE",480,66,122,34,18,dim);
+            Fit(g,"KEY",610,66,78,34,18,mint);
             Fit(g,"BPM",693,66,95,34,18,mint);
             for(int i=0;i<5;i++){
                 int n=selection/5*5+i;
@@ -145,9 +149,10 @@ partial class Deck {
                 var box=new Rectangle(12,y,777,49);keys[70+i]=box;
                 Tile(g,box,active?mint:panelColor,6);
                 Color fg=active?ink:Color.White;
-                Marquee(g,t.trackName??t.title,20,y,341,49,23,fg);
-                Fit(g,Artist(t),372,y,163,49,22,fg);
-                Fit(g,Genre(t),543,y,140,49,21,fg);
+                Marquee(g,t.trackName??t.title,20,y,295,49,23,fg);
+                Fit(g,Artist(t),323,y,149,49,22,fg);
+                Fit(g,String.IsNullOrWhiteSpace(t.genre)?"—":t.genre,480,y,121,49,21,fg);
+                Fit(g,KeyText(t),610,y,78,49,22,active?ink:Color.Gold);
                 Fit(g,BpmLabel(t),693,y,94,49,23,active?ink:mint);
             }
             if(matches.Count==0)Fit(g,scanning?"Scanning...":roots.Count==0?"Add a folder in Settings  /  Library":"No matches. Clear filters to show all tracks.",24,185,744,100,26,Color.White);

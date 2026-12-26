@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <memory>
 #include <cmath>
+#include <complex>
 #pragma comment(lib,"mfplat.lib")
 #pragma comment(lib,"mfreadwrite.lib")
 #pragma comment(lib,"mfuuid.lib")
@@ -80,6 +81,7 @@ struct Clip {
         return S_OK;
     }
 };
+#include "KeyAnalysis.inl"
 // Positive energy changes in bass and broadband bands at 200 Hz.
 // Bound both analysis and preview decoding independently of track length.
 void analyze(Clip& clip){
@@ -283,18 +285,34 @@ EXPORT HRESULT ReadLocalPcm(HANDLE pipe,Player** out,float* peaks,int count,int*
     }catch(...){return E_OUTOFMEMORY;}
 }
 EXPORT int BeatPhase(Player* p,double bpm){return phase(*p->clip,bpm);}
-EXPORT double EstimateLocal(Player* player,const wchar_t* path){
-    if(player){try{return estimate(*player->clip);}catch(...){return 0;}}
+EXPORT double AnalyzeLocal(Player* player,const wchar_t* path,int* key){
+    *key=0;
+    if(player){try{*key=musicalKey(*player->clip);return estimate(*player->clip);}catch(...){return 0;}}
     if(!path||FAILED(CoInitializeEx(nullptr,COINIT_MULTITHREADED)))return 0;
     double bpm=-1;
     if(SUCCEEDED(MFStartup(MF_VERSION))){
         try{
             Clip clip;
-            if(SUCCEEDED(clip.decode(path,nullptr,0,true)))bpm=estimate(clip);
+            if(SUCCEEDED(clip.decode(path,nullptr,0,true))){*key=musicalKey(clip);bpm=estimate(clip);}
         }catch(...){}
         MFShutdown();
     }
     CoUninitialize();return bpm;
+}
+EXPORT int TestKey(int root,int major){
+    try{
+        Clip clip;
+        clip.fmt.nSamplesPerSec=44100;clip.fmt.nChannels=1;
+        for(int i=0;i<44100*3;i++){
+            double sum=0;
+            for(int interval:{0,major?4:3,7}){
+                double freq=130.81278*std::exp2((root+interval)/12.);
+                sum+=std::sin(6.28318530718*freq*i/44100);
+            }
+            clip.pcm.push_back(short(sum*8000));
+        }
+        return musicalKey(clip);
+    }catch(...){return -1;}
 }
 EXPORT HRESULT DefaultOutput(wchar_t* name,int capacity){
     ComPtr<IMMDeviceEnumerator> e;

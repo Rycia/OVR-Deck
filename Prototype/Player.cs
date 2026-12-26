@@ -99,6 +99,7 @@ partial class Deck {
                         var f=rd.ReadBytes(legacy?6:10);string id=Encoding.ASCII.GetString(f,0,legacy?3:4);
                         int n=legacy?(f[3]<<16)+(f[4]<<8)+f[5]:Size(f,4,h[3]==4);
                         if(legacy){
+                            if(id=="TKE")id="TKEY";
                             if(id=="TBP")id="TBPM";
                             if(id=="TAL")id="TALB";
                             if(id=="TXX")id="TXXX";
@@ -107,7 +108,7 @@ partial class Deck {
                             if(id=="TP1")id="TPE1";
                         }
                         if(n<=0||rd.BaseStream.Position+n>end)break;
-                        if((!legacy&&f[9]!=0&&!(h[3]==4&&(f[9]&~3)==0))||!(id=="TALB"||id=="TXXX"||id=="TIT2"||id=="TPE1"||id=="TBPM"||id=="TCON"||cover&&id=="APIC")){rd.BaseStream.Position+=n;continue;}
+                        if((!legacy&&f[9]!=0&&!(h[3]==4&&(f[9]&~3)==0))||!(id=="TALB"||id=="TXXX"||id=="TIT2"||id=="TPE1"||id=="TBPM"||id=="TKEY"||id=="TCON"||cover&&id=="APIC")){rd.BaseStream.Position+=n;continue;}
                         if(id!="APIC"&&n>=1024){rd.BaseStream.Position+=n;continue;}
                         var b=rd.ReadBytes(n);
                         if(!legacy&&h[3]==4&&(f[9]&1)!=0){
@@ -140,9 +141,11 @@ partial class Deck {
                             if(id=="TPE1"&&h[3]==3&&artist!="AC/DC")artist=artist.Split('/')[0].Trim();
                             if(id=="TCON")genre=s.Split('\0',';')[0].Trim();
                             if(id=="TBPM"&&ParseTempo(s)>0)bpm=s;
-                            if(id=="TXXX"&&ParseTempo(bpm)==0){
+                            if(id=="TKEY")tagKey=ParseKey(s);
+                            if(id=="TXXX"){
                                 string[] fields=s.Split('\0');
-                                if(fields.Length>=2&&(cmp.Equals(fields[0],"BPM")||cmp.Equals(fields[0],"TEMPO")||cmp.Equals(fields[0],"TBPM")))
+                                if(fields.Length>=2&&(cmp.Equals(fields[0],"INITIALKEY")||cmp.Equals(fields[0],"KEY")))tagKey=ParseKey(fields[1]);
+                                if(fields.Length>=2&&ParseTempo(bpm)==0&&(cmp.Equals(fields[0],"BPM")||cmp.Equals(fields[0],"TEMPO")||cmp.Equals(fields[0],"TBPM")))
                                     bpm=fields[1].Trim('\ufeff',' ');
                             }
                         }
@@ -194,6 +197,10 @@ partial class Deck {
             if(playing){Tell("Pause Deck "+letter+" before loading.");return;}
             string path=Selected;
             if(path==null){browsing=true;Tell("Choose music in Library.");return;}
+            Song record;
+            catalog.TryGetValue(path,out record);
+            string cache=config==null?null:Path.ChangeExtension(config,"keys-v1");
+            bool cacheResult=record!=null&&!record.keyChecked&&record!=analyzing;
             loading=true;Tell("Loading "+Path.GetFileName(path));
             ThreadPool.QueueUserWorkItem(delegate{
                 var next=new Song{path=path,title=Path.GetFileNameWithoutExtension(path)};
@@ -209,7 +216,8 @@ partial class Deck {
                         next.detail=next.peaks;next.peaks=new float[720];
                         for(int k=0;k<next.detail.Length;k++)next.peaks[k/256]=Math.Max(next.peaks[k/256],next.detail[k]);
                         try{next.IndexTags(true);}catch(Exception){Console.WriteLine("Skipped unreadable tags.");}
-                        double estimated=EstimateLocal(next.clip,null);
+                        double estimated=AnalyzeLocal(next.clip,null,out next.estimateKey);next.keyChecked=true;
+                        if(cacheResult&&next.tagKey==0)CacheAnalysis(cache,record,next.estimateKey,estimated);
                         if(Tagged(next)==0){next.detected=estimated;next.analyzed=true;}
                     }
                 }catch(Exception e){error="Cannot open track. Check file and drive.";Console.WriteLine(e.Message);}
@@ -220,6 +228,9 @@ partial class Deck {
                     Song info;
                     if(catalog.TryGetValue(path,out info)){
                         if(Tagged(next)>0)info.bpm=next.bpm;
+                        if(next.tagKey!=0)info.tagKey=next.tagKey;
+                        else next.tagKey=info.tagKey;
+                        info.keyChecked=true;info.estimateKey=next.estimateKey;
                         if(next.analyzed){if(next.detected>0)info.detected=next.detected;info.analyzed=true;}
                     }
                     song=next;typing=editingBpm=false;frame=cue=0;speed=1;bend=0;bendEnd=0;
@@ -230,7 +241,7 @@ partial class Deck {
                     if(cues.TryGetValue(path,out seconds)&&seconds>0&&seconds<song.frames/(double)song.rate)
                         Seek((int)Math.Round(seconds*song.rate),false);
                     cue=frame;padEdit=0;RefreshPads();
-                    notice="Ready   /   "+Title;message="";Change();
+                    notice="Ready   /   "+Title;message="";Refilter();
                 });
             });
         }
@@ -386,7 +397,8 @@ partial class Deck {
                 if(DecodeLocal(path,out clip,new float[720],720,out frames,out rate)<0)throw new Exception("Pulse decode");
                 double actual;
                 try{
-                    actual=EstimateLocal(clip,null);
+                    int key;actual=AnalyzeLocal(clip,null,out key);
+                    if(target==0&&key!=0)throw new Exception("Silence key");
                     int origin=BeatPhase(clip,actual);
                     Console.WriteLine("Beat grid offset in frames "+origin);
                     if(target>0?Math.Abs(origin-rate*.137)>rate*.015:origin>=0)throw new Exception("Beat phase "+target);
@@ -418,16 +430,17 @@ partial class Deck {
                 long end=b.BaseStream.Position;b.BaseStream.Position=start;b.Write((int)(end-start-4));
                 b.BaseStream.Position=4;b.Write((int)end-8);
             }
-            VerifyEstimates();VerifyMerges();
+            VerifyEstimates();VerifyMerges();VerifyKeys();
             var tagFile=FileAt("ExtendedBpm.test");
             using(var writer=new BinaryWriter(File.Create(tagFile))){
                 byte[] field=Encoding.UTF8.GetBytes("\u0003BPM\0"+"128,5 BPM");
-                writer.Write(new byte[]{73,68,51,4,0,64,0,0,0,(byte)(16+field.Length)});
+                writer.Write(new byte[]{73,68,51,4,0,64,0,0,0,(byte)(29+field.Length)});
                 writer.Write(new byte[]{0,0,0,6,1,0,84,88,88,88,0,0,0,(byte)field.Length,0,0});
                 writer.Write(field);
+                writer.Write(new byte[]{84,75,69,89,0,0,0,3,0,0,3,65,109});
             }
             var tagged=new Song{path=tagFile};tagged.Tags(false);
-            if(Tagged(tagged)!=128.5)throw new Exception("Extended BPM");
+            if(tagged.tagKey!=8||Tagged(tagged)!=128.5)throw new Exception("Extended BPM");
             config=Path.Combine(dir,"test.xml");enabled=true;Activate();volume=0;
             AddRoot(dir);AddRoot(sub);WaitForPlayer();
             tab=DashboardTab.Library;LibraryClick(336);Folders(sub);WaitForPlayer();FolderAction(322);WaitForPlayer();
@@ -668,6 +681,8 @@ partial class Deck {
             if(other.enabled||!enabled)throw new Exception("B MIDI switch failed");
             now+=500;view.Render(head,offsets,rigs,0,false);
             view.BoothPreview("MidiB.png");
+            int albumTest=Array.IndexOf(args,"--key-test");
+            if(albumTest>=0)VerifyKeyLibrary(args[albumTest+1]);
             other.Close();Close();
             Console.WriteLine("Local folders, search, WAV decode, peaks, cue recall and mounted display input passed.");
         }

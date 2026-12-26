@@ -220,6 +220,7 @@ partial class Deck {
         public void LibraryClick(int id){
             if(picking)return;
             if(id==336){exclusions=!exclusions;rootPage=0;Change();return;}
+            if(id==351){CycleKey();return;}
             if(id==349||id==350){CycleFilter(id==349);return;}
             if(id>=339){AudioClick(id);return;}
             if(choosing){FolderAction(id);return;}
@@ -248,7 +249,7 @@ partial class Deck {
                 if(!keyboard)notice="SteamVR keyboard unavailable. Use PC search.";
             }
             if(id==308)Desktop(false);
-            if(id==309){genreIndex=rangeIndex=0;Filter("");}
+            if(id==309){genreIndex=rangeIndex=keyMode=0;Filter("");}
             if(id==310)Move(-1);
             if(id==311)Move(1);
             if(id==312&&enabled)Load();
@@ -291,17 +292,19 @@ partial class Deck {
             Button(g,303,41,345,94,"<");Button(g,304,148,345,94,">");
             Button(g,336,254,345,242,exclusions?"Exclusions ✓":"Exclusions",exclusions);
             Fit(g,picking?"Complete the dialog on your Windows desktop.":(exclusions?"Excluded":"Folders")+"  "+(rootPage+1)+" / "+Math.Max(1,(folders.Count+1)/2)+"    ·    "+notice,514,345,718,66,21,mint);
-            Button(g,307,41,429,220,"VR search");Button(g,308,275,429,220,"PC search");
-            Button(g,349,508,429,238,GenreLabel(),genreIndex!=0);
-            Button(g,350,758,429,299,RangeLabel(),rangeIndex!=0);
-            Button(g,309,1069,429,167,"Clear");
+            Button(g,307,41,429,181,"VR search");Button(g,308,234,429,181,"PC search");
+            Button(g,349,427,429,205,GenreLabel(),genreIndex!=0);
+            Button(g,350,644,429,210,RangeLabel(),rangeIndex!=0);
+            Button(g,351,866,429,200,KeyLabel(),keyMode!=0);
+            Button(g,309,1078,429,158,"Clear");
             Button(g,315,41,514,100,"−10");Button(g,310,154,514,96,"<");
             Button(g,311,1027,514,96,">");Button(g,316,1136,514,100,"+10");
             Song selected=Selected!=null&&catalog.ContainsKey(Selected)?catalog[Selected]:null;
             if(selected!=null){
                 Marquee(g,(selection+1)+" / "+matches.Count+"    "+(selected.trackName??selected.title),265,504,592,46,22,Color.White,true);
                 Fit(g,BpmLabel(selected)+" BPM",870,504,151,46,21,mint);
-                Fit(g,Artist(selected)+"   /   "+Genre(selected),265,548,735,36,19,dim);
+                Fit(g,Artist(selected)+"   /   "+Genre(selected),265,548,555,36,19,dim);
+                Fit(g,"Key  "+KeyText(selected,true),831,548,184,36,20,Color.Gold);
             }else Fit(g,"No matching tracks",265,514,748,66,24,Color.White);
             Marquee(g,(query==""?"":"Search   "+query+"    /    ")+(Selected??"Choose a local music folder."),44,580,1190,45,19,dim,true);
             {

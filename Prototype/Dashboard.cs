@@ -152,7 +152,7 @@ partial class Deck {
         if(id==130){tab=DashboardTab.Graphics;graphicsPage=2;return;}
         if(id==131){monitor.Export();return;}
         if(id>=140&&id<=162)SetQuality(id);
-        if(id>=300&&id<=350){current.LibraryClick(id);return;}
+        if(id>=300&&id<=351){current.LibraryClick(id);return;}
         if(id>=0 && id<=(int)DashboardTab.Library){
             Midi.Home();tab=(DashboardTab)id;
             if(status=="Recenter on dashboard close")status="";

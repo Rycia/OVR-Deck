@@ -9,7 +9,7 @@ using System.Diagnostics;
 partial class Deck {
     partial class LocalPlayer {
         string[] words=new string[0];
-        bool Unfiltered {get{return words.Length==0&&genreIndex==0&&rangeIndex==0;}}
+        bool Unfiltered {get{return words.Length==0&&genreIndex==0&&rangeIndex==0&&keyMode==0;}}
         static readonly HashSet<string> extensions=new HashSet<string>(
             ".mp3 .wav .wave .flac .aif .aiff .aifc .m4a .m4b .aac .alac .mp4 .ogg .oga .opus .wma .asf .ape .wv .mpc .mp2 .mpa .ac3 .eac3 .dts .amr .au .snd .caf .mka .webm .mkv .mov .tta .spx .tak .w64 .dsf .dff .3gp .3g2 .m4v .avi .m4r .ofr .shn .a52 .ra .rm .flv .mpg .mpeg .m2ts .weba .adts".Split(' '),StringComparer.OrdinalIgnoreCase);
         static BlockingCollection<Action> updates;
@@ -28,7 +28,8 @@ partial class Deck {
             job.id=Interlocked.Increment(ref scanVersion);
             job.sources=roots.ToArray();
             job.blocked=new HashSet<string>(excluded,cmp);
-            job.cachePath=config==null?null:Path.ChangeExtension(config,"tags-v1");
+            job.cachePath=config==null?null:Path.ChangeExtension(config,"tags-v2");
+            backgroundIndex=0;nextBackground=0;
             updates=job.queue;
             scanning=true;repaint=0;notice="Scanning folders...";
             tracks=new List<string>();catalog=new Dictionary<string,Song>(cmp);
@@ -183,12 +184,30 @@ partial class Deck {
                             var t=new Song{cached=true,path=r.ReadString(),bytes=r.ReadInt64(),stamp=r.ReadInt64(),
                                 title=r.ReadString(),trackName=r.ReadString(),artist=r.ReadString(),genre=r.ReadString(),
                                 bpm=r.ReadString(),album=r.ReadString(),credits=r.ReadString(),tagTitle=r.ReadString(),
-                                seconds=r.ReadDouble(),bitrate=r.ReadInt32(),lossless=r.ReadBoolean(),precision=r.ReadInt64()};
+                                seconds=r.ReadDouble(),bitrate=r.ReadInt32(),lossless=r.ReadBoolean(),precision=r.ReadInt64(),tagKey=r.ReadByte()};
+                            if(t.tagKey>24)throw new InvalidDataException();
                             if(t.trackName=="")t.trackName=null;
                             cached[t.path]=t;
                         }
                     }
                 }catch(Exception){cached.Clear();}
+                string file=Path.ChangeExtension(cachePath,"keys-v1");
+                if(!File.Exists(file))return;
+                try{
+                    lock(keyFileGate)using(var reader=new BinaryReader(File.OpenRead(file))){
+                        while(reader.BaseStream.Position<reader.BaseStream.Length&&!Cancel){
+                            string path=reader.ReadString();
+                            long bytes=reader.ReadInt64(),stamp=reader.ReadInt64();
+                            int key=reader.ReadInt32();double bpm=reader.ReadDouble();
+                            Song row;
+                            if(cached.TryGetValue(path,out row)&&row.bytes==bytes&&row.stamp==stamp&&key>=0&&key<=24){
+                                row.estimateKey=key;row.keyChecked=true;
+                                if(bpm>=0){row.analyzed=true;row.detected=bpm;}
+                            }
+                        }
+                    }
+                }catch(IOException){}catch(UnauthorizedAccessException){}
+
             }
             void StoreCache(){
                 if(cachePath==null||Cancel||hits==all.Count&&cached.Count==all.Count)return;
@@ -201,7 +220,7 @@ partial class Deck {
                             if(!t.cached)continue;
                             w.Write(t.path);w.Write(t.bytes);w.Write(t.stamp);
                             foreach(string field in new[]{t.title,t.trackName,t.artist,t.genre,t.bpm,t.album,t.credits,t.tagTitle})w.Write(field??"");
-                            w.Write(t.seconds);w.Write(t.bitrate);w.Write(t.lossless);w.Write(t.precision);
+                            w.Write(t.seconds);w.Write(t.bitrate);w.Write(t.lossless);w.Write(t.precision);w.Write((byte)t.tagKey);
                         }
                     }
                     if(Cancel)return;
@@ -214,7 +233,8 @@ partial class Deck {
                     if(Cancel)return;
                     try{
                         ReadCache();Walk();if(Cancel)return;
-                        var sorted=winners.OrderBy(t=>Path.GetFileNameWithoutExtension(t.path),cmp).ThenBy(t=>t.path,cmp).Select(t=>t.path).ToList();
+                        var sorted=winners.OrderBy(t=>Path.GetFileNameWithoutExtension(t.path),cmp).ThenBy(t=>t.path,cmp)
+                            .Select((t,k)=>{t.sortIndex=k;return t.path;}).ToList();
                         var styles=winners.Select(t=>Genre(t)).Distinct(cmp).OrderBy(x=>x,cmp).ToArray();
                         StoreCache();
                         Publish(delegate{

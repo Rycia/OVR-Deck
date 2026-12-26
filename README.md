@@ -5,7 +5,7 @@ OVR Deck is a Windows x64 SteamVR controller overlay. The default layout is Deck
 ## Play a local track on either deck
 
 1. Open **Library** in the SteamVR dashboard. Choose **+ Add folder**, open a drive, navigate into a folder and choose **Select this folder**. Repeat for additional folders. **PC browser** opens a Windows folder dialog. Remove only changes the scan list. The app rescans at launch or on **Rescan**.
-2. Choose a file using the dashboard arrows, **VR search** or **PC search**. Search matches words in the path, title, artist and genre. The mounted browser shows five rows. Cycle genre and BPM range independently or combine both. Clear resets both filters and search. Load A or Load B opens a track paused. Files stay read-only. The folder list, deck modes, playback outputs, cue points and tempo overrides persist in `OVR Deck Data/Library.xml`.
+2. Choose a file using the dashboard arrows, **VR search** or **PC search**. Search matches words in the path, title, artist and genre. The mounted browser shows five rows. Combine genre, BPM range and Camelot key filters. Clear resets the filters and search. Load A or Load B opens a track paused. Files stay read-only. The folder list, deck modes, playback outputs, cue points and tempo overrides persist in `OVR Deck Data/Library.xml`.
 3. Alternatively close the dashboard, point at the attached screen and pull the trigger. Choose **Browse**, select a row and hold **Hold Load** for 0.65 s. Select the search box for a QWERTY keyboard. With both decks internal, mixer Up / Down follows the selected browser. The physical Load button uses the same selection. A playing track is protected against replacement.
 4. Use the physical PLAY button. Its label switches to PAUSE while the internal deck is running. Click the waveform while paused to seek. Turn the jog to scrub while paused or bend playback speed while playing. Controls → Jog sensitivity spans 0.25× to 8× and starts at 2×. Cue saves the paused position or stops playback and returns to the saved cue. Hot cues are separate from the main CUE. The tempo slider changes speed by up to 8%. Each channel level fader sets output level.
 5. Audio uses the Windows default playback endpoint and continues through dashboard and focus changes. Start with low listening volume. Pause before switching mode or using the **Output** arrows in Library. To feed a DAW, select the playback side of an installed virtual cable or interface loopback here and its recording side on a DAW track. Set up the MIDI deck separately on the MIDI tab. No driver is installed.
@@ -22,9 +22,17 @@ Selecting an untagged track for 400 ms starts a background tempo estimate using 
 - **4 LOOP** repeats four beats starting on the current grid beat. The orange region shows the loop. Pause preserves it. Press again to resume normal playback, or jump outside it to cancel. Both outputs loop independently of the display refresh rate.
 - **GAIN** adjusts the whole channel. **LOW**, **MID** and **HI** shape the bass, middle and treble with crossovers around 240 Hz and 2.8 kHz. Turn **FILTER** left for low-pass or right for high-pass. Center is neutral on all five knobs. The same processing reaches the master and private cue. Leave headroom when boosting several bands.
 
+## Harmonic mixing
+
+Look beside the live BPM for the source key in Camelot and musical notation. The browser has a KEY column and the dashboard Library page shows the selected key. A tilde marks an estimate. A dash means pending or uncertain. The original key stays on screen when changing speed. Use **Key Lock** to keep playback in that key.
+
+Tap **All keys** on the deck browser or dashboard to cycle through compatible keys (**Mix**), exact key (**Only**) and all tracks. The filter takes a snapshot of the other internal deck's key when available, falling back to this deck and then the selected track. Cycle back through All keys to take a new snapshot. As an example, **Mix 8A** includes 7A, 8A, 9A and 8B. The numbers wrap between 12 and 1. See [Mixed In Key's Camelot guide](https://mixedinkey.com/workflows/how-to-use-the-camelot-wheel/).
+
+Recognized key tags take priority. Otherwise a background worker samples up to the first minute, prioritizing selections and visible rows before processing the rest of the library one file at a time. Matches appear as keys become available. Large collections can take multiple sessions. Analysis stays local and never changes your files. Drums, long intros, tuning differences and key changes can produce unreliable results.
+
 ## Library and bundled music
 
-Results become searchable in batches and sort by filename at completion. The scanner skips offline placeholders and reparse points. It caches tags by path, size and write time in OVR Deck Data/Library.tags-v1. Close the app and remove this disposable cache to force a full metadata refresh.
+Results become searchable in batches and sort by filename at completion. The scanner skips offline placeholders and reparse points. It caches tags by path, size and write time in OVR Deck Data/Library.tags-v2 and audio analysis in Library.keys-v1. Close the app and remove these disposable caches to force a full metadata refresh.
 
 Select **Library → Exclusions**. Use **+ Exclude** for the VR picker or **PC browser** for Windows. Exclusions cover every descendant even under overlapping roots. **Restore** removes a rule. Select **Exclusions** again to return to included folders.
 

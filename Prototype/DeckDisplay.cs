@@ -52,9 +52,10 @@ partial class Deck {
                     if(pfl)Fit(g,"PFL",229,3,62,66,22,Color.Orange);
                     Key(g,17,289,8,252,57,"Phones   /   "+EarLabel(),ear!=0,22);
                     Key(g,1,549,8,239,57,"Browse",false,26);
-                    Marquee(g,song==null?Title:song.trackName??song.title,17,68,406,46,27,Color.White);
+                    Marquee(g,song==null?Title:song.trackName??song.title,17,68,300,46,26,Color.White);
                     if(song!=null){
-                        Fit(g,DisplayTempo()+" BPM",429,68,182,46,26,mint);
+                        Fit(g,KeyText(song,true),321,68,128,46,21,Color.Gold);
+                        Fit(g,DisplayTempo()+" BPM",452,68,155,46,24,mint);
                         Marquee(g,Artist(song)+"   /   "+Genre(song),17,111,370,39,21,dim);
                         Fit(g,(synced?"SYNC "+Other.letter+"  ":"")+(Looping?"4 LOOP":manualGrid?"GRID":foundGrid?"AUTO":"GRID ?"),400,111,206,39,21,Looping?Color.Orange:mint);
                         Key(g,14,611,76,177,64,"Tap BPM",false,25);
@@ -100,7 +101,8 @@ partial class Deck {
             }else if(id==1){padEdit=0;browsing=!browsing;}
             else if(browsing){
                 if(id==2){typing=true;draftQuery=query;shift=false;}
-                if(id==3){genreIndex=rangeIndex=0;Filter("");}
+                if(id==4)CycleKey();
+                if(id==3){genreIndex=rangeIndex=keyMode=0;Filter("");}
                 if(id==15||id==16)CycleFilter(id==15);
                 if(id>=70&&id<=74){restoreSelection=null;selection=Math.Min(matches.Count-1,selection/5*5+id-70);}
                 if(id==7||id==8)Move(id==7?-5:5);

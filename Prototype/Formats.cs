@@ -10,7 +10,8 @@ partial class Deck {
     partial class LocalPlayer {
         partial class Song {
             public long bytes,stamp,precision;
-            public bool cached,lossless;
+            public bool cached,lossless,keyChecked;
+            public int tagKey,estimateKey,sortIndex;
             public string album="",credits="",tagTitle="";
             public double seconds;
             public int bitrate;
@@ -30,6 +31,7 @@ partial class Deck {
                         credits=String.Join("\0",tag.Performers);
                         artist=FirstArtist(credits);
                     }
+                    if(tagKey==0)tagKey=ParseKey(tag.InitialKey);
                     if(tag.BeatsPerMinute>0&&ParseTempo(bpm)<=0)bpm=tag.BeatsPerMinute.ToString();
                     if(!String.IsNullOrEmpty(tag.FirstGenre))genre=tag.FirstGenre;
                     if(!simple)title=(artist==""?"":artist+"  /  ")+(trackName??title);
