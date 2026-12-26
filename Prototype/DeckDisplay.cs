@@ -50,7 +50,7 @@ partial class Deck {
                 else{
                     Fit(g,letter+"   /   "+(playing?"PLAYING":"PAUSED"),16,3,209,66,24,mint);
                     if(pfl)Fit(g,"PFL",229,3,62,66,22,Color.Orange);
-                    Key(g,17,300,8,238,57,"Phones   /   "+EarLabel(),ear!=0,22);
+                    Key(g,17,289,8,252,57,"Phones   /   "+EarLabel(),ear!=0,22);
                     Key(g,1,549,8,239,57,"Browse",false,26);
                     Marquee(g,song==null?Title:song.trackName??song.title,17,68,406,46,27,Color.White);
                     if(song!=null){
@@ -69,7 +69,8 @@ partial class Deck {
                         }
                         MarkOverview(g,scale);
                         keys[10]=new Rectangle(16,154,768,145);
-                        Fit(g,Time(frame)+" / "+Time(song.frames)+"     CUE "+Time(cue)+"    BASE "+BpmLabel(song)+"   "+((speed-1)*100).ToString("+0.0;-0.0;0.0")+"%",16,298,770,62,25,dim);
+                        Fit(g,Time(frame)+" / "+Time(song.frames)+"    CUE "+Time(cue)+"    BASE "+BpmLabel(song)+"   "+((speed-1)*100).ToString("+0.0;-0.0;0.0")+"%",16,298,592,62,22,dim);
+                        Key(g,19,614,306,170,51,keyLock?"Key Lock ✓":"Key Lock",keyLock,23);
                     }else Fit(g,"Browse to select a local track",70,185,650,80,34,dim);
                     Key(g,11,12,366,150,71,"Prev cue",false,23);
                     Key(g,12,169,366,149,71,"Next cue",false,23);
@@ -105,6 +106,7 @@ partial class Deck {
                 if(id==7||id==8)Move(id==7?-5:5);
                 if(id==9)Load();
             }else if(song!=null&&!loading){
+                if(id==19){keyLock=!keyLock;Mix();Save();}
                 if(id==10&&!playing)Seek(Snap((int)((px-40)/720.0*song.frames)),false);
                 if(id==11||id==12)Adjacent(id==12);
                 if(id==13){snap=!snap;Save();if(snap&&BaseTempo()<=0)Tell("Tap BPM to activate snap");}

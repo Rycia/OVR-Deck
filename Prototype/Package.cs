@@ -65,7 +65,8 @@ partial class Deck {
                     if(String.IsNullOrEmpty(t.album)||String.IsNullOrEmpty(t.artist)||String.IsNullOrEmpty(t.tagTitle)||
                         DecodeLocal(path,out t.clip,t.peaks,t.peaks.Length,out t.frames,out t.rate)<0||t.peaks.Max()<.05f)
                         throw new Exception("Album import failed "+path);
-                    Console.WriteLine(t.title+"   "+t.frames/t.rate+"s");n++;
+                    if(Tagged(t)<=0)throw new Exception("Missing album BPM "+path);
+                    Console.WriteLine(t.title+"   "+t.frames/t.rate+"s   "+Tagged(t)+" BPM");n++;
                 }
             }
             Console.WriteLine("Release paths, OpenVR, renderer, models and "+n+" tracks passed.");

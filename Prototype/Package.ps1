@@ -31,7 +31,7 @@ foreach($song in Get-Content "$PSScriptRoot\Album.manifest" -Raw | ConvertFrom-J
     # These public-domain originals have no ID3v2 tag. Prefix metadata without re-encoding audio.
     $tag=New-Object IO.MemoryStream
     $fields=New-Object IO.BinaryWriter($tag)
-    $tags=[ordered]@{TIT2=$song.Title;TPE1='HoliznaCC0';TALB=$album;TRCK=[string]$index;TCON='Electronic';TDRC='2022';TCOP='CC0 1.0 Universal'}
+    $tags=[ordered]@{TIT2=$song.Title;TPE1='HoliznaCC0';TALB=$album;TRCK=[string]$index;TBPM=[string]$song.BPM;TCON='Electronic';TDRC='2022';TCOP='CC0 1.0 Universal'}
     foreach($key in $tags.Keys){
         $text=[Text.Encoding]::UTF8.GetBytes($tags[$key])
         $fields.Write([Text.Encoding]::ASCII.GetBytes($key))

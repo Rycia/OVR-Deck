@@ -1,6 +1,9 @@
 // A voice-local XAPO. The master and cue voices read the same controls but
 // keep independent filter state and can run at different endpoint rates.
+#include "KeyLock.inl"
 struct Strip {
+    std::atomic<float> pitchRatio{1};
+    std::atomic<unsigned> seekSerial{0};
     std::atomic<int> dials[5]={{64},{64},{64},{64},{64}};
 };
 struct Tone {
@@ -56,21 +59,44 @@ static const XAPO_REGISTRATION_PROPERTIES stripRegistration={
     XAPO_FLAG_INPLACE_REQUIRED|XAPO_FLAG_INPLACE_SUPPORTED|XAPO_FLAG_CHANNELS_MUST_MATCH|
     XAPO_FLAG_FRAMERATE_MUST_MATCH|XAPO_FLAG_BITSPERSAMPLE_MUST_MATCH|XAPO_FLAG_BUFFERCOUNT_MUST_MATCH,1,1,1,1
 };
+// Enabled only by the offline muted playback test.
+struct PitchProbe {
+    std::atomic<int> result{0};
+    unsigned elapsed=0,count=0;
+    float last=0;
+    void measure(float* pcm,unsigned frames,unsigned channels,unsigned rate){
+        if(result.load(std::memory_order_relaxed)!=-1)return;
+        for(unsigned i=0;i<frames;i++){
+            float x=pcm[i*channels];
+            if(elapsed>=rate/10&&last<0&&x>=0)++count;
+            last=x;
+            if(++elapsed>=rate/10+rate/4){
+                result.store(int(count*4));elapsed=count=0;return;
+            }
+        }
+    }
+};
 class ChannelFX final:public CXAPOBase {
     Strip& controls;
+    PitchProbe& probe;
     Tone tone;
+    PitchLock pitch;
     UINT32 channels=0,rate=0;
 public:
-    explicit ChannelFX(Strip& s):CXAPOBase(&stripRegistration),controls(s){}
+    ChannelFX(Strip& s,PitchProbe& test):CXAPOBase(&stripRegistration),controls(s),probe(test){}
     STDMETHOD(LockForProcess)(UINT32 n,const XAPO_LOCKFORPROCESS_PARAMETERS* in,UINT32 m,const XAPO_LOCKFORPROCESS_PARAMETERS* out) override {
         if(n!=1||m!=1||in->pFormat->nChannels>2||in->pFormat->wBitsPerSample!=32)return E_INVALIDARG;
         channels=in->pFormat->nChannels;rate=in->pFormat->nSamplesPerSec;
         return CXAPOBase::LockForProcess(n,in,m,out);
     }
-    STDMETHOD_(void,Reset)() override {tone=Tone{};}
+    STDMETHOD_(void,Reset)() override {tone=Tone{};pitch.reset();}
     STDMETHOD_(void,Process)(UINT32,const XAPO_PROCESS_BUFFER_PARAMETERS* in,UINT32,XAPO_PROCESS_BUFFER_PARAMETERS* out,BOOL active) override {
         out->BufferFlags=in->BufferFlags;out->ValidFrameCount=in->ValidFrameCount;
-        if(active&&in->BufferFlags==XAPO_BUFFER_VALID)
-            tone.process(controls,static_cast<float*>(in->pBuffer),in->ValidFrameCount,channels,rate);
+        if(active&&in->BufferFlags==XAPO_BUFFER_VALID){
+            auto pcm=static_cast<float*>(in->pBuffer);
+            pitch.process(pcm,in->ValidFrameCount,channels,rate,controls.pitchRatio.load(),controls.seekSerial.load());
+            probe.measure(pcm,in->ValidFrameCount,channels,rate);
+            tone.process(controls,pcm,in->ValidFrameCount,channels,rate);
+        }
     }
 };

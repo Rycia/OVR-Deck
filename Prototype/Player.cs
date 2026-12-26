@@ -17,7 +17,7 @@ partial class Deck {
         [DllImport(dll)] static extern float MutedTestLevel(IntPtr clip,int monitor);
         [DllImport(dll)] static extern float LocalSendLevel(IntPtr clip,int monitor,int destIndex);
         [DllImport(dll)] static extern int LocalPosition(IntPtr clip,out int running);
-        [DllImport(dll)] static extern void LocalMix(IntPtr clip,float volume,float speed);
+        [DllImport(dll)] static extern void LocalMix(IntPtr clip,float volume,float speed,int keyLock);
         [DllImport(dll)] static extern void LocalClose(IntPtr clip);
         partial class Song:IDisposable {
             public IntPtr clip;
@@ -164,7 +164,7 @@ partial class Deck {
         Part Control(int code){return booth.all.Find(p=>p.ch==channel&&p.code==code);}
         Part lamp,level,tempo,jog;
         float savedLevel,savedTempo,savedJog;
-        bool pfl;
+        bool pfl,keyLock;
         static float cueMix=.5f;
         static Part Mixer(int code){return booth.all.Find(p=>p.ch==5&&p.code==code);}
         static void SyncPhones(){
@@ -243,7 +243,7 @@ partial class Deck {
         void Mix(){
             alignDirty=true;
             if(song!=null){
-                LocalMix(song.clip,ProgramLevel(),Ratio);
+                LocalMix(song.clip,ProgramLevel(),Ratio,keyLock?1:0);
                 UpdatePhones();
             }
         }
@@ -510,13 +510,17 @@ partial class Deck {
                 int listen=labels.FindIndex(x=>x.Contains(args[test+2]));
                 if(output<=0||listen<=0)throw new Exception("No test endpoints");
                 stream=ids[output];headphones=ids[listen];split=true;phonesLevel=0;
+                other.Press(19,0);other.Handle(other.tempo,127);
                 other.Seek(other.song.rate/4,false);other.FourLoop();
                 other.Seek(other.loopEnd-other.song.rate/10,false);
                 Play();other.Play();Thread.Sleep(360);Tick(now+360);other.Tick(now);
                 int monitor=MonitorPosition(other.song.clip);
                 if(!other.playing||!other.Looping||other.frame<other.loopStart||other.frame>=other.loopStart+other.song.rate||
                    monitor<other.loopStart||monitor>=other.loopStart+other.song.rate)throw new Exception("Loop wrap failed");
-                other.FourLoop();
+                if(MutedTestLevel(other.song.clip,0)!=0||MutedTestLevel(other.song.clip,1)!=0)throw new Exception("Pitch test mute");
+                other.CheckVoicePitch(281);
+                other.Press(19,0);other.CheckVoicePitch(303);
+                other.Tick(now+800);other.FourLoop();other.Handle(other.tempo,64);
                 Console.WriteLine("Muted four-beat loop wrapped on both outputs.");
                 Thread.Sleep(100);
                 foreach(var deck in new[]{this,other}){
@@ -613,10 +617,11 @@ partial class Deck {
             view.BoothPreview("Cues.png");
             other.display.Save(FileAt("HotCues.png"),ImageFormat.Png);
             playing=lamp.lit=false;Change();
-            other.Sync();other.FourLoop();other.message="";other.browsing=false;
+            other.browsing=false;other.Press(19,0);other.Sync();other.FourLoop();other.message="";
             now+=500;other.now+=500;Change();
             view.Render(head,offsets,rigs,0,false);view.BoothPreview("Transport.png");
-            other.ClearLoop();other.Handle(other.tempo,64);
+            other.display.Save(FileAt("KeyLock.png"),ImageFormat.Png);
+            other.Press(19,0);other.ClearLoop();other.Handle(other.tempo,64);
             Handle(tempo,127);DrawDisplay(display);display.Save(FileAt("LiveBPM.png"),ImageFormat.Png);
             Handle(tempo,64);
             if(song.art!=null){

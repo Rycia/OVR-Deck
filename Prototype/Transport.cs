@@ -113,7 +113,27 @@ partial class Deck {
         }
         [DllImport(dll)]static extern double TestTone(int dial,int value,int hz);
         [DllImport(dll)]static extern int MonitorPosition(IntPtr clip);
+        [DllImport(dll)]static extern int ProbePitch(IntPtr clip,int monitor,int start);
+        void CheckVoicePitch(int expected){
+            for(int i=0;i<2;i++)ProbePitch(song.clip,i,1);
+            for(int n=0;n<100&&(ProbePitch(song.clip,0,0)<0||ProbePitch(song.clip,1,0)<0);n++)
+                System.Threading.Thread.Sleep(10);
+            for(int i=0;i<2;i++){
+                int hz=ProbePitch(song.clip,i,0);
+                Console.WriteLine("Voice "+i+" measured "+hz+" Hz, expected "+expected);
+                if(Math.Abs(hz-expected)>6)throw new Exception("Voice pitch mismatch");
+            }
+        }
+        [DllImport(dll)]static extern double TestPitch(float ratio,int rate);
         void VerifyControls(LocalPlayer b){
+            foreach(float factor in new[]{.5f,.92f,1f,1.08f,1.25f,2f}){
+                double pitch=TestPitch(factor,48000);
+                Console.WriteLine("Key Lock at "+factor+"x -> "+pitch+" Hz");
+                if(Math.Abs(pitch-440)>2)throw new Exception("Key Lock pitch");
+            }
+            b.browsing=false;b.Press(19,0);
+            if(!b.keyLock||keyLock||!(bool)System.Xml.Linq.XElement.Load(config).Attribute("keyLockB"))
+                throw new Exception("Key Lock independence");
             if(Math.Abs(TestTone(0,64,900)-1)>.001||TestTone(0,0,900)>.001||
                TestTone(1,127,8000)<1.8||TestTone(2,127,900)<1.8||TestTone(3,127,60)<1.8||
                TestTone(4,0,8000)>.01||TestTone(4,127,60)>.01)throw new Exception("Channel EQ response");
@@ -134,7 +154,7 @@ partial class Deck {
             Handle(tempo,64);b.Handle(b.tempo,64);
             Midi.Send(b.Control(40).Message(127));Midi.Send(b.Control(40).Message(0));
             if(b.synced||!b.Control(40).lit||b.loopEnd-b.loopStart!=2*b.song.rate)throw new Exception("Four beat loop");
-            b.FourLoop();b.Seek(before,false);
+            b.FourLoop();b.Seek(before,false);b.Press(19,0);
             if(b.Looping||b.Control(40).lit)throw new Exception("Loop release");
             Console.WriteLine("Channel EQ, filter, gain, grid override, SYNC and 4 LOOP passed.");
         }

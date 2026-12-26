@@ -169,6 +169,7 @@ double estimate(Clip& clip){
     return std::round(120000/lag)*.1;
 }
 struct Player {
+    PitchProbe probe;
     std::shared_ptr<Clip> clip;
     std::unique_ptr<Player> phones;
     ComPtr<IXAudio2> engine;
@@ -189,7 +190,7 @@ struct Player {
         release();mode=-1;
         OK(XAudio2Create(&engine));
         OK(engine->CreateMasteringVoice(&master,0,0,device.empty()?0:XAUDIO2_NO_VIRTUAL_AUDIO_CLIENT,device.empty()?nullptr:device.c_str(),nullptr,AudioCategory_GameMedia));
-        ComPtr<IXAPO> fx;fx.Attach(new(std::nothrow) ChannelFX(clip->strip));
+        ComPtr<IXAPO> fx;fx.Attach(new(std::nothrow) ChannelFX(clip->strip,probe));
         if(!fx)return E_OUTOFMEMORY;
         XAUDIO2_EFFECT_DESCRIPTOR effect={fx.Get(),TRUE,clip->fmt.nChannels};
         XAUDIO2_EFFECT_CHAIN chain={1,&effect};
@@ -310,6 +311,7 @@ EXPORT void LocalDial(Player* p,int index,int value){
 }
 EXPORT HRESULT LocalSeek(Player* p,int frame,int play,const wchar_t* endpoint,int start,int end){
     if(start<0||end<start||unsigned(end)>p->clip->frames()||(end&&frame>=end))return E_INVALIDARG;
+    ++p->clip->strip.seekSerial;
     p->loopStart=start;p->loopEnd=end;
     if(p->phones)p->phones->seek(0,false);
     if(play&&p->device!=endpoint){p->release();p->device=endpoint;}
@@ -336,6 +338,12 @@ EXPORT HRESULT LocalMonitor(Player* p,const wchar_t* id,int side,float level,flo
     }catch(...){return E_OUTOFMEMORY;}
 }
 // Offline diagnostics read the actual XAudio2 send matrix on each voice.
+EXPORT int ProbePitch(Player* p,int monitor,int start){
+    if(monitor)p=p->phones.get();
+    if(!p)return 0;
+    if(start)p->probe.result.store(-1);
+    return p->probe.result.load();
+}
 EXPORT float MutedTestLevel(Player* p,int monitor){
     if(monitor)p=p->phones.get();
     if(!p||!p->voice||FAILED(p->master->SetVolume(0)))return -1;
@@ -375,7 +383,8 @@ EXPORT int LocalPosition(Player* p,int* playing){
     if(!p->running&&p->phones&&p->phones->running)p->phones->seek(0,false);
     *playing=p->running;return pos;
 }
-EXPORT void LocalMix(Player* p,float level,float ratio){
+EXPORT void LocalMix(Player* p,float level,float ratio,int keyLock){
+    p->clip->strip.pitchRatio.store(keyLock?ratio:1.f);
     if(p->voice){p->voice->SetVolume(level);p->voice->SetFrequencyRatio(ratio);}
 }
 EXPORT void LocalClose(Player* p){delete p;}
@@ -391,4 +400,32 @@ EXPORT double TestTone(int dial,int value,int hz){
     double energy=0;
     for(int i=2400;i<4800;i++)energy+=pcm[i]*pcm[i];
     return std::sqrt(energy/1200);
+}
+
+// Diagnostic only. Feed the same speed-shifted test tone a source voice
+// would supply and measure the restored frequency after the startup ramp.
+EXPORT double TestPitch(float ratio,int hz){
+    auto lock=std::make_unique<PitchLock>();
+    float block[512*2];
+    int crossings=0;
+    float last=0;
+    double energy=0;
+    for(int i=0;i<hz*2;i+=512){
+        int n=std::min(512,hz*2-i);
+        for(int j=0;j<n;j++){
+            block[2*j]=float(std::sin(6.28318530718*440*ratio*(i+j)/hz));
+            block[2*j+1]=-block[2*j];
+        }
+        lock->process(block,n,2,hz,ratio,1);
+        for(int j=0;j<n;j++){
+            float x=block[2*j];
+            if(!std::isfinite(x)||x!=-block[2*j+1])return -1;
+            if(i+j>=hz){
+                if(x>=0&&last<0)++crossings;
+                energy+=x*x;
+            }
+            last=x;
+        }
+    }
+    return energy>hz*.35?crossings:-2;
 }

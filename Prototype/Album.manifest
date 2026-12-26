@@ -1,36 +1,42 @@
 [
   {
     "Title": "City In The Rearview",
+    "BPM": 82,
     "Handle": "city-in-the-rearview",
     "Url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/ibz34TlpYCxnJBjQnSAUdpH0ZNwsiCWCsFNWB8GN.mp3",
     "Hash": "7BED6CE57A2430B22CC54F005BC0D111AA0BBBF4243B9081DB12D0168369B91B"
   },
   {
     "Title": "I Thought You Were Cool",
+    "BPM": 104,
     "Handle": "i-thought-you-were-cool",
     "Url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/EjfPDzEr7BIeLETmIutGxNiqQVdO8UVFD820IKvU.mp3",
     "Hash": "22E7019E51128546DF2103840C6FAF9DF1CFFB40EE552552FB788D0A78FF1AF9"
   },
   {
     "Title": "Quiet Moonlit Countrysides",
+    "BPM": 107,
     "Handle": "quiet-moonlit-countrysides",
     "Url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/Nc17ab0JxVBtYDJGRDjY53FoWOOMMyMQ8bLIMwnS.mp3",
     "Hash": "911E9C3C84051278729C9E7EE3FE047BF15754F49C390FC0A06A2FDC986929AF"
   },
   {
     "Title": "Stealing Glimpses Of Your Face",
+    "BPM": 70,
     "Handle": "stealing-glimpses-of-your-face",
     "Url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/h0KN0icvRnEzTchN1ooSfRHKacbwYWjPGuReAPIV.mp3",
     "Hash": "09BFEF859CD68444D9928D654D85282104F851627F845E15B184A85B41240D63"
   },
   {
     "Title": "Morning Light",
+    "BPM": 110,
     "Handle": "morning-light",
     "Url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/7Urq8DNm8svLzp2EsLzaG5MeAdjq2FxBSRdgObFO.mp3",
     "Hash": "F87C58AB465E5E1CB14E8F353C7A44915D966DC5D5BBDF8C8C973CC2ABD849EF"
   },
   {
     "Title": "RetroSpect",
+    "BPM": 75,
     "Handle": "retrospect",
     "Url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/jl1ZzkLgQRoKu7ywyRPAzSavVi4lRUzBuu4tVGQX.mp3",
     "Hash": "40B79824AC9EFD2A33DACA6EF4EE905CC8DAD5E818D9CABB44E49B735AD9AF51"

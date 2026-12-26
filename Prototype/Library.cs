@@ -46,6 +46,7 @@ partial class Deck {
                     split=(bool?)doc.Attribute("split")??false;
                     foreach(var p in players){
                         p.AssignEar((int?)doc.Attribute("ear"+p.letter)??p.ear);
+                        p.keyLock=(bool?)doc.Attribute("keyLock"+p.letter)??false;
                         p.snap=(bool?)doc.Attribute("snap"+p.letter)??false;
                     }
                     ReadHot(doc);
@@ -79,6 +80,7 @@ partial class Deck {
                     new XAttribute("split",split),new XAttribute("monitorLevel",phonesLevel),new XAttribute("cueMix",cueMix),
                     new XAttribute("outputA",PlayerA.endpoint),new XAttribute("outputB",PlayerB.endpoint),
                     players.Select(p=>new XAttribute("ear"+p.letter,p.ear)),
+                    players.Select(p=>new XAttribute("keyLock"+p.letter,p.keyLock)),
                     players.Select(p=>new XAttribute("snap"+p.letter,p.snap)),
                     WriteHot(),
                     anchors.Select(t=>new XElement("grid",new XAttribute("seconds",t.Value),t.Key)),
