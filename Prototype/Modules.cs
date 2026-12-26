@@ -25,7 +25,7 @@ partial class Deck {
         public float DY {get{return kind==Motion.Vertical?(value-.5f)*range:0;}}
         public bool Inside(Vector3 tip){
             float a=tip.X-cx-DX,b=tip.Y-cy-DY;
-            if(kind==Motion.Dial||kind==Motion.Jog)return a*a+b*b<=(w/2-1)*(w/2-1);
+            if(kind==Motion.Dial||kind==Motion.Jog||code==36||code==41)return a*a+b*b<=(w/2-1)*(w/2-1);
             return Math.Abs(a)<w/2-1 && Math.Abs(b)<h/2-1;
         }
         public int Message(int amount){
@@ -35,7 +35,7 @@ partial class Deck {
             float a=DX,b=DY;
             if(kind==Motion.Dial||kind==Motion.Jog){
                 double angle=kind==Motion.Jog?value:(value-.5)*Math.PI*1.55;
-                float radius=w*(kind==Motion.Jog?.415f:.32f);
+                float radius=w*(kind==Motion.Jog?.431f:.32f);
                 a=radius*(float)Math.Sin(angle);b=radius*(float)Math.Cos(angle);
             }
             return new Vector4(a*.001f,b*.001f,depth*.001f,owner>=0||flashUntil>System.Diagnostics.Stopwatch.GetTimestamp()?2:lit?1:0);
@@ -60,8 +60,8 @@ partial class Deck {
             Add(Motion.Key,ch,40,"4 LOOP","beatloop_4_toggle",76,106,80,34,lamp:"beatloop_4_enabled");
             Add(Motion.Jog,ch,23,"NUDGE","jog",-25,-8,158,158);
             Add(Motion.Vertical,ch,24,"TEMPO","rate",96,-12,43,26,.5f,138);
-            Add(Motion.Key,ch,41,"CUE","cue_default",-89,-113,68,37);
-            Add(Motion.Key,ch,36,"PLAY","play",-89,-160,68,37,lamp:"play");
+            Add(Motion.Key,ch,41,"CUE","cue_default",-89,-113,38,38);
+            Add(Motion.Key,ch,36,"PLAY","play",-89,-160,38,38,lamp:"play");
             for(int k=0;k<4;k++)
                 Add(Motion.Key,ch,48+k,(k+1).ToString(),"hotcue_"+(k+1)+"_activate",
                     -23+k*42,-147,36,52,lamp:"hotcue_"+(k+1)+"_enabled");
@@ -107,10 +107,10 @@ partial class Deck {
         public Booth(Action<int> output){
             send=output;
             foreach(Module m in modules)foreach(Part p in m.parts){p.slot=all.Count+1;all.Add(p);}
-            // Cap transforms share the existing constant buffer. Slots 60-63 are pointers.
+            // Cap transforms share the existing constant buffer. Slot 58 holds meter levels, 60-63 are pointers.
             int last=all.Count;
             foreach(Part p in all)if(p.kind==Motion.Dial)p.inkSlot=++last;
-            if(last>=59)throw new Exception("Control buffer full");
+            if(last>=58)throw new Exception("Control buffer full");
         }
         public void Release(int hand){
             if(this==booth){PlayerA.ReleaseScreen(hand);PlayerB.ReleaseScreen(hand);}

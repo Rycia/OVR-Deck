@@ -583,7 +583,7 @@ partial class Deck {
             long drawWait;
             if(!pace.DrawSlot(out drawWait))continue;
             begin+=drawWait;
-            var plane=view.Render(head,eyes,rigs,settings.reflections==0||Reduce(ReflectionBit)?1:0,false,preview);
+            var plane=view.Render(head,eyes,rigs,settings.reflections==0||Reduce(ReflectionBit)?1:settings.reflections==2?-1:0,false,preview);
             long waited;
             if(!pace.SubmitSlot(out waited))continue;
             view.Submit(plane);pace.Submitted();

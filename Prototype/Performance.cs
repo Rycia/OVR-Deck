@@ -28,7 +28,7 @@ partial class Deck {
     static int DesiredSize(){
         int limit=settings.resolution==0?autoSize:settings.resolution;
         int bytes=BytesPerPixel(DesiredAA(),DesiredFilter());
-        int budgetLimit=(int)Math.Sqrt((Budget-72)*1048576.0/bytes)/16*16;
+        int budgetLimit=(int)Math.Sqrt((Budget-SceneMiB)*1048576.0/bytes)/16*16;
         limit=Math.Min(limit,Math.Max(1024,budgetLimit));
         if(Dynamic(ResolutionBit)&&distant)limit=Math.Min(limit,1536);
         int level=Level(ResolutionBit);

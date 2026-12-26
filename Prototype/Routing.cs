@@ -98,9 +98,11 @@ partial class Deck {
             long ms=PlayerA.now;
             if(ms-lastAlign<50||(!alignDirty&&!PlayerA.playing&&!PlayerB.playing))return;
             using(var g=Graphics.FromImage(alignMap)){
-                g.Clear(ink);g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                g.Clear(glassBlack);g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                Scope(g,25,59,750,128,mint);
+                Scope(g,25,255,750,128,amber);
                 PlayerA.Lane(g,123,mint);
-                PlayerB.Lane(g,319,Color.FromArgb(255,167,67));
+                PlayerB.Lane(g,319,amber);
                 Marker(g,400,57,387,Color.White,5);
                 PlayerA.LaneBadges(g,123);PlayerB.LaneBadges(g,319);
                 Fit(g,"BEAT GRID    /    4 SEC",20,394,365,50,25,dim);
@@ -113,11 +115,12 @@ partial class Deck {
         void Lane(Graphics g,int y,Color color){
             double bpm=LiveBpm();
             string status=!enabled?"MIDI ONLY":song==null?"LOAD TRACK":bpm>0?bpm.ToString("0.0")+" BPM":"SET BPM";
-            Fit(g,letter+"    /    "+status,20,y-122,370,52,28,color);
+            Fit(g,letter+"  /  "+status,20,y-122,370,52,31,color);
             if(!enabled||song==null)return;
             Fit(g,Title,422,y-122,357,52,25,Color.White);
             double perPixel=4.0*song.rate*(Ratio)/750;
             double scale=song.detail.Length/(double)song.frames;
+            using(var body=new Pen(Color.FromArgb(220,239,255),1))
             using(var pen=new Pen(color,1)){
                 for(int x=25;x<775;x++){
                     double source=frame+(x-400)*perPixel;
@@ -129,9 +132,11 @@ partial class Deck {
                     int start=(int)Math.Floor(from);
                     if(start<0||start>=song.detail.Length)continue;
                     int end=Math.Min(song.detail.Length,(int)Math.Ceiling(from+perPixel*scale));
-                    float peak=0;
-                    for(int j=start;j<end;j++)peak=Math.Max(peak,song.detail[j]);
+                    float peak=0;int rms=0;
+                    for(int j=start;j<end;j++){peak=Math.Max(peak,song.detail[j]);rms=Math.Max(rms,(int)song.rms[j]);}
                     int h=1+(int)(peak*59);g.DrawLine(pen,x,y-h,x,y+h);
+                    int inner=Math.Min(h-1,rms*63/255);
+                    if(inner>0)g.DrawLine(body,x,y-inner,x,y+inner);
                 }
             }
             if(bpm>0&&bpm<1200){

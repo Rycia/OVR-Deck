@@ -112,7 +112,7 @@ partial class Deck {
             });
         }
         void Marquee(Graphics g,string text,int x,int y,int width,int height,int size,Color color,bool panel=false){
-            using(var font=new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var font=new Font(panel?"Segoe UI":"Consolas",size,FontStyle.Bold,GraphicsUnit.Pixel))
             using(var brush=new SolidBrush(color))
             using(var format=new StringFormat{FormatFlags=StringFormatFlags.NoWrap,LineAlignment=StringAlignment.Center}){
                 float length=g.MeasureString(text,font,PointF.Empty,format).Width;
@@ -137,7 +137,7 @@ partial class Deck {
             Key(g,3,695,6,94,58,"Clear",false,21);
             Fit(g,"TITLE",21,66,296,34,18,dim);
             Fit(g,"ARTIST",323,66,151,34,18,dim);
-            Fit(g,"GENRE",480,66,122,34,18,dim);
+            Fit(g,"GENRE",473,66,129,34,18,dim);
             Fit(g,"KEY",610,66,78,34,18,mint);
             Fit(g,"BPM",693,66,95,34,18,mint);
             for(int i=0;i<5;i++){
@@ -147,13 +147,13 @@ partial class Deck {
                 Song t=catalog[matches[n]];
                 bool active=n==selection;
                 var box=new Rectangle(12,y,777,49);keys[70+i]=box;
-                Tile(g,box,active?mint:panelColor,6);
+                Tile(g,box,active?Accent:panelColor,3);
                 Color fg=active?ink:Color.White;
-                Marquee(g,t.trackName??t.title,20,y,295,49,23,fg);
-                Fit(g,Artist(t),323,y,149,49,22,fg);
-                Fit(g,String.IsNullOrWhiteSpace(t.genre)?"—":t.genre,480,y,121,49,21,fg);
+                Marquee(g,t.trackName??t.title,20,y,288,49,22,fg);
+                Fit(g,Artist(t),323,y,144,49,21,fg);
+                Fit(g,String.IsNullOrWhiteSpace(t.genre)?"—":t.genre,473,y,132,49,20,fg);
                 Fit(g,KeyText(t),610,y,78,49,22,active?ink:Color.Gold);
-                Fit(g,BpmLabel(t),693,y,94,49,23,active?ink:mint);
+                Fit(g,BpmLabel(t),693,y,94,49,23,active?ink:Accent);
             }
             if(matches.Count==0)Fit(g,scanning?"Scanning...":roots.Count==0?"Add a folder in Settings  /  Library":"No matches. Clear filters to show all tracks.",24,185,744,100,26,Color.White);
             Key(g,7,14,367,95,70,"<");Key(g,8,117,367,95,70,">");

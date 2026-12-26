@@ -76,14 +76,24 @@ struct PitchProbe {
         }
     }
 };
+// Pre-fader sample peak with a short release. No callbacks or locks on the audio thread.
+struct LevelMeter {
+    std::atomic<float> peak{0};
+    void process(const float* pcm,unsigned count,float seconds){
+        float value=peak.load(std::memory_order_relaxed)*std::exp(-seconds*4.f);
+        for(unsigned j=0;j<count;j++)value=std::max(value,std::abs(pcm[j]));
+        peak.store(value,std::memory_order_relaxed);
+    }
+};
 class ChannelFX final:public CXAPOBase {
     Strip& controls;
     PitchProbe& probe;
+    LevelMeter& meter;
     Tone tone;
     PitchLock pitch;
     UINT32 channels=0,rate=0;
 public:
-    ChannelFX(Strip& s,PitchProbe& test):CXAPOBase(&stripRegistration),controls(s),probe(test){}
+    ChannelFX(Strip& s,PitchProbe& test,LevelMeter& level):CXAPOBase(&stripRegistration),controls(s),probe(test),meter(level){}
     STDMETHOD(LockForProcess)(UINT32 n,const XAPO_LOCKFORPROCESS_PARAMETERS* in,UINT32 m,const XAPO_LOCKFORPROCESS_PARAMETERS* out) override {
         if(n!=1||m!=1||in->pFormat->nChannels>2||in->pFormat->wBitsPerSample!=32)return E_INVALIDARG;
         channels=in->pFormat->nChannels;rate=in->pFormat->nSamplesPerSec;
@@ -97,6 +107,7 @@ public:
             pitch.process(pcm,in->ValidFrameCount,channels,rate,controls.pitchRatio.load(),controls.seekSerial.load());
             probe.measure(pcm,in->ValidFrameCount,channels,rate);
             tone.process(controls,pcm,in->ValidFrameCount,channels,rate);
+            meter.process(pcm,in->ValidFrameCount*channels,float(in->ValidFrameCount)/rate);
         }
     }
 };

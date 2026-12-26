@@ -172,6 +172,7 @@ double estimate(Clip& clip){
 }
 struct Player {
     PitchProbe probe;
+    LevelMeter meter;
     std::shared_ptr<Clip> clip;
     std::unique_ptr<Player> phones;
     ComPtr<IXAudio2> engine;
@@ -192,7 +193,7 @@ struct Player {
         release();mode=-1;
         OK(XAudio2Create(&engine));
         OK(engine->CreateMasteringVoice(&master,0,0,device.empty()?0:XAUDIO2_NO_VIRTUAL_AUDIO_CLIENT,device.empty()?nullptr:device.c_str(),nullptr,AudioCategory_GameMedia));
-        ComPtr<IXAPO> fx;fx.Attach(new(std::nothrow) ChannelFX(clip->strip,probe));
+        ComPtr<IXAPO> fx;fx.Attach(new(std::nothrow) ChannelFX(clip->strip,probe,meter));
         if(!fx)return E_OUTOFMEMORY;
         XAUDIO2_EFFECT_DESCRIPTOR effect={fx.Get(),TRUE,clip->fmt.nChannels};
         XAUDIO2_EFFECT_CHAIN chain={1,&effect};
@@ -225,6 +226,7 @@ struct Player {
             OK(voice->Stop());OK(voice->FlushSourceBuffers());
         }
         running=false;
+        meter.peak.store(0);
         offset=frame>=clip->frames()?0:frame;
         if(!play)return S_OK;
         if(!voice)OK(init());
@@ -283,6 +285,20 @@ EXPORT HRESULT ReadLocalPcm(HANDLE pipe,Player** out,float* peaks,int count,int*
         OK(c.summarize(peaks,count));
         *frames=c.frames();*rate=48000;*out=p.release();return S_OK;
     }catch(...){return E_OUTOFMEMORY;}
+}
+// Compute the waveform body on decode. Quantize RMS to one byte per bin.
+EXPORT void WaveBody(Player* player,unsigned char* out,int bins){
+    auto& clip=*player->clip;
+    size_t size=clip.pcm.size();
+    for(int i=0;i<bins;i++){
+        size_t start=i*size/bins,end=(i+1)*size/bins;
+        double sum=0;
+        for(size_t j=start;j<end;j++){
+            double x=clip.pcm[j];
+            sum+=x*x;
+        }
+        out[i]=end==start?0:(unsigned char)std::min(255.,std::sqrt(sum/(end-start))/128.);
+    }
 }
 EXPORT int BeatPhase(Player* p,double bpm){return phase(*p->clip,bpm);}
 EXPORT double AnalyzeLocal(Player* player,const wchar_t* path,int* key){
@@ -407,6 +423,7 @@ EXPORT void LocalMix(Player* p,float level,float ratio,int keyLock){
 }
 EXPORT void LocalClose(Player* p){delete p;}
 
+EXPORT float LocalPeak(Player* p){return p->meter.peak.load(std::memory_order_relaxed);}
 EXPORT int MonitorPosition(Player* p){return p->phones&&p->phones->running?int(p->phones->pos()):-1;}
 EXPORT double TestTone(int dial,int value,int hz){
     Strip strip;

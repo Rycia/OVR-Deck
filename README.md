@@ -14,6 +14,16 @@ OVR Deck is a Windows x64 SteamVR controller overlay. The default layout is Deck
 
 Selecting an untagged track for 400 ms starts a background tempo estimate using up to the first minute. The remaining visible browser rows are analyzed one at a time after selection settles. A tilde marks estimates. Weak beats, changing tempos and half-time rhythms can need manual correction. The BPM filter uses a snapshot of the other player's live BPM, then this player's BPM, then the selected file. It includes known values within ±2, 4, 6, 8, 10, 15 or 20 percent. Clear the filter to select tracks with unknown tempo.
 
+## Studio hardware
+
+The two internal players use teal and amber highlights. The four pad colors match the numbered cue flags. Two vertical peak meters on the mixer show internal channel levels after gain, EQ and filtering, before the faders. The top red segment means the signal reached full scale. MIDI-only channels have no internal level reading. The light waveform core shows RMS level inside the peak envelope. Keep an eye on both when matching tracks.
+
+The platter has a recessed grip ring, a brushed playing surface and a rotating center label for album artwork. Circular CUE and PLAY buttons have round contact areas. The white position stripe follows the knob even when dial text rotation is off.
+
+**Graphics → Rendering → Reflections** offers Studio for neutral lighting and Club for pink and blue light strips. Off skips the reflected lights, coated glass glints and microtexture samples. Dynamic can temporarily disable those effects under load. The lights use the viewing direction and do not capture game frames. Low deck detail simplifies wheel grips, omits the molded knob ribs and front grille, and keeps all controls, labels and meters. The display font uses Windows Consolas with system fallback.
+
+Three [CC0 materials from ambientCG](https://docs.ambientcg.com/license/) supply [brushed steel](https://ambientcg.com/a/Metal009), [smooth metal](https://ambientcg.com/a/Metal032) and [black plastic](https://ambientcg.com/a/Plastic001). Assets/Materials stores shared 512 × 512 BGRA8 maps. The shader reads DirectX normal XY from red and green, roughness from blue and metalness from alpha. Together they use about 4 MiB with mipmaps.
+
 ## Internal transport and EQ
 
 - **Beat grid** analyzes transients in the first minute on load, including tracks with BPM tags. The grid uses saved BPM first, then a tag, then an estimate. AUTO indicates a detected beat offset. GRID ? means no reliable offset was found, so the grid starts at zero when a BPM is available. For a correction, pause, jog to a beat, then choose **Tap BPM → Set beat here**. This saves an anchor per file immediately. **Auto grid** removes it. Changing BPM or the grid clears active loops on that track.
@@ -97,7 +107,7 @@ The bundled mapping is experimental. Use a private rehearsal and low monitor lev
 1. Provide a virtual MIDI loopback pair visible to both applications. No ports or drivers are installed by OVR Deck. For a duplex pair, use one endpoint for OVR Deck and the peer for Mixxx. Avoid sending MIDI back through the command route via MIDI Thru.
 2. In **MIDI**, assign Mixxx to each player and the master. Use the arrows for **Send to host**, then Connect. For optional button lights connect **LED return** to the OVR end of the return path. Ports require explicit selection each launch. Connect the return before enabling the mapping to receive startup changes.
 3. In [Mixxx controller preferences](https://manual.mixxx.org/2.5/en/chapters/controlling_mixxx), load the build’s `OVR Deck.midi.xml` on the peer controller, enable it and apply. If needed, copy the XML into the user controller mappings directory and restart the host. Verify the selected track and decks on the desktop. Other apps can learn the same notes and CCs.
-4. Test Play on A, then B. Amber indicates local contact. Green button faces require feedback. Move absolute controls through the matching host position for soft takeover. Knobs and faders display local position only. Check jog sensitivity, EQ, crossfader assignments, headphone output and filter selection in the host.
+4. Test Play on A, then B. Amber indicates local contact. Lit button faces require feedback. Move absolute controls through the matching host position for soft takeover. Knobs and faders display local position only. Check jog sensitivity, EQ, crossfader assignments, headphone output and filter selection in the host.
 5. Route Main and Headphones separately in the host. PFL selects the private cue. Test with the second channel down before sharing Main. Windows media play/pause is a separate dashboard action.
 
 | Route | MIDI assignments |
@@ -139,7 +149,7 @@ Open **Graphics → Presets**. Rendering groups resolution, antialiasing, reflec
 
 Native follows the headset. The overlay limits rendering and submission to the latest reported display frequency, including timer fallback. Higher saved caps clamp automatically. The display rate is polled every second and on resume. The fallback is 30 Hz if the driver reports no valid rate. Lower caps pace draws independently of tracking and MIDI. The optional nearby hand setting hides a hand beyond 1.1 m from the booth center.
 
-Auto chooses a memory allowance from the DXGI local process budget. The estimate includes a 72 MiB reserve for fixed resources plus stereo color, scratch, depth, resolve and post buffers. Driver and compositor allocations can exceed it. Distance and dynamic adjustments can lower effective settings further. The two indexed mesh levels share one immutable geometry buffer. The renderer culls invisible modules and hands, rejects backfaces on closed booth geometry, clips work to projected rectangles, and keeps open hand surfaces two-sided. Static shadows and contact darkening are baked once. Looking away from everything stops stereo draws while input continues.
+Auto chooses a memory allowance from the DXGI local process budget. The estimate includes a 78 MiB reserve for fixed resources plus stereo color, scratch, depth, resolve and post buffers. Driver and compositor allocations can exceed it. Distance and dynamic adjustments can lower effective settings further. The two indexed mesh levels share one immutable geometry buffer. The renderer culls invisible modules and hands, rejects backfaces on closed booth geometry, clips work to projected rectangles, and keeps open hand surfaces two-sided. Static shadows and contact darkening are baked once. Looking away from everything stops stereo draws while input continues.
 
 Stats retains the last active samples during dashboard pause. CPU measures elapsed input, render and submission work excluding explicit pacing waits. GPU timestamps cover D3D11 work for the overlay, excluding SteamVR composition. SteamVR GPU and dropped frames are sampled every fifth eligible frame. The graph clips costs above 3 ms. CSV preserves full values. Exported CSV files are user reports and remain separate from automatic seven-day log cleanup.
 
@@ -173,7 +183,7 @@ The eight gesture IDs select neutral, fist, open hand, point, victory, rock, fin
 
 ## Rendering and tracking
 
-The Direct3D 11 renderer draws both players, mixer, slab and hands into a shared depth buffer for each eye. Generated normals smooth within a material and preserve creases over 32°. Shadows under the deck and jog wheels are approximate. Hands do not cast shadows. The wood color and roughness maps are [Wood Table 001 from Poly Haven](https://polyhaven.com/a/wood_table_001) (CC0).
+The Direct3D 11 renderer draws both players, mixer, slab and hands into a shared depth buffer for each eye. Generated normals smooth within a material and preserve creases over 32°. Shadows under the deck, knobs and jog wheels are approximate. Hands do not cast shadows. The wood color and roughness maps are [Wood Table 001 from Poly Haven](https://polyhaven.com/a/wood_table_001) (CC0).
 
 To reduce jitter during head turns, the overlay keeps its projection surface stationary while the headset rotates and updates the view from each eye. It checks both eyes against the slab and rail bounds, widening coverage as you approach an edge. When you lean over the booth, the plane can follow the headset to cover visible corners. The renderer uses SteamVR's overlay frame timing and predicts poses when the runtime supplies valid display timing. If SteamVR repeatedly misses frame sync, a high-resolution timer paces the overlay at the headset refresh rate. Without reliable vsync timing, it uses a bounded prediction from display properties or falls back to the current pose.
 

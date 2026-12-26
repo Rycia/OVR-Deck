@@ -28,6 +28,8 @@ partial class Deck {
             public int frames,rate;
             public float[] peaks;
             public float[] detail;
+            public byte[] rms;
+            public int[] body;
             public void Dispose(){
                 if(clip!=IntPtr.Zero){LocalClose(clip);clip=IntPtr.Zero;}
                 if(art!=null)art.Dispose();
@@ -168,6 +170,13 @@ partial class Deck {
         Part lamp,level,tempo,jog;
         float savedLevel,savedTempo,savedJog;
         bool pfl,keyLock;
+        [DllImport(dll)]static extern void WaveBody(IntPtr clip,[Out]byte[] rms,int bins);
+        [DllImport(dll)]static extern float LocalPeak(IntPtr clip);
+        public float Meter(){
+            if(!enabled||!playing||song==null)return 0;
+            float peak=LocalPeak(song.clip);
+            return peak<=.001f?0:Math.Max(0,Math.Min(1,1+(float)Math.Log10(peak)*.5f));
+        }
         static float cueMix=.5f;
         static Part Mixer(int code){return booth.all.Find(p=>p.ch==5&&p.code==code);}
         static void SyncPhones(){
@@ -214,7 +223,12 @@ partial class Deck {
                     if(result<0)error=result==unchecked((int)0x800700df)?"Track exceeds 192 MiB decoded.":"Cannot decode track ("+result.ToString("X8")+").";
                     else {
                         next.detail=next.peaks;next.peaks=new float[720];
-                        for(int k=0;k<next.detail.Length;k++)next.peaks[k/256]=Math.Max(next.peaks[k/256],next.detail[k]);
+                        next.rms=new byte[next.detail.Length];WaveBody(next.clip,next.rms,next.rms.Length);
+                        next.body=new int[720];
+                        for(int k=0;k<next.detail.Length;k++){
+                            next.peaks[k/256]=Math.Max(next.peaks[k/256],next.detail[k]);
+                            next.body[k/256]+=next.rms[k];
+                        }
                         try{next.IndexTags(true);}catch(Exception){Console.WriteLine("Skipped unreadable tags.");}
                         double estimated=AnalyzeLocal(next.clip,null,out next.estimateKey);next.keyChecked=true;
                         if(cacheResult&&next.tagKey==0)CacheAnalysis(cache,record,next.estimateKey,estimated);
@@ -532,6 +546,8 @@ partial class Deck {
                    monitor<other.loopStart||monitor>=other.loopStart+other.song.rate)throw new Exception("Loop wrap failed");
                 if(MutedTestLevel(other.song.clip,0)!=0||MutedTestLevel(other.song.clip,1)!=0)throw new Exception("Pitch test mute");
                 other.CheckVoicePitch(281);
+                if(other.Meter()<.5f)throw new Exception("Missing pre-fader peak on muted program");
+                Console.WriteLine("Post-EQ pre-fader meter passed.");
                 other.Press(19,0);other.CheckVoicePitch(303);
                 other.Tick(now+800);other.FourLoop();other.Handle(other.tempo,64);
                 Console.WriteLine("Muted four-beat loop wrapped on both outputs.");
@@ -695,7 +711,37 @@ partial class Deck {
             now+=500;view.Render(head,offsets,rigs,0,false);
             view.BoothPreview("MidiB.png");
             int albumTest=Array.IndexOf(args,"--key-test");
-            if(albumTest>=0)VerifyKeyLibrary(args[albumTest+1]);
+            if(albumTest>=0){
+                VerifyKeyLibrary(args[albumTest+1]);
+                if(Array.IndexOf(args,"--studio")>=0){
+                    other.LibraryClick(300);other.Filter("");other.selection=4;
+                    other.Load();other.WaitForPlayer();
+                    if(other.song==null)throw new Exception("Studio fixture load");
+                    browsing=other.browsing=false;message=other.message="";
+                    Seek(song.frames/3,false);other.Seek(other.song.frames/2,false);
+                    for(int j=0;j<4;j++){
+                        Hot(j);other.Hot(j);
+                        Seek(frame+song.rate*8,false);other.Seek(other.frame+other.song.rate*12,false);
+                    }
+                    other.FourLoop();other.message=message="";
+                    level.value=.78f;other.level.value=.65f;
+                    if(Array.IndexOf(args,"--audio-test")>=0){
+                        headphones="";volume=other.volume=0;
+                        Play();other.Play();Thread.Sleep(200);Tick(now+200);other.Tick(now);
+                        if(MutedTestLevel(song.clip,0)!=0||MutedTestLevel(other.song.clip,0)!=0)throw new Exception("Studio mute");
+                    }
+                    head.m3=0;head.m7=.26f;head.m11=-.12f;
+                    now+=900;other.now+=900;Change();view.Reanchor();
+                    view.Render(head,offsets,rigs,0,false);view.BoothPreview("Studio.png");
+                    view.Render(head,offsets,rigs,-1,false);view.BoothPreview("Club.png");
+                    view.lod=4;activeShadows=0;
+                    view.Render(head,offsets,rigs,1,false);view.BoothPreview("StudioLow.png");
+                    view.lod=0;activeShadows=-1;
+                    head.m3=-.42f;head.m7=.04f;head.m11=-.21f;view.Reanchor();
+                    view.Render(head,offsets,rigs,0,false);view.BoothPreview("StudioSide.png");
+                    view.Render(head,offsets,rigs,-1,false);view.BoothPreview("ClubSide.png");
+                }
+            }
             other.Close();Close();
             Console.WriteLine("Local folders, search, WAV decode, peaks, cue recall and mounted display input passed.");
         }

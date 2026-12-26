@@ -71,7 +71,7 @@ partial class Deck {
                         buttons=Choice(a,10,2,0),sliders=Choice(a,11,2,2),knobs=Choice(a,12,3,2),
                         jogs=Choice(a,13,3,3),smooth=Choice(a,14,1,1),adaptive=Choice(a,26,127,Choice(a,15,1,1)*127),pointer=Choice(a,27,2,2),mesh=Choice(a,28,1,1),anchor=Choice(a,29,1,0),rotateText=Choice(a,30,1,1),resetDelayMs=Choice(a,31,1000,250),jogGain=Choice(a,32,6,3),focus=Choice(a,16,1,1),
                         memory=Choice(a,17,4,0),cap=Choice(a,18,6,0),filter=Choice(a,19,2,0),
-                        detail=Choice(a,20,1,1),reflections=Choice(a,21,1,1),nearOnly=Choice(a,22,1,0),shiftX=Angle(a,23),shiftY=Angle(a,24),shiftZ=Angle(a,25)};
+                        detail=Choice(a,20,1,1),reflections=Choice(a,21,2,1),nearOnly=Choice(a,22,1,0),shiftX=Angle(a,23),shiftY=Angle(a,24),shiftZ=Angle(a,25)};
             }
         }catch(Exception ex){Console.WriteLine(ex.Message);}
         return new Options();
@@ -151,7 +151,7 @@ partial class Deck {
         if(id==183||id==184){handPage=id-183;return;}
         if(id==130){tab=DashboardTab.Graphics;graphicsPage=2;return;}
         if(id==131){monitor.Export();return;}
-        if(id>=140&&id<=162)SetQuality(id);
+        if(id>=140&&id<=164)SetQuality(id);
         if(id>=300&&id<=351){current.LibraryClick(id);return;}
         if(id>=0 && id<=(int)DashboardTab.Library){
             Midi.Home();tab=(DashboardTab)id;
@@ -192,8 +192,8 @@ partial class Deck {
         if(id==197||id==198)draft.mesh=id-197;
         if(id==96){draft.cap=1;draft.filter=0;draft.detail=draft.reflections=draft.mesh=0;draft.resolution=1024;draft.aa=1;draft.shadows=0;draft.adaptive=0;}
         if(id==97)draft.focus=1-draft.focus;
-        if((id>=190&&id<=198)||(id>=200&&id<=210)||(id>=170&&id<=175)||(id>=140&&id<=162)||(id>=80&&id<=97)||(id>=60 && id<=66)||(id>=10 && id<=40)||id==45||(id>=50 && id<=53)){
-            bool graphics=id>=140&&id<=162||draft.resolution!=settings.resolution||draft.aa!=settings.aa||draft.adaptive!=settings.adaptive||draft.shadows!=settings.shadows;
+        if((id>=190&&id<=198)||(id>=200&&id<=210)||(id>=170&&id<=175)||(id>=140&&id<=164)||(id>=80&&id<=97)||(id>=60 && id<=66)||(id>=10 && id<=40)||id==45||(id>=50 && id<=53)){
+            bool graphics=id>=140&&id<=164||draft.resolution!=settings.resolution||draft.aa!=settings.aa||draft.adaptive!=settings.adaptive||draft.shadows!=settings.shadows;
             reposition=reposition||draft.forward!=settings.forward||draft.height!=settings.height;
             settings=draft.Copy();forceGestures=settings.gestures==1;status="";
             if(graphics)quality.Reset();
@@ -211,7 +211,7 @@ partial class Deck {
         foreach(var t in targets)if(t.Value.Contains(px,py))return t.Key;
         return -1;
     }
-    static Color mint=Color.FromArgb(81,237,198),ink=Color.FromArgb(15,21,29),dim=Color.FromArgb(160,181,198);
+    static Color mint=Color.FromArgb(81,237,198),ink=Color.FromArgb(10,13,17),dim=Color.FromArgb(160,181,198);
     static void Text(Graphics g,string text,int px,int py,int size,Color color,bool bold=false){
         using(var font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel))
         using(var brush=new SolidBrush(color))g.DrawString(text,font,brush,px,py);
@@ -298,6 +298,12 @@ partial class Deck {
         if(tab!=DashboardTab.Graphics || Hit(450,250)!=10 || Hit(815,380)!=22 ||
             Hit(945,580)!=53 || targets.ContainsKey(42) || targets.ContainsKey(40))
             throw new Exception("Graphics tab controls");
+        Click(Hit(930,703));
+        if(settings.reflections!=2||LoadSettings().reflections!=2)throw new Exception("Club save");
+        Click(Hit(590,703));
+        if(settings.reflections!=0)throw new Exception("Reflections off");
+        Click(Hit(770,703));
+        if(settings.reflections!=1)throw new Exception("Studio selection");
         Click(Hit(945,580));
         Click(Hit(645,60));
         using(var b=Paint())b.Save(FileAt("Other.png"),ImageFormat.Png);

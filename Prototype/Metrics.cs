@@ -23,7 +23,8 @@ partial class Deck {
     static bool distant;
     static int DesiredFilter(){int level=Level(PostBit);return level>=3?0:level==2?Math.Min(1,settings.filter):settings.filter;}
     static int BytesPerPixel(int aa,int filter){return (aa==1?16:12+8*aa)+(filter==2?6:0);}
-    static int Estimate(int n,int aa,int filter){return 72+(int)Math.Ceiling(n*(double)n*BytesPerPixel(aa,filter)/1048576);}
+    const int SceneMiB=78;
+    static int Estimate(int n,int aa,int filter){return SceneMiB+(int)Math.Ceiling(n*(double)n*BytesPerPixel(aa,filter)/1048576);}
     static float displayHz;
     static float Target(float hz){return settings.cap==0?hz:Math.Min(hz,rates[settings.cap]);}
     static readonly MonitorData monitor=new MonitorData();
@@ -122,7 +123,7 @@ partial class Deck {
         if(id>=156&&id<=158)draft.filter=id-156;
         if(id==159){draft.filter=2;draft.aa=2;}
         if(id==160)draft.detail=1-draft.detail;
-        if(id==161)draft.reflections=1-draft.reflections;
+        if(id==161||id==163||id==164)draft.reflections=id==161?0:id-162;
         if(id==162)draft.nearOnly=1-draft.nearOnly;
     }
 }

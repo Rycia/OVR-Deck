@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 
 partial class Deck {
-    static readonly Color card=Color.FromArgb(23,33,45),lineColor=Color.FromArgb(47,62,77);
+    static readonly Color card=Color.FromArgb(21,25,31),lineColor=Color.FromArgb(49,57,67);
     static int graphicsPage,handPage;
     static bool openPreview;
     static readonly int[] nav={0,5,1,2,7,4,6,3};
@@ -24,9 +24,9 @@ partial class Deck {
         Rectangle box=new Rectangle(px,py,width,navButton||sub||id==44?60:66);
         targets.Add(id,box);
         Color bg=id==44?Color.FromArgb(73,37,48):navButton?active?Color.FromArgb(25,60,63):ink:
-            active?mint:sub?card:Color.FromArgb(40,54,71);
+            active?mint:sub?card:Color.FromArgb(35,42,51);
         Color fg=id==44?Color.FromArgb(255,164,176):navButton?active?mint:Color.FromArgb(200,213,226):active?ink:Color.White;
-        Tile(g,box,bg,12,hover==id);
+        Tile(g,box,bg,5,hover==id);
         if(navButton&&active)using(var pen=new Pen(mint,4))g.DrawLine(pen,px+18,box.Bottom+12,box.Right-18,box.Bottom+12);
         using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,
                 FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
@@ -103,8 +103,10 @@ partial class Deck {
             OptionsRow(g,427,"Post AA","Applied after multisampling",156,draft.filter,"Off","FXAA","SMAA");
             OptionsRow(g,538,"Shadows","Table and jog wheels",50,draft.shadows,"Off","Low","Medium","High");
             Button(g,159,40,672,295,"2x MSAA + SMAA",draft.filter==2&&draft.aa==2);
-            Text(g,"Reflections",440,688,25,Color.White,true);
-            Button(g,161,818,672,214,draft.reflections==1?"On":"Off",draft.reflections==1);
+            Text(g,"Reflections",361,688,24,Color.White,true);
+            Button(g,161,533,672,142,"Off",draft.reflections==0);
+            Button(g,163,685,672,172,"Studio",draft.reflections==1);
+            Button(g,164,867,672,165,"Club",draft.reflections==2);
             DynamicButton(g,4,672);
         }else{
             OptionsRow(g,210,"VRAM budget","Estimated usage in MiB",144,draft.memory,"Auto "+autoBudget,"128","256","512","1024");

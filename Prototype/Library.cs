@@ -260,7 +260,7 @@ partial class Deck {
             Change();
         }
         static void Fit(Graphics g,string s,int x,int y,int w,int h,int size,Color tint){
-            using(var font=new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var font=new Font(g.VisibleClipBounds.Width<=801?"Consolas":"Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel))
             using(var brush=new SolidBrush(tint))
             using(var f=new StringFormat{LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap})
                 g.DrawString(s,font,brush,new Rectangle(x,y,w,h),f);

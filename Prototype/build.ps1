@@ -30,7 +30,7 @@ try {
     finally { $zip.Dispose() }
     $runtime = (Get-Content "$env:USERPROFILE\AppData\Local\openvr\openvrpaths.vrpath" -Raw | ConvertFrom-Json).runtime[0]
     Copy-Item "$runtime\bin\win64\openvr_api.dll" $out
-    Copy-Item "$PSScriptRoot\*.json","$PSScriptRoot\Wood*.jpg","$PSScriptRoot\Credits.txt" $out
+    Copy-Item "$PSScriptRoot\*.json","$PSScriptRoot\Wood*.jpg","$PSScriptRoot\*.pbr","$PSScriptRoot\Credits.txt" $out
     $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (!$vs) { throw 'Install the Visual Studio x64 C++ build tools and Windows SDK.' }
     & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null

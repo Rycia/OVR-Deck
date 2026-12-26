@@ -100,6 +100,9 @@ Texture2D alignment:register(t12);
 Texture2D baked:register(t7);
 Texture2D wood:register(t0);
 Texture2D grain:register(t1);
+Texture2D brushed:register(t13);
+Texture2D alloy:register(t14);
+Texture2D polymer:register(t15);
 SamplerState wrapSampler:register(s0);
 SamplerState glass:register(s2);
 struct Output { float4 pos:SV_Position; nointerpolation float4 color:COLOR; float3 local:TEXCOORD0; float2 ink:TEXCOORD1; float3 norm:NORMAL; };
@@ -118,9 +121,25 @@ Output vs(float3 p:POSITION,float4 c:COLOR,float3 norm:NORMAL){
             float2 d=p.xy-motion.xy;
             o.ink=motion.xy+float2(d.x*motion.w-d.y*motion.z,d.x*motion.z+d.y*motion.w);
         }else{
-            if(c.b>0)p.xy+=motion.xy;
+            int mat=int(c.r*255+.5);
+            if(mat==33){
+                // The stripe follows the shaft even with stationary text.
+                float2 pivot;
+                pivot.x=abs(p.x)<.04?0:sign(p.x)*.092;
+                pivot.y=pivot.x==0?.058-.064*round((.058-p.y)/.064):.113-.042*round((.113-p.y)/.042);
+                float2 cs=normalize(motion.yx);
+                float2x2 turn=float2x2(cs.x,cs.y,-cs.y,cs.x);
+                p.xy=pivot+mul(turn,p.xy-pivot);
+                o.norm.xy=mul(turn,norm.xy);
+            }else if(mat==18||mat==19){
+                float2 center=float2(p.x>0?.265:-.315,-.008);
+                float2 cs=normalize(motion.yx);
+                float2x2 rotation=float2x2(cs.x,cs.y,-cs.y,cs.x);
+                p.xy=center+mul(rotation,p.xy-center);
+                o.norm.xy=mul(rotation,norm.xy);
+            }else if(c.b>0)p.xy+=motion.xy;
             p.z-=motion.z;
-            o.color.g=motion.w;
+            o.color.g=mat==18?atan2(motion.x,motion.y):motion.w;
             o.ink=p.xy;
             if(c.b==0 && int(c.r*255+.5)==16)o.ink.y+=motion.y;
         }
@@ -201,6 +220,10 @@ float4 ps(Output i):SV_Target {
     if(cursorState>1)return float4(.23,1,.65,1);
     if(cursorState>0)return float4(.95,.97,1,1);
     bool rightDeck=i.local.x>0;
+    float3 p=i.local;
+    float3 v=normalize(mul(float3x3(ax,ay,az),eye-basePos)-p);
+    float3 n=normalize(i.norm);
+    if(dot(n,v)<0)n=-n;
     if(m==17){
         float2 panelUV=clamp(i.ink,.002,.998);
         float3 face=abs(i.local.x)<.14?alignment.Sample(glass,panelUV).rgb:
@@ -208,26 +231,56 @@ float4 ps(Output i):SV_Target {
         // Restore local contrast on text strokes without sharpening the rest of the booth.
         float3 soft=abs(i.local.x)<.14?alignment.SampleBias(glass,panelUV,1.25).rgb:
             rightDeck?displayB.SampleBias(glass,panelUV,1.25).rgb:displayA.SampleBias(glass,panelUV,1.25).rgb;
-        return float4(saturate(face+clamp(.32*(face-soft),-.07,.10)),1);
+        face=saturate(face+clamp(.32*(face-soft),-.07,.10));
+        // Coated screen glass. A narrow softbox glint fades over bright glyphs.
+        if(travel<=0){
+            float3 ray=reflect(-v,n);
+            float band=1-smoothstep(.025,.23,abs(ray.x+.42*ray.z+.38));
+            float rim=pow(1-saturate(dot(n,v)),4);
+            float edge=1-smoothstep(.0,.035,min(min(panelUV.x,1-panelUV.x),min(panelUV.y,1-panelUV.y)));
+            float shine=smoothstep(.61,.625,panelUV.x-.31*panelUV.y+.08*ray.x);
+            face+=(.054*band+.13*rim+.038*shine+.036*edge)*float3(.69,.86,1)*(1-face);
+        }
+        if(travel<0){
+            float t=panelUV.x+.29*panelUV.y+v.x*.3;
+            face+=float3(.082,.009,.062)*smoothstep(.52,1.45,t)*(1-face);
+        }
+        return float4(face,1);
     }
     float4 player=control[rightDeck?59:0];
-    if(player.y>0 && (m==13||m==15) && i.local.z>.016 && i.norm.z>.9){
-        float2 d=i.local.xy-float2(rightDeck?.265:-.315,-.008);
-        if(dot(d,d)<.063*.063){
-            float2 cs=player.wz;
-            float2 uv=float2(d.x*cs.x-d.y*cs.y,d.x*cs.y+d.y*cs.x);
-            uv=uv*float2(1,-1)/.126+.5;
-            return float4(rightDeck?artworkB.Sample(wrapSampler,uv).rgb:artworkA.Sample(wrapSampler,uv).rgb,1);
-        }
+    float2 delta=p.xy-float2(rightDeck?.265:-.315,-.008);
+    float radius=length(delta);
+    if(m==21&&n.z>.9&&player.y>0){
+        float2 cs=player.wz;
+        float2 uv=float2(delta.x*cs.x-delta.y*cs.y,delta.x*cs.y+delta.y*cs.x);
+        uv=uv*float2(1,-1)/.067+.5;
+        float3 image=rightDeck?artworkB.Sample(glass,uv).rgb:artworkA.Sample(glass,uv).rgb;
+        float glint=travel>0?0:.11*(1-smoothstep(.02,.27,abs(v.x+.35*v.y)));
+        return float4(saturate(image*.94+glint),1);
+    }
+    if(m==33)return float4(1,.965,.87,1);
+    if(m==34)return float4(.96,.69,.35,1);
+    if(m==23){
+        // Seventeen segments from -40 dB to full scale, with gaps between lenses.
+        float y=saturate(p.y/.136+.5)*17;
+        float segment=floor(y);
+        float peak=rightDeck?control[58].y:control[58].x;
+        float3 lamp=segment>=16?float3(1,.15,.08):segment>=13?float3(1,.66,.12):float3(.14,1,.69);
+        float power=peak>0&&segment<=peak*16?1:.12;
+        return float4(lerp(.035,lamp*power,1-smoothstep(.28,.48,abs(frac(y)-.5))),1);
+    }
+    float3 cueColor=0;
+    if(m>=25&&m<=32){
+        int padIndex=(m-25)%4;
+        cueColor=padIndex==0?float3(.29,1,.76):padIndex==1?float3(1,.57,.15):
+            padIndex==2?float3(.28,.71,1):float3(1,.35,.67);
+        if(m<29)return float4(cueColor*(i.color.g>.5?1:.55),1);
+        m=16;
     }
     if(m>=10&&m<=12){
         float3 led=m==10?float3(.09,.94,.82):m==11?float3(1,.64,.21):float3(.54,.72,1);
         return float4(i.color.g>1.5?float3(1,.7451,.204):i.color.g>.5?1:led,1);
     }
-    float3 p=i.local;
-    float3 v=normalize(mul(float3x3(ax,ay,az),eye-basePos)-p);
-    float3 n=normalize(i.norm);
-    if(dot(n,v)<0)n=-n;
     float3 l=normalize(float3(-.65,.55,1)),h=normalize(l+v);
     float3 albedo=float3(.07,.09,.12);
     float rough=.33,metal=.83,shadow=1;
@@ -238,17 +291,34 @@ float4 ps(Output i):SV_Target {
         rough=clamp(grain.Sample(wrapSampler,uv).r*.68+.17,.22,.8);
         metal=0;
     }
-    if(m==5){rough=.47;metal=.48;albedo=float3(.028,.041,.061);}
+    if(m==5){rough=.48;metal=.68;albedo=float3(.039,.043,.051);}
     if(m==13||m==14){metal=.12;rough=.36;albedo=float3(.004,.008,.014);}
     if(m==15){metal=.55;rough=.5;albedo=float3(.025,.032,.047);}
     if(m==16){metal=.31;rough=.38;albedo=i.color.g>1.5?float3(.86,.32,.04):
-        i.color.g>.5?float3(.02,.55,.35):float3(.068,.096,.14);}
+        i.color.g>.5?(cueColor.x>0?cueColor*cueColor*.44:rightDeck?float3(.62,.21,.014):float3(.02,.47,.31)):float3(.033,.041,.054);}
     if(mode>0 && (m==6 || m==5)){
         // Static area-light shadow and contact occlusion, baked once per scene.
         float4 levels=baked.SampleLevel(wrapSampler,p.xy*float2(1,1)+float2(.5,m==6?.25:.75),0);
         shadow=mode==1?levels.r:mode==2?levels.g:levels.b;
     }
-    if(m==8){metal=.89;rough=.34;albedo=float3(.12,.15,.18);}
+    if(m==24){
+        // Slotted front and rear grilles with two countersunk fasteners.
+        float x=p.x-(abs(p.x)<.14?0:p.x<0?-.29:.29);
+        float depth=p.z+.032;
+        float2 d=float2((frac(x/.008+.5)-.5)*.008,max(0,abs(depth)-.006));
+        float vent=abs(x)<.092?1-smoothstep(.0011,.002,length(d)):0;
+        float screw=length(float2(abs(x)-.115,depth));
+        if(abs(n.y)>.95){
+            float brightness=.105+.04*saturate(n.y+1)+.026*saturate(depth*35);
+            brightness*=1-.85*vent;
+            brightness+=.38*(1-smoothstep(.0003,.001,abs(screw-.003)));
+            if(screw<.002)brightness=.025;
+            if(abs(depth-.019)<.0007)brightness=.035;
+            return float4(brightness*float3(.92,.97,1),1);
+        }
+        m=8;
+    }
+    if(m==8){metal=.89;rough=.34;albedo=float3(.055,.064,.079);}
     if(m==9){
         metal=.94;rough=.24;albedo=float3(.69,.75,.82);
         float state=p.x<0?spare:reserved;
@@ -257,6 +327,28 @@ float4 ps(Output i):SV_Target {
     if(m==7){albedo=float3(.53,.32,.14);rough=.25;metal=.94;}
     if(m==1){albedo=float3(.22,.26,.30);rough=.22;}
 
+    if(m==18){albedo=float3(.135,.15,.17);metal=.91;rough=.32;}
+    if(m==19){albedo=float3(.51,.56,.61);metal=.97;rough=.2;}
+    if(m==20){albedo=float3(.026,.029,.035);metal=.68;rough=.29;}
+    if(m==21){albedo=float3(.008,.012,.02);metal=.35;rough=.18;}
+    if(m==22){albedo=float3(.013,.016,.021);metal=.02;rough=.57;}
+    // Sample only the active material. T and B follow the projected surface.
+    bool plastic=m==22||m==16||m==15||m==14;
+    bool steel=m==5||m==1||m==8||m==18||m==19||m==20||m==9;
+    [branch] if(travel<=0&&(steel||plastic)){
+        float2 uv=float2(p.x+p.z*.6,-p.y+p.z)*float2(3.8,5.5);
+        float4 map;
+        [branch] if(plastic)map=polymer.Sample(wrapSampler,uv*1.7);
+        else if(m==5||m==20)map=brushed.Sample(wrapSampler,uv);
+        else map=alloy.Sample(wrapSampler,uv);
+        float2 slope=(map.rg-.496)*(plastic?.68:2.4);
+        float3 perturb=float3(slope.x,-slope.y,.6*slope.x+slope.y);
+        n=normalize(n+perturb-dot(perturb,n)*n);
+        float grainValue=map.b-(plastic?.30:m==5||m==20?.47:.405);
+        rough=clamp(rough+.75*grainValue,.16,.8);
+        metal=lerp(metal,map.a,.26);
+        albedo*=clamp(1+grainValue*1.75,.68,1.36);
+    }
     float nl=saturate(dot(n,l)),nv=max(.01,saturate(dot(n,v))),nh=saturate(dot(n,h));
     float a2=rough*rough*rough*rough;
     float den=nh*nh*(a2-1)+1;
@@ -269,13 +361,94 @@ float4 ps(Output i):SV_Target {
     float soft=rough*.55;
     float strip=1-smoothstep(.03,.055+soft,abs(r.x+.40*r.y-.38));
     float3 environment=travel>0?float3(.16,.19,.24):float3(.52,.69,.95)*(.08+.24*saturate(r.z))+strip*(1-rough)*float3(1,.91,.79);
+    if(travel<=0&&m!=6){
+        float side=1-smoothstep(.018,.055+soft,abs(r.x-.32*r.z+.57));
+        float top=1-smoothstep(.03,.09+soft,abs(r.y+.48));
+        environment+=float3(.55,.72,1)*side*(1-rough)+float3(.93,.93,.88)*top*.39;
+    }
     float3 lit=((1-F)*(1-metal)*albedo*.31831+F*D*G)*nl*3.4*float3(1,.93,.82)*shadow;
     lit+=(albedo*.21*(1-metal)+environment*f0)*(.32+.68*shadow);
+    // A narrow satin lip, with twenty-four countersunk circular pockets.
+    if(m==22&&travel<=0&&p.z>.002&&p.z<.021&&abs(p.x)<.135){
+        float under=1-smoothstep(.002,.013,p.z);
+        lit+=float3(.19,.085,.024)*under*under;
+        lit+=float3(.032,.056,.095)*pow(saturate(dot(n,normalize(float3(-.7,-.6,.15)))),8);
+    }
+    if(m==5&&travel<=0&&abs(p.x)>.14){
+        float halo=1-smoothstep(.08,.091,radius);
+        lit+=float3(.012,.053,.12)*halo;
+    }
+    if(m==18&&p.z<=.0149&&travel<=0){
+        float angle=atan2(delta.y,delta.x)+i.color.g;
+        float x=(frac((angle+3.14159265)*3.81971863+.5)-.5)*19.4;
+        float y=p.z*1000-9.5;
+        float recess=length(float2(x*.78,y));
+        lit*=.54+.46*smoothstep(1,5,recess);
+        float rivet=length(float2(abs(x)-9.7,y-3*round(y/3)));
+        lit+=float3(.28,.32,.38)*(1-smoothstep(.24,.74,rivet));
+    }
+    if(m==18&&p.z>.0149){
+        float angle=atan2(delta.y,delta.x)+i.color.g;
+        float2 local=float2((frac((angle+3.14159265)*3.81971863+.5)-.5)*.0175,radius-.069);
+        float pocket=length(local);
+        float mask=1-smoothstep(.0031,.0043,pocket);
+        float bevel=1-smoothstep(.0002,.00085,abs(pocket-.00355));
+        lit=lerp(lit,float3(.004,.007,.011)+pow(saturate(.42-local.y*130+local.x*72),3)*.13,mask);
+        lit+=bevel*saturate(.36+local.y*135)*.18;
+        float stud=length(float2(abs(local.x)-.0087,local.y));
+        lit+=float3(.35,.38,.42)*(1-smoothstep(.45,1.28,stud*1000));
+    }
+    if(m==18||m==19||m==1||m==9)lit=lit/(1+lit*1.68);
     // Limit broad reflections on surfaces carrying lettering.
     if(m==5||m==13||m==15||m==16)
         lit=min(lit,albedo*.86+.014);
+    if(m==20&&i.norm.z>.9){
+        // Radial brushing with a footprint-limited lathe pattern. Highlights
+        // sweep in opposite directions as the eye moves over the platter.
+        float2 radial=delta/max(.00001,radius);
+        float ring=radius*1000;
+        float footprint=fwidth(ring);
+        float grooves=.5+.5*cos(ring*4.5)*(1-smoothstep(.2,.86,footprint));
+        float facet=abs(dot(radial,normalize(float2(.62,.74)+v.xy*.85)));
+        float fan=pow(facet,16)+.36*pow(facet,3);
+        lit=min(lit,.042)*.65+float3(.009,.010,.013);
+        if(travel<=0)lit+=float3(.115,.136,.169)*fan*(.55+.45*grooves);
+        float grooveEdge=1-smoothstep(.18,.36+footprint,abs(ring-59.5));
+        lit*=1-.66*grooveEdge;
+        // Two engraved track bands and radial index ticks.
+        float band=abs(ring-39);
+        float phase=atan2(delta.y,delta.x)*15.278875;
+        float indexMark=1-smoothstep(.12,.33,abs(frac(phase+.5)-.5));
+        lit+=float3(.36,.4,.45)*indexMark*(1-smoothstep(1,1.6+footprint,band));
+        lit+=.055*(1-smoothstep(.16,.48+footprint,abs(ring-55)));
+        float rim=abs(ring-61.6);
+        float3 ice=travel<0?float3(.61,.74,1):float3(.08,.41,1);
+        lit+=ice*(1-smoothstep(.45,.86+footprint,rim))*.84;
+        if(travel<=0){
+            float highlight=pow(abs(dot(radial,normalize(float2(.9,-.42)+.7*v.xy))),56);
+            lit+=(ice*.12+float3(.58,.82,1)*highlight)*exp2(-rim*.75);
+        }
+    }
+    // Two fixed virtual strip lights in booth space. Their reflections move
+    // with the observer without a VR mirror view or a screen-space pass.
+    if(travel<0){
+        float cold=1-smoothstep(.025,.21+rough*.29,abs(r.x+.42*r.y-.18));
+        float rose=1-smoothstep(.04,.33+rough*.22,abs(r.x-.52*r.y+.32));
+        float3 tint=float3(.052,.22,1)*cold+float3(1,.042,.41)*rose;
+        float3 bounce=lerp(float3(.1,.19,.58),float3(.56,.038,.32),saturate(.5+p.x+p.y));
+        float strength=m==5?.048:m==20?.115:m==6?.013:m==16?.018:.035;
+        lit*=float3(.72,.61,.82);
+        lit+=(tint+bounce*.23)*(strength+f0*(.72-rough)*.48)*(.22+.78*shadow);
+    }
     float3 color=sqrt(saturate(lit/(1+lit*.55)));
-    if((m==5||m==13||m==16)&&n.z>.9){
+    if(m==16&&p.y<-.09&&abs(p.x)>.14&&abs(delta.x+.064)<.021&&i.norm.z>.9){
+        float2 d=p.xy-float2(rightDeck?.201:-.379,p.y<-.136?-.16:-.113);
+        float glint=pow(abs(dot(d/max(.00001,length(d)),normalize(float2(.55,.74)+v.xy*.65))),12);
+        if(travel<=0)color+=float3(.16,.18,.2)*glint;
+    }
+    if(m==16&&i.color.g>.5&&cueColor.x>0)
+        color=lerp(color,cueColor,.28);
+    if((m==5||m==13||m==16||(m==21&&player.y==0))&&n.z>.9){
         float text=silk.Sample(wrapSampler,i.ink*float2(.9765625,-1.953125)+.5).r;
         color=lerp(color,float3(.87,.96,1),text);
     }
@@ -339,11 +512,17 @@ static HRESULT BakeShadows(){
             float x=(i+.5f)/resolution-.5f,y=(j+.5f)/resolution-(slab?.25f:.75f);
             int group=x<-.145f?-1:x>.145f?1:0;
             x-=group*.29f;
-            float height=slab?.037f:.031f,total=0;
+            float height=slab?.037f:group?.018f:.023f,total=0;
             auto distance=[&](float u,float v){
                 if(!slab){
-                    u+=.025f;v+=.008f;
-                    return group?std::sqrt(u*u+v*v)-.079f:1.f;
+                    if(group){
+                        u+=.025f;v+=.008f;
+                        return std::sqrt(u*u+v*v)-.079f;
+                    }
+                    float side=std::abs(u)-.092f;
+                    float ySide=v-.113f+.042f*std::clamp(std::round((.113f-v)/.042f),0.f,4.f);
+                    float yMid=v-.058f+.064f*std::clamp(std::round((.058f-v)/.064f),0.f,2.f);
+                    return std::min(std::sqrt(side*side+ySide*ySide)-.014f,std::sqrt(u*u+yMid*yMid)-.017f);
                 }
                 float a=std::abs(u)-.127f,b=std::abs(v)-.177f;
                 float m=std::min(std::max(a,b),0.f);
@@ -438,7 +617,7 @@ API HRESULT Wood(const void* bits,UINT width,UINT height,UINT stride,UINT slot){
         ctx->GenerateMips(view.Get());ctx->PSSetShaderResources(slot,1,view.GetAddressOf());
         return S_OK;
     }
-    if(slot!=0){
+    if(slot!=0&&slot<13){
         red.resize(width*height);
         for(UINT y=0;y<height;y++)for(UINT x=0;x<width;x++)
             red[y*width+x]=static_cast<const unsigned char*>(bits)[y*stride+x*4+2];

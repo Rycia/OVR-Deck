@@ -15,10 +15,35 @@ partial class Deck {
         bool typing,shift;
         string draftQuery="";
         const string letters="qwertyuiopasdfghjklzxcvbnm";
+        Color Accent {get{return channel==1?mint:amber;}}
+        static readonly Color amber=Color.FromArgb(255,174,72);
+        static readonly Color glassBlack=Color.FromArgb(6,9,13);
+        static void Scope(Graphics g,int left,int top,int width,int height,Color color){
+            using(var fill=new SolidBrush(Color.FromArgb(12,17,24)))
+            using(var grid=new Pen(Color.FromArgb(33,46,57),1))
+            using(var trace=new Pen(Color.FromArgb(105,color),2)){
+                g.FillRectangle(fill,left,top,width,height);
+                for(int j=0;j<=16;j++){
+                    int x=left+j*width/16;
+                    g.DrawLine(grid,x,top,x,top+height);
+                    g.DrawLine(trace,x,top,x,top+(j%4==0?9:4));
+                    g.DrawLine(trace,x,top+height,x,top+height-(j%4==0?9:4));
+                }
+                for(int j=0;j<=4;j++){
+                    int y=top+j*height/4;
+                    g.DrawLine(grid,left,y,left+width,y);
+                }
+                g.DrawLine(trace,left,top+height/2,left+width,top+height/2);
+            }
+        }
         void Key(Graphics g,int id,int x,int y,int w,int h,string label,bool active=false,int size=30){
             var box=new Rectangle(x,y,w,h);keys[id]=box;
-            Tile(g,box,active?mint:lineColor,10);
-            using(var f=new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel))
+            Color accent=Accent;
+            Tile(g,box,active?accent:Color.FromArgb(56,68,79),5);
+            if(!active)Tile(g,Rectangle.Inflate(box,-2,-2),Color.FromArgb(22,29,37),4);
+            if((id!=2&&id!=15&&id<30)||id>=80)label=label.ToUpperInvariant();
+            if(label.Length>0)size=Math.Min(size,Math.Max(16,(int)((w-13)/(.56*label.Length))));
+            using(var f=new Font("Consolas",size,FontStyle.Bold,GraphicsUnit.Pixel))
             using(var pen=new SolidBrush(active?ink:Color.White))
             using(var align=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap})
                 g.DrawString(label,f,pen,box,align);
@@ -42,37 +67,47 @@ partial class Deck {
         public void DrawDisplay(Bitmap image){
             keys.Clear();scrolling=false;
             using(var g=Graphics.FromImage(image)){
-                g.Clear(ink);g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.Clear(glassBlack);g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
                 if(editingBpm){DrawBpm(g);return;}
                 if(typing){DrawKeyboard(g);return;}
                 if(browsing)Browser(g);
                 else{
-                    Fit(g,letter+"   /   "+(playing?"PLAYING":"PAUSED"),16,3,209,66,24,mint);
+                    Tile(g,new Rectangle(14,8,55,57),Accent,4);
+                    Fit(g,letter,29,7,38,58,35,glassBlack);
+                    Fit(g,playing?"PLAYING":"PAUSED",78,5,147,63,29,Accent);
                     if(pfl)Fit(g,"PFL",229,3,62,66,22,Color.Orange);
                     Key(g,80,289,8,79,57,"S",ear==0,26);
                     Key(g,81,375,8,79,57,"L",ear==1,26);
                     Key(g,82,461,8,79,57,"R",ear==2,26);
                     Key(g,1,549,8,239,57,"Browse",false,26);
-                    Marquee(g,song==null?Title:song.trackName??song.title,17,68,300,46,26,Color.White);
+                    Marquee(g,song==null?Title:song.trackName??song.title,17,68,287,46,25,Color.White);
                     if(song!=null){
-                        Fit(g,KeyText(song,true),321,68,128,46,21,Color.Gold);
-                        Fit(g,DisplayTempo()+" BPM",452,68,155,46,24,mint);
+                        Fit(g,KeyText(song,true),316,68,129,46,21,Color.Gold);
+                        Fit(g,DisplayTempo(),450,67,119,49,33,Accent);
+                        Fit(g,"BPM",562,70,49,44,20,dim);
                         Marquee(g,Artist(song)+"   /   "+Genre(song),17,111,370,39,21,dim);
-                        Fit(g,(synced?"SYNC "+Other.letter+"  ":"")+(Looping?"4 LOOP":manualGrid?"GRID":foundGrid?"AUTO":"GRID ?"),400,111,206,39,21,Looping?Color.Orange:mint);
+                        Fit(g,(synced?"SYNC "+Other.letter+"  ":"")+(Looping?"4 LOOP":manualGrid?"GRID":foundGrid?"AUTO":"GRID ?"),400,111,206,39,21,Looping?Color.Orange:Accent);
                         Key(g,14,611,76,177,64,"Tap BPM",false,25);
                     }
-                    Tile(g,new Rectangle(16,154,768,145),card,9);
+                    Scope(g,16,154,768,144,Accent);
                     if(song!=null){
                         float scale=720f/song.frames;
-                        using(var heard=new Pen(mint,1))using(var ahead=new Pen(Color.FromArgb(95,145,175),1)){
+                        using(var body=new Pen(Color.FromArgb(209,229,255),1))
+                        using(var heard=new Pen(Accent,1))using(var ahead=new Pen(channel==1?Color.FromArgb(45,132,183):Color.FromArgb(189,99,60),1)){
                             for(int j=0;j<720;j++){
                                 int h=1+(int)(48*song.peaks[j]);g.DrawLine(j<frame*scale?heard:ahead,40+j,226-h,40+j,226+h);
+                                int inner=Math.Min(h-1,song.body[j]/900);
+                                if(inner>0)g.DrawLine(body,40+j,226-inner,40+j,226+inner);
                             }
                         }
                         MarkOverview(g,scale);
                         keys[10]=new Rectangle(16,154,768,145);
-                        Fit(g,Time(frame)+" / "+Time(song.frames)+"    CUE "+Time(cue)+"    BASE "+BpmLabel(song)+"   "+((speed-1)*100).ToString("+0.0;-0.0;0.0")+"%",16,298,592,62,22,dim);
+                        Fit(g,Time(frame),14,298,113,62,34,Color.White);
+                        Fit(g,"/ "+Time(song.frames),125,299,103,62,23,dim);
+                        Fit(g,"CUE "+Time(cue),235,299,132,62,22,dim);
+                        Fit(g,"BASE "+BpmLabel(song),373,299,142,62,21,dim);
+                        Fit(g,((speed-1)*100).ToString("+0.0;-0.0;0.0")+"%",511,299,103,62,23,Accent);
                         Key(g,19,614,306,170,51,keyLock?"Key Lock ✓":"Key Lock",keyLock,23);
                     }else Fit(g,"Browse to select a local track",70,185,650,80,34,dim);
                     Key(g,11,12,366,150,71,"Prev cue",false,23);
@@ -86,7 +121,7 @@ partial class Deck {
                 }
             }
         }
-        readonly Color panelColor=Color.FromArgb(17,39,46);
+        readonly Color panelColor=Color.FromArgb(19,26,34);
         void Press(int id,int px){
             current=this;
             if(editingBpm)EditTempo(id);
@@ -184,7 +219,7 @@ partial class Deck {
             Block(0,72,273,161,-16,-3,1,7);
             Block(0,72,271,159,-4,0,8,6);
             Block(0,72,259,147,0,.3f,14,2);
-            Block(0,-4,35,1.5f,0,1,10,.5f);
+            Block(0,-4,35,1.5f,0,1,mountX==0?12:mountX>0?11:10,.5f);
             for(int i=pivot;i<geometry.Count;i++){
                 var vertex=geometry[i];var a=vertex.position;
                 vertex.position=mount*.001f+Vector3.UnitX*a.X+LocalPlayer.rise*a.Y+LocalPlayer.front*a.Z;

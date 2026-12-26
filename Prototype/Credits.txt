@@ -3,3 +3,8 @@ OpenVR bindings and runtime by Valve Corporation. See Documentation/Licensing/Op
 TagLibSharp 2.3.0 by Brian Nickel, Gabriel Burt, Stephen Shaw and contributors. LGPL 2.1. Source and build instructions at https://github.com/mono/taglib-sharp/tree/TaglibSharp-2.3.0.0
 SMAA by Jorge Jimenez, Jose I. Echevarria, Belen Masia, Fernando Navarro and Diego Gutierrez. See SMAA license.txt.
 Optional FFmpeg comes from your local installation and is not distributed with OVR Deck.
+Studio materials by ambientCG, Creative Commons Zero 1.0 Universal https://docs.ambientcg.com/license/
+Brushed steel https://ambientcg.com/a/Metal009
+Smooth metal https://ambientcg.com/a/Metal032
+Molded plastic https://ambientcg.com/a/Plastic001
+Maps packed from 1K JPGs into 512 x 512 raw BGRA8. R and G contain NormalDX XY, B roughness, A metalness (zero for plastic).

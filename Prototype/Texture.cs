@@ -49,6 +49,16 @@ partial class Deck {
                 try { Marshal.ThrowExceptionForHR(Wood(bits.Scan0,b.Width,b.Height,bits.Stride,i)); }
                 finally { b.UnlockBits(bits); }
             }
+            // Shared mip chains for both players and the mixer. BGRA8, no per-frame uploads.
+            string root=System.IO.Directory.Exists(FileAt("Assets"))?@"Assets\Materials\":"";
+            int slot=13;
+            foreach(string name in new[]{"Metal009","Metal032","Plastic001"}){
+                byte[] data=System.IO.File.ReadAllBytes(FileAt(root+name+".pbr"));
+                if(data.Length!=512*512*4)throw new System.IO.InvalidDataException(name);
+                var pin=GCHandle.Alloc(data,GCHandleType.Pinned);
+                try{Marshal.ThrowExceptionForHR(Wood(pin.AddrOfPinnedObject(),512,512,2048,slot++));}
+                finally{pin.Free();}
+            }
             PlayerA.Refresh();PlayerB.Refresh();LocalPlayer.RefreshAlignment();
             texture=new Texture_t{handle=handle,eType=ETextureType.DirectX,eColorSpace=EColorSpace.Gamma};
         }
@@ -58,7 +68,15 @@ partial class Deck {
             finally{b.UnlockBits(bits);}
         }
         public void Render(Vertex[] button,int count,Rig[] rigs,Frame[] frames,int[] ends,int mask,int[] rects,int lod) {
-            if(count!=0){booth.Animate();PlayerA.UploadPlayer(booth.anim);PlayerB.UploadPlayer(booth.anim);if((mask&2)!=0)LocalPlayer.Alignment();}
+            if(count!=0){
+                booth.Animate();
+                PlayerA.UploadPlayer(booth.anim);
+                PlayerB.UploadPlayer(booth.anim);
+                if((mask&2)!=0){
+                    LocalPlayer.Alignment();
+                    booth.anim[58]=new Vector4(PlayerA.Meter(),PlayerB.Meter(),0,0);
+                }
+            }
             Marshal.ThrowExceptionForHR(Draw(loaded?null:button,count,
                 (mask&16)!=0?rigs[0].joints:null,
                 (mask&32)!=0?rigs[1].joints:null,frames,booth.anim,ends,mask,rects,lod,out stats));
