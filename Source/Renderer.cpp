@@ -394,10 +394,11 @@ float4 shade(Output i,int skin,float3 accent){
         float2 uv=stock*2.35+.47;
         if(m==16||m==13||m==15||m==1||m==22||m==21)
             uv=.19+frac(stock*6)*float2(.145,.23);
-        if(m==18||m==20){
+        if(m==18){
             float a=(atan2(delta.y,delta.x)+atan2(player.z,player.w))*.159155;
             uv=float2(abs(frac(a*3)*2-1)*.225+.758,.78+radius*3.0);
         }
+        if(m==20)uv=.22+delta*1.08;
         float4 map=kraft.Sample(wrapSampler,uv);
         float3 sheet=paperColor.Sample(wrapSampler,uv).rgb;
         float2 edge=float2(.14,.19)-abs(panel);

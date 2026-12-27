@@ -83,7 +83,7 @@ for (const [name,description] of Object.entries({
   Studio:'Brushed graphite, black plastic and steel.',
   Clean:'Porcelain white with silver hardware and dark print.',
   Noir:'High contrast, fine film grain and monochrome displays.',
-  Catscratch:'Worn kraft paper, corrugated grips and stamped paws.',
+  Catscratch:'Worn kraft paper, coiled cardboard platters and stamped paws.',
   Cyber:'Scratched paint with neon circuit traces and a mechanical eye.',
   Luxury:'Gold trim, laurel and filigree over satin black.',
   Sunset:'Coral to tangerine with a sunset stamp.',

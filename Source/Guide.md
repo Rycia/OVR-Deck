@@ -25,7 +25,7 @@ In the SteamVR dashboard open **Graphics → Skins**, choose **Deck A**, **Mixer
 | Studio | Original dark graphite and brushed metal |
 | Clean | White panels, black legends and silver trim |
 | Noir | High-contrast monochrome with fine grain |
-| Catscratch | Kraft buttons, paw stamps and a corrugated platter |
+| Catscratch | Kraft buttons, paw stamps and a platter of wound cardboard with exposed flutes |
 | Cyber | Worn paint, neon circuits and an eye on the platter |
 | Luxury | Gold, laurel and filigree on satin black |
 | Sunset | Amber-to-coral faceplate with black controls |

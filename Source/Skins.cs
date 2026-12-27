@@ -115,10 +115,34 @@ partial class Deck {
             g.Restore(state);
         }
     }
+    // Cut edge of the wound corrugated strip. Bake the liners and flutes
+    // into the rotating stamp once, leaving the kraft center label intact.
+    static void CorrugatedEdge(Graphics g){
+        var state=g.Save();
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        using(var liner=new Pen(RGB(0xF6D699),.66f))
+        using(var flute=new Pen(RGB(0x53311D),.60f))
+        using(var seam=new Pen(RGB(0x563321),1.2f)){
+            for(int j=0;j<12;j++){
+                float radius=33+j*2.75f;
+                g.DrawEllipse(liner,-radius,-radius,2*radius,2*radius);
+                int steps=(int)(radius*1.8)*2;
+                var path=new PointF[steps+1];
+                for(int k=0;k<=steps;k++){
+                    double angle=k*2*Math.PI/steps;
+                    float d=radius+.36f+(k%2)*2.02f;
+                    path[k]=new PointF(d*(float)Math.Cos(angle),d*(float)Math.Sin(angle));
+                }
+                g.DrawLines(flute,path);
+            }
+            g.DrawEllipse(seam,-32,-32,64,64);
+        }
+        g.Restore(state);
+    }
     static void DrawStamps(Graphics g,int skin,bool disc){
         const int black=0x382017,red=0xA13416,gold=0xFFD895,white=0xF2ECDD;
         if(skin==3){
-            if(disc)Stamp(g,"flat-paw-print",0,0,47,black,-10);
+            if(disc){CorrugatedEdge(g);Stamp(g,"flat-paw-print",0,0,47,black,-10);}
             else{
                 // Both side gutters are clear of the wheels, tempo scales and EQ.
                 Stamp(g,"flat-paw-print",-123,48,15,black,-19);
