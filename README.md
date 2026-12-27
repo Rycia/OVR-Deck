@@ -21,6 +21,7 @@ The app starts manually. Both players default to Internal. For a fresh install, 
 | Learn the hardware and fit the booth | [Controls](https://rycia.github.io/OVR-Deck/#controls) · [Hands and placement](https://rycia.github.io/OVR-Deck/#hands) |
 | Play my own music | [Library](https://rycia.github.io/OVR-Deck/#library) · [Cue points and beat grids](https://rycia.github.io/OVR-Deck/#cues) |
 | Control another app | [Mixxx](https://rycia.github.io/OVR-Deck/#mixxx) · [Ableton Live](https://rycia.github.io/OVR-Deck/#live) · [rekordbox](https://rycia.github.io/OVR-Deck/#rekordbox) · [djay Pro](https://rycia.github.io/OVR-Deck/#djay) · [Resolume](https://rycia.github.io/OVR-Deck/#resolume) |
+| Paint a skin | [Painter template and JSON tutorial](https://rycia.github.io/OVR-Deck/#paint) |
 | Tune my setup | [Skins](https://rycia.github.io/OVR-Deck/#skins) · [Graphics](https://rycia.github.io/OVR-Deck/#graphics) · [Performance](https://rycia.github.io/OVR-Deck/#performance) |
 | Recover or move settings | [Troubleshooting](https://rycia.github.io/OVR-Deck/#help) · [Files and backups](https://rycia.github.io/OVR-Deck/#files) |
 

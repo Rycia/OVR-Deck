@@ -31,8 +31,20 @@ In the SteamVR dashboard open **Graphics → Skins**, choose **Deck A**, **Mixer
 | Sunset | Amber-to-coral faceplate with black controls |
 | Marine | Seafoam-to-teal faceplate with black controls |
 | Edge | Distressed monochrome, barbed wire and a horned skull |
+| Furality Somna | Gold sigils and constellations on indigo |
+| Furality Ultra | Arcade sprays, halftones and multicolor pads |
+| Preset | Editable Painter example with teal panels and copper trim |
 
 Noir and Edge also convert the module's display and album art to monochrome. All skins retain numbered hot cues. Album artwork replaces the center label when available. Catscratch takes inspiration from [SUCK UK's Cat Scratch Turntable](https://www.suck.uk.com/products/catscratch/?category=music). The decal masks are adapted from [Game-icons.net](https://game-icons.net/) by Lorc, Delapouite and Sbed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). See Credits.txt for individual authors and modifications.
+
+### Paint a skin
+
+1. Open Presets/Skins beside OVR Deck.exe. Copy Preset to a folder named Midnight. Rename Preset.json to Midnight.json, set name to Midnight and edit description. Keep the Textures folder. Studio is built in and ignores file edits.
+2. Open **Presets/Skins/OVR Deck.spp** and use Save As to make your working copy. If Painter asks for the mesh or you prefer a fresh project, select **Presets/Skins/OVR Deck Substance.fbx**. Keep the original UVs and the Deck and Mixer texture sets. The exploded and assembled copies share UVs. To bake ambient occlusion, export only Deck Body, Deck Screen, Mixer Body and Mixer Screen from the FBX to a temporary mesh. Keep the raised screens and bake on that mesh in a separate project. See the [illustrated skin tutorial](https://rycia.github.io/OVR-Deck/#paint).
+3. Export 8-bit PNGs to Midnight/Textures. Use Deck_BaseColor.png and Mixer_BaseColor.png for sRGB color. Pack ambient occlusion, roughness and metallic into red, green and blue respectively in Deck_ORM.png and Mixer_ORM.png as linear data. Keep the example maps or remove the orm entries if unused. Use white for full occlusion visibility. 2048 square is a good starting point, 4096 per side is the maximum.
+4. Edit colors in #RRGGBB. White panel, trim, controls and jog leave the base color unchanged. Set led, labels and the four pads independently. Keep live screens, meter lights and control lettering clear. Replace Preview.png with a square thumbnail up to 1024 pixels.
+5. Restart, open Graphics → Skins and try Midnight on Deck A. Compare with Studio on Deck B. Share only the Midnight folder. Missing or invalid skins fall back to Studio. Check Logs for the file and reason. See the manual chapter Make a skin for the full JSON example.
+
 
 ## Studio hardware
 

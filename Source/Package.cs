@@ -15,6 +15,7 @@ partial class Deck {
             return Directory.Exists(FileAt("Assets"))?new Bitmap(FileAt(@"Assets\Interface\Labels.png")):Print();
         }
         public void ExportModels(){
+            if(paintParts.Count>0)File.WriteAllLines(FileAt("Parts.txt"),paintParts);
             // Same vertex stream and two LODs as the renderer. No per-frame disk access.
             var handle=GCHandle.Alloc(vertices,GCHandleType.Pinned);
             try{
@@ -29,7 +30,7 @@ partial class Deck {
                 }
             }finally{handle.Free();}
             Directory.CreateDirectory(FileAt(@"Models\Interface"));
-            using(var skins=DrawSkins())skins.Save(FileAt(@"Models\Interface\Skins.png"),ImageFormat.Png);
+
             using(var map=Print())map.Save(FileAt(@"Models\Interface\Labels.png"),ImageFormat.Png);
         }
         void ReadModels(){

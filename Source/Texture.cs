@@ -7,8 +7,8 @@ partial class Deck {
     [StructLayout(LayoutKind.Sequential)]
     struct Vertex {
         public Vector3 position;
-        public int color; public Vector3 normal;
-        public Vertex(Vector3 p,int c){position=p;color=c;normal=Vector3.Zero;}
+        public int color; public Vector3 normal; public uint paint;
+        public Vertex(Vector3 p,int c){position=p;color=c;normal=Vector3.Zero;paint=0;}
     }
     [StructLayout(LayoutKind.Sequential)]
     struct Frame {
@@ -21,7 +21,7 @@ partial class Deck {
         public Vector3 ay; public float spare;
         public Vector3 az; public float reserved;
     }
-    class Surface : IDisposable {
+    partial class Surface : IDisposable {
         const string DLL="DeckRenderer.dll";
         [DllImport(DLL)] static extern int Start(int n,int aa,int filter,out IntPtr texture);
         [DllImport(DLL)] static extern int Wood(IntPtr pixels,int width,int height,int stride,int slot);
@@ -80,7 +80,10 @@ partial class Deck {
                         if(p.code==36||p.code==41)
                             add(u,v,-19,0,14,(p.code==36?aqua:gold)*.85f,Lamp.Button,p.slot);
                         else if(p.code>=48)
-                            add(u,v,p.w/2-2,p.h/2-2,12,padColors[p.code-48],Lamp.Pad,p.slot);
+                            {
+                                add(u,v,p.w/2-2,p.h/2-2,12,padColors[p.code-48],Lamp.Pad,p.slot);
+                                lamps[lamps.Count-1]=new Vector4((float)Lamp.Pad,p.slot,p.code-48,0);
+                            }
                         else{
                             add(u,v-p.h/2+4,p.w*.24f,1,12,led*.62f,Lamp.Button,p.slot);
                             add(u,v,p.w/2-2,p.h/2-2,14,(u>0?gold:aqua)*.58f,Lamp.Active,p.slot);
@@ -133,7 +136,7 @@ partial class Deck {
             }
             using(var paper=new System.Drawing.Bitmap(FileAt(root+"Cardboard.jpg")))UploadMap(paper,22);
             using(var gold=new System.Drawing.Bitmap(FileAt(root+"Gold.jpg")))UploadMap(gold,23);
-            using(var decals=SkinAtlas())UploadMap(decals,17);
+
             InitLamps();
             PlayerA.Refresh();PlayerB.Refresh();LocalPlayer.RefreshAlignment();
             texture=new Texture_t{handle=handle,eType=ETextureType.DirectX,eColorSpace=EColorSpace.Gamma};
@@ -153,8 +156,7 @@ partial class Deck {
                     booth.anim[58]=new Vector4(PlayerA.Meter(),PlayerB.Meter(),0,0);
                 }
             }
-            booth.anim[56]=new Vector4(settings.skinA,settings.skinMixer,settings.skinB,0);
-            booth.anim[57]=new Vector4(lampColors[settings.skinA],lampColors[settings.skinMixer],lampColors[settings.skinB],0);
+            ApplyFinish(0,settings.skinA);ApplyFinish(1,settings.skinMixer);ApplyFinish(2,settings.skinB);
             booth.anim[58].Z=count!=0&&(mask&7)!=0?GlowMode():0;
             Marshal.ThrowExceptionForHR(Draw(loaded?null:button,count,
                 (mask&16)!=0?rigs[0].joints:null,

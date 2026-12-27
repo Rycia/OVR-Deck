@@ -22,3 +22,9 @@ Delapouite (https://delapouite.com) / fleur-de-lys, cyber-eye, sunset.
 Icons made by Sbed (https://opengameart.org/content/95-game-icons) / evil-wings, CC BY 3.0.
 SVGs rasterized, recolored, positioned, rotated and cropped in the skin atlas.
 Source and license https://github.com/game-icons/icons/tree/82d948812bfe3f269ef8f731dcdb07b08160edc4
+
+Furality Somna and Furality Ultra are unofficial community skins.
+Creator kit artwork copyright 2025 and 2026 Furality, Inc.
+Somna sigils and patterns and Ultra sprays and halftones were adapted into
+OVR Deck panel and platter designs. The original creator kits are not included.
+Furality Asset License applies to this artwork. https://furality.org/asset-license

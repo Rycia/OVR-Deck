@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Marine",
+  "description": "Lagoon to seafoam",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Marine",
+  "colors": {
+    "led": "#05FFCC"
+  },
+  "textures": {
+    "Deck": {},
+    "Mixer": {}
+  },
+  "decals": "Textures/Decals.png"
+}

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Noir",
+  "description": "Black & white film",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Noir",
+  "colors": {
+    "led": "#EEEEEE"
+  },
+  "textures": {
+    "Deck": {},
+    "Mixer": {}
+  }
+}

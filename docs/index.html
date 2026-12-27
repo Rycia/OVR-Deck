@@ -23,6 +23,7 @@
 <a href="#hands">Hands & deck position</a>
 <a href="#graphics">Graphics & lighting</a>
 <a href="#skins">Module skins</a>
+<a href="#paint">Make a skin</a>
 <a href="#performance">Performance & Stats</a>
 <strong>Reference</strong>
 <a href="#files">Configuration files</a>
@@ -288,13 +289,91 @@ Deck2.NUDGE = Off</pre>
 </article>
 <article id="skins"><small>Dashboard &nbsp; / &nbsp; 18</small><h1 tabindex="-1">Module skins</h1><p class="lead">In Graphics → Skins choose Deck A, Mixer, Deck B or All modules first. Then choose a finish. Your wood slab and rails remain shared.</p>
 <figure><a href="images/Skins.webp"><img src="images/Skins.webp" loading="lazy" alt="The top row shows the current assignments. Use All modules → Studio to return to the default look."></a><figcaption>The top row shows the current assignments. Use All modules → Studio to return to the default look.</figcaption></figure>
+<p><a href="#paint">Make your own skin in Substance 3D Painter →</a></p>
 <h2>Try a finish</h2>
 <div id="swatches" aria-label="Finish selection"></div><figure><a id="fullSkin" href="images/Studio.webp"><img id="skin" src="images/Studio.webp" alt="Studio finish" loading="lazy"></a><figcaption id="material">Studio · Brushed graphite, black plastic and steel.</figcaption></figure>
 <figure><a href="images/Mixed.webp"><img src="images/Mixed.webp" loading="lazy" alt="Different finishes can share the booth. Use strong contrast to distinguish the two players at a glance."></a><figcaption>Different finishes can share the booth. Use strong contrast to distinguish the two players at a glance.</figcaption></figure>
 <figure><a href="images/CatscratchRim.webp"><img src="images/CatscratchRim.webp" loading="lazy" alt="Catscratch uses the exposed edge of a rolled cardboard strip on the platter and kraft paper on the switches. Cut edges are darker so you can see the shape of each cap."></a><figcaption>Catscratch uses the exposed edge of a rolled cardboard strip on the platter and kraft paper on the switches. Cut edges are darker so you can see the shape of each cap.</figcaption></figure>
-<p>Noir and Edge turn the display and album art monochrome. Follow cue numbers instead of color. Artwork can cover the center stamp. <a href="images/SkinGallery.webp">Compare all nine finishes together ↗</a></p>
+<p>Noir and Edge turn the display and album art monochrome. Follow cue numbers instead of color. Artwork can cover the center stamp. <a href="images/SkinGallery.webp">Compare finishes together ↗</a></p>
 <h2>Materials & credits</h2>
+<p>Furality Somna and Furality Ultra use artwork adapted from the Furality creator kits under the <a href="https://furality.org/asset-license">Furality asset license</a>. Use your own artwork for shared skins.</p>
 <p>The <a href="https://www.suck.uk.com/products/catscratch/">Cat Scratch Turntable</a> inspired Catscratch. <a href="https://ambientcg.com/a/Cardboard001">Cardboard</a>, <a href="https://ambientcg.com/a/Metal048A">gold</a> and <a href="https://ambientcg.com/a/PaintedMetal001">worn paint</a> come from ambientCG under CC0. Decals use cropped, recolored <a href="https://game-icons.net/">Game-icons.net</a> artwork by Lorc, Delapouite and Sbed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. See <a href="https://github.com/Rycia/OVR-Deck/blob/main/Source/Credits.txt">individual credits</a>.</p>
+</article>
+<article id="paint"><small>Dashboard &nbsp; / &nbsp; Creator workshop</small><h1 tabindex="-1">Make a skin</h1>
+<p class="lead">Build a finish for one player, compare it with Studio on the other, then share a single folder. You can try the color controls with a text editor before opening Painter.</p>
+<figure><a href="images/Preset.webp"><img src="images/Preset.webp" loading="lazy" alt="Teal starter skin in the renderer, with amber controls and copper jog rims"></a><figcaption>Select Preset to check the starting look. OVR Deck draws the live displays, album artwork, meters and legends.</figcaption></figure>
+<h2>1. Make a copy</h2>
+<p>Open <code>Presets/Skins</code> beside <code>OVR Deck.exe</code>. Duplicate the entire <strong>Preset</strong> folder as <strong>Midnight</strong>. Rename its JSON file to match the new folder and change the name inside. Keep the other files in place.</p>
+<pre>Presets/Skins/
+  OVR Deck.spp
+  OVR Deck Substance.fbx
+  Midnight/
+    Midnight.json
+    Textures/
+      Preview.png
+      Deck_BaseColor.png
+      Deck_ORM.png
+      Mixer_BaseColor.png
+      Mixer_ORM.png</pre>
+<p>For a quick test, change <code>led</code> to <code>#50E5FF</code>. Save as UTF-8, restart the overlay, then choose <strong>Graphics → Skins → Deck A → Midnight</strong>. The transport rings should turn cyan. The arrows above the grid appear when you have more than twelve choices.</p>
+<h2>2. Paint either copy</h2>
+<p>Open <a href="https://github.com/Rycia/OVR-Deck/raw/refs/heads/main/Source/SkinPresets/OVR%20Deck.spp"><strong>OVR Deck.spp</strong></a> from <code>Presets/Skins</code> beside the executable. Choose <strong>File → Save As</strong> to keep the original available for your next design.</p>
+<p>If Painter asks you to locate the source mesh, select <a href="https://github.com/Rycia/OVR-Deck/raw/refs/heads/main/Source/SkinPresets/OVR%20Deck%20Substance.fbx"><strong>OVR Deck Substance.fbx</strong></a> in the same folder. You can also use this FBX to start a fresh project in an older version of Painter. Keep the original UVs and turn off automatic unwrapping. To use the teal example, import each BaseColor PNG as a texture and assign it to a fill layer in its matching set.</p>
+<figure><a href="images/PainterLayout.webp"><img src="images/PainterLayout.webp" loading="lazy" alt="Loose deck parts on the left and mixer parts on the right, with the assembled copies directly in front"></a><figcaption>The combined FBX in Blender. The two preview colors distinguish materials. Paint a button on the loose panel and check the same stroke on the assembled unit in front.</figcaption></figure>
+<p>Both players use <strong>Deck</strong>. The center uses <strong>Mixer</strong>. Each assembled copy shares the exact UVs of its loose parts. Use UV projection for matching patterns. Position-based generators and triplanar projections can disagree between the two copies.</p>
+<figure><a href="images/PainterSets.webp"><img src="images/PainterSets.webp" width="440" style="max-width:440px" loading="lazy" alt="Painter lists Deck and Mixer at 2048 by 2048"></a><figcaption>Painter should show exactly these two texture sets. Keep their names when exporting.</figcaption></figure>
+<h2>Bake AO for switchable screens</h2>
+<p>The combined FBX intentionally repeats UVs between copies. For a clean ambient occlusion bake, import <strong>OVR Deck Substance.fbx</strong> into Blender. Select only <strong>Deck Body</strong>, <strong>Deck Screen</strong>, <strong>Mixer Body</strong> and <strong>Mixer Screen</strong>. Leave the loose parts named Deck and Mixer unselected. Export a temporary FBX with <strong>Selected Objects</strong> enabled. Keep both materials and the original UVs. Create a separate Painter project from that temporary file.</p>
+<figure><a href="images/PainterAO.webp"><img src="images/PainterAO.webp" loading="lazy" alt="Deck and mixer below their separate display assemblies"></a><figcaption>Each display sits 36 cm above its normal location. Four objects share two texture sets.</figcaption></figure>
+<p>Under <a href="https://experienceleague.adobe.com/en/docs/substance-3d-painter/using/baking/mesh-map-settings">Ambient Occlusion</a>, enable <strong>Relative to bounding box</strong> and start with <strong>Max occluder distance</strong> at <strong>0.05</strong>. Leave Ground plane off. Import the Deck and Mixer AO maps into your painting project. Check the rear mounting points before exporting ORM.</p>
+<p>For fully isolated pieces, export just the two loose objects named Deck and Mixer instead. Keep the combined project for painting and checking placement.</p>
+<h2>3. Export textures</h2>
+<p>In File → Export Textures, select both sets and choose your new <code>Textures</code> folder. Export 8-bit RGB PNGs. Start at 2048 × 2048 with a few pixels of dilation. For a first pass, export only the base colors and keep the included ORM files.</p>
+<div class="overflow"><table><thead><tr><th>Output name</th><th>Painter channels</th></tr></thead><tbody>
+<tr><td><code>$textureSet_BaseColor</code></td><td>Base Color RGB in sRGB, without lighting or baked lettering.</td></tr>
+<tr><td><code>$textureSet_ORM</code></td><td>Raw linear data. Red carries ambient occlusion (white when unused), green roughness (white is matte), blue metallic (white is metal). Remove the orm property in both sets to keep the renderer’s material response.</td></tr>
+<tr><td><code>Preview.png</code></td><td>Square dashboard image. Try 224 × 224. Maximum 1024 on each side.</td></tr></tbody></table></div>
+<p>Texture limits are 4096 pixels per side and 80 MiB per PNG. A pair of 4K maps uses about 171 MiB of GPU memory per module including mipmaps. Choose 1K or 2K for smaller headsets or tight memory budgets. Normal and emissive image inputs are not supported in this format.</p>
+<h2>4. Set the colors and paths</h2>
+<p>Here is a complete <code>Midnight.json</code>. All image paths start at this JSON file’s folder and point directly inside <code>Textures</code>. Keep the key names and case. Use a short name (32 characters maximum) and description (96 maximum). The dashboard truncates long text.</p>
+<pre>{
+  "version": 1,
+  "name": "Midnight",
+  "description": "Teal enamel and copper",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Paint",
+  "colors": {
+    "led": "#FF9050",
+    "panel": "#FFFFFF",
+    "trim": "#FFFFFF",
+    "controls": "#FFFFFF",
+    "jog": "#FFFFFF",
+    "labels": "#FFF8DE",
+    "pads": [
+      "#EF9958",
+      "#FCC475",
+      "#61C8CF",
+      "#80DFB5"
+    ]
+  },
+  "textures": {
+    "Deck": {
+      "baseColor": "Textures/Deck_BaseColor.png",
+      "orm": "Textures/Deck_ORM.png"
+    },
+    "Mixer": {
+      "baseColor": "Textures/Mixer_BaseColor.png",
+      "orm": "Textures/Mixer_ORM.png"
+    }
+  }
+}
+</pre>
+<p><strong>Paint</strong> uses your module UVs. The optional panel, trim, controls and jog colors multiply the base image. White preserves the paint. The led color sets accent lights, labels sets print, and pads runs from hot cue 1 to 4. Use six-digit hex colors. A loaded track can cover the center of the jog, so keep important art on the outer band.</p>
+<p>Specialty finishes select a built-in material treatment by name. Their <code>decals</code> entry, when present, uses a 336 × 792 transparent PNG with the panel in the top 456 rows and the platter in the bottom 336. Keep it when copying that treatment. Use the Paint starter for full-surface art.</p>
+<h2>5. Test and share</h2>
+<figure><a href="images/Skins.webp"><img src="images/Skins.webp" loading="lazy" alt="Dashboard skin selector with Deck A, Mixer, Deck B and All modules"></a><figcaption>Choose the target first. Check buttons, moving faders and the jog in both high and low deck detail.</figcaption></figure>
+<p>Restart after editing. Share only <code>Midnight</code> with its JSON and textures. Use artwork you have permission to redistribute. To keep custom folders across numbered builds, put them in <code>Presets/Skins</code> beside the top-level Build folder. The copy beside the executable wins when names match. Keep the folder name stable to preserve assignments.</p>
+<p><strong>Seeing Studio?</strong> Check Logs for the failing file. Match the folder and JSON names, check PNGs and remove unknown fields, links, absolute paths and nested paths. Invalid manifests are skipped. A texture decode failure restores Studio on the affected module. The Studio folder is informational. Its settings cannot override the built-in fallback.</p>
 </article>
 <article id="performance"><small>Dashboard &nbsp; / &nbsp; 19</small><h1 tabindex="-1">Performance & Stats</h1><p class="lead">Set a frame budget, then measure the overlay in a scene you actually play. Graphics changes affect the booth. The game and compositor still share your GPU.</p>
 <figure><a href="images/Quality.webp"><img src="images/Quality.webp" loading="lazy" alt="Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue."></a><figcaption>Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue.</figcaption></figure>
@@ -334,10 +413,13 @@ Deck2.NUDGE = Off</pre>
       Low Graphics.cmd
       Assets/    Config/    Library/
       Music/     Documentation/
+      Presets/Skins/
   OVR Deck Data/
-  Presets/Midi/</pre>
+  Presets/Midi/
+  Presets/Skins/   (optional shared skins)</pre>
 <h2>Your data</h2>
 <div class="overflow"><table><tr><th>Path under OVR Deck Data</th><th>Contents</th></tr>
+<tr><td>Presets/Skins</td><td>Open the folder beside the executable to find the Painter project, FBX meshes and individual <a href="#paint">skin manifests and textures</a>.</td></tr>
 <tr><td>Settings.txt</td><td>Autosaved positional integers for rendering, placement, tracking, interaction and skin IDs. Use the panel for edits. To reset only these preferences, move the file aside with the app closed.</td></tr>
 <tr><td>Library.xml</td><td>Folders, exclusions, deck modes, device choices, cue positions, tempo overrides and saved grids. Back this up before moving songs. Tracks are identified by path.</td></tr>
 <tr><td>Profiles.xml</td><td>Per-module MIDI assignments and three custom mapping slots. Reconnect ports after launch.</td></tr>
@@ -353,7 +435,7 @@ Deck2.NUDGE = Off</pre>
 <p>26–30  shiftZ adaptive pointer mesh anchor</p>
 <p>31–35  rotateText resetDelayMs jogGain glow skinA</p>
 36–37  skinMixer skinB</pre>
-<p>Resolution stores pixels (0 for Auto). AA uses 1 for Off. Forward and height are cm, shifts mm, angles degrees. Several choices such as cap, memory and jog gain are list indices. Adaptive adds flags for resolution 1, MSAA 2, post AA 4, shadows 8, reflections 16, deck mesh 32, hands 64 and glow 128. Skin IDs run from Studio 0 to Edge 8 in picker order. Prefer restoring the whole file to hand-editing positions.</p></details>
+<p>Resolution stores pixels (0 for Auto). AA uses 1 for Off. Forward and height are cm, shifts mm, angles degrees. Several choices such as cap, memory and jog gain are list indices. Adaptive adds flags for resolution 1, MSAA 2, post AA 4, shadows 8, reflections 16, deck mesh 32, hands 64 and glow 128. Studio is always 0. Custom IDs follow the folder name, so adding another skin preserves your selection. Prefer restoring the whole file to hand-editing positions.</p></details>
 <h2>Installed files</h2>
 <ul><li><b>Presets/Midi</b> holds five factory INIs, your own files and Template.ini.txt. Missing factory files are created on startup. See <a href="#custom">Make a MIDI preset</a>.</li>
 

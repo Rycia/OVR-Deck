@@ -123,6 +123,7 @@ partial class Deck {
                 Math.Min(Math.Min(radius*.5f,(high-low)*.28f),1.1f)*.001f,material,u*.001f,v*.001f);
         }
         void Disc(float u,float v,float radius,float lo,float hi,int material,int sides=48){
+            PaintPart("disc");
             if(simple)sides=Math.Max(6,sides/3);
             float bevel=Math.Min((hi-lo)*.32f,1.4f);
             var origin=new Vector3(u,v,hi)*.001f;
@@ -146,6 +147,7 @@ partial class Deck {
         // Concentric loops follow a spherical cap, then a small rolled lip,
         // then join the four shared boundaries of the sector. No overlay discs.
         void Rim(float u,float v,int tag){
+            PaintPart("rim");
             const int count=24;
             int steps=simple?4:8;
             const double mid=72.5,halfRise=6,halfRun=6.5;

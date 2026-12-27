@@ -102,7 +102,9 @@ struct Glow {
             if(finish&&s.kind!=4&&active<1.5f){
                 unsigned rgb=unsigned(controls[57*4+module]);
                 if(s.kind==3&&finish==4&&s.shape.rgb.x>.8f)rgb=0xff1075;
-                if(s.kind!=3||finish!=1&&finish!=3){
+                float pad=s.kind==3?controls[(66+4*module)*4+int(s.padding[0])]:-1;
+                if(pad>=0)rgb=unsigned(pad);
+                if(pad>=0||s.kind!=3||finish!=1&&finish!=3){
                     V tone={float(rgb>>16)/255,float((rgb>>8)&255)/255,float(rgb&255)/255};
                     float strength=std::max(a.rgb.x,std::max(a.rgb.y,a.rgb.z));
                     a.rgb=V{tone.x*tone.x,tone.y*tone.y,tone.z*tone.z}*strength;

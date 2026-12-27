@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Catscratch",
+  "description": "Worn corrugated kraft",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Catscratch",
+  "colors": {
+    "led": "#FF993B"
+  },
+  "textures": {
+    "Deck": {},
+    "Mixer": {}
+  },
+  "decals": "Textures/Decals.png"
+}

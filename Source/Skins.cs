@@ -1,183 +1,237 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Numerics;
+using System.Collections.Generic;
+using System.Web.Script.Serialization;
+using Map=System.Collections.Generic.Dictionary<string,object>;
 
 partial class Deck {
-    static readonly string[] skinNames={"Studio","Clean","Noir","Catscratch","Cyber","Luxury","Sunset","Marine","Edge"};
-    static readonly string[] skinNotes={"Graphite & brushed steel","Porcelain & silver","Black & white film","Worn corrugated kraft","Worn alloy & neon","Gilded trim & laurel","Ember to tangerine","Lagoon to seafoam","Barbed wire & bone"};
-    // 24-bit sRGB integers fit exactly in the float control buffer. Zero keeps the original LED colors.
-    static readonly int[] lampColors={0,0x97D9FF,0xEEEEEE,0xFF993B,0x03E7FF,0xFFB643,0xFF572E,0x05FFCC,0xEAF6FF};
-    static readonly int[] finishes={0x242933,0xF1F3F4,0x080808,0xB5865F,0x2C173F,0x151315,0xFC9D29,0x62E4D7,0x08090B};
-    static int skinTarget;
-    static Bitmap skinIcons;
-    static void SkinIcons(){
-        if(skinIcons!=null)return;
-        using(var atlas=SkinAtlas()){
-            skinIcons=new Bitmap(672,264);
-            using(var g=Graphics.FromImage(skinIcons)){
-                g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-                g.DrawImage(atlas,new Rectangle(0,0,672,264));
+    // IDs 0..10 are the original settings file values. A folder's ID never
+    // depends on its position in the menu or its editable display name.
+    static readonly string[] styles={"Studio","Clean","Noir","Catscratch","Cyber","Luxury","Sunset","Marine","Edge","Furality Somna","Furality Ultra","Paint"};
+    static readonly List<Finish> skins=new List<Finish>();
+    static int skinTarget,skinPage;
+    const int PageSize=12;
+    static Color RGB(int rgb){return Color.FromArgb(255,Color.FromArgb(rgb));}
+    sealed class Finish {
+        public int id,style,led;
+        public string name,description,folder;
+        public Bitmap icon;
+        public Vector4 tint=new Vector4(-1),pads=new Vector4(-1);
+        public int labels=-1;
+        public string[,] paths=new string[2,3];
+        static int Identity(string key){
+            for(int j=1;j<=10;j++)if(String.Equals(key,styles[j],StringComparison.OrdinalIgnoreCase))return j;
+            uint n=2166136261;
+            foreach(char c in key.ToUpperInvariant())n=unchecked((n^c)*16777619);
+            return (int)(n&0x3fffffff)+100;
+        }
+        static string Field(Map m,string key,int max){
+            string value=m[key] as string;
+            if(String.IsNullOrWhiteSpace(value)||value.Length>max||value.Any(Char.IsControl))throw new InvalidDataException(key);
+            return value;
+        }
+        static Map ObjectAt(Map m,string key,params string[] keys){
+            var obj=m[key] as Map;
+            if(obj==null||obj.Keys.Except(keys).Any())throw new InvalidDataException("Invalid fields in "+key);
+            return obj;
+        }
+        static int Hex(string s){
+            if(s==null||s.Length!=7||s[0]!='#'||!s.Skip(1).All(Uri.IsHexDigit))throw new InvalidDataException("Expected #RRGGBB");
+            return Convert.ToInt32(s.Substring(1),16);
+        }
+        static int Tint(Map m,string key){return m.ContainsKey(key)?Hex(Field(m,key,7)):-1;}
+        static void Regular(string path){
+            if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Links are not supported");
+        }
+        string Asset(Map m,string key){
+            string value=Field(m,key,140).Replace('\\','/');
+            if(!value.StartsWith("Textures/",StringComparison.OrdinalIgnoreCase)||value.IndexOf('/',9)>=0||
+                value.Substring(9).IndexOfAny(Path.GetInvalidFileNameChars())>=0||!value.EndsWith(".png",StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Expected Textures/filename.png for "+key);
+            return Path.Combine(folder,value);
+        }
+        public static Bitmap Read(string path,int limit){
+            Regular(Path.GetDirectoryName(path));Regular(path);
+            using(var file=File.OpenRead(path)){
+                var header=new byte[24];
+                if(file.Length>80*1024*1024||file.Read(header,0,24)!=24||BitConverter.ToUInt64(header,0)!=0x0a1a0a0d474e5089UL)
+                    throw new InvalidDataException("Invalid PNG "+path);
+                for(int j=16;j<=20;j+=4){
+                    uint size=(uint)System.Net.IPAddress.NetworkToHostOrder(BitConverter.ToInt32(header,j));
+                    if(size<1||size>limit)throw new InvalidDataException("Invalid PNG dimensions "+path);
+                }
+                file.Position=0;
+                using(var image=Image.FromStream(file,false,true))return new Bitmap(image);
             }
         }
+        public static Finish Load(string dir){
+            Regular(dir);
+            string key=Path.GetFileName(dir),path=Path.Combine(dir,key+".json");
+            Regular(path);
+            if(new FileInfo(path).Length>65536)throw new InvalidDataException("Oversized skin JSON");
+            var json=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=8};
+            var m=json.DeserializeObject(File.ReadAllText(path)) as Map;
+            if(m==null||!Object.Equals(m["version"],1)||m.Keys.Except(new[]{"version","name","description","thumbnail","colors","textures","finish","decals"}).Any())
+                throw new InvalidDataException("Invalid skin schema");
+            var f=new Finish{folder=dir,id=Identity(key),name=Field(m,"name",32),description=Field(m,"description",96),
+                style=Array.IndexOf(styles,Field(m,"finish",32))};
+            if(f.style<=0||f.name.IndexOfAny(Path.GetInvalidFileNameChars())!=-1||String.Equals(f.name.Trim(),"Studio",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Reserved or invalid finish");
+            var colors=ObjectAt(m,"colors","led","panel","trim","jog","controls","pads","labels");
+            f.led=Hex(Field(colors,"led",7));f.labels=Tint(colors,"labels");
+            f.tint=new Vector4(Tint(colors,"panel"),Tint(colors,"trim"),Tint(colors,"controls"),Tint(colors,"jog"));
+            if(colors.ContainsKey("pads")){
+                var a=colors["pads"] as object[];
+                if(a==null||a.Length!=4)throw new InvalidDataException("Expected four pad colors");
+                f.pads=new Vector4(Hex(a[0] as string),Hex(a[1] as string),Hex(a[2] as string),Hex(a[3] as string));
+            }
+            var maps=ObjectAt(m,"textures","Deck","Mixer");
+            for(int j=0;j<2;j++){
+                var spec=ObjectAt(maps,j==0?"Deck":"Mixer","baseColor","orm");
+                if(spec.ContainsKey("baseColor"))f.paths[j,0]=f.Asset(spec,"baseColor");
+                if(spec.ContainsKey("orm"))f.paths[j,1]=f.Asset(spec,"orm");
+                if(m.ContainsKey("decals"))f.paths[j,2]=f.Asset(m,"decals");
+                if(f.style==11&&f.paths[j,0]==null)throw new InvalidDataException("Missing baseColor");
+                if(f.style>=3&&f.style<=10&&f.paths[j,2]==null)throw new InvalidDataException("Missing decals");
+            }
+            // Validate references now. Decode large textures only for selected modules.
+            foreach(string file in f.paths)if(file!=null){Regular(Path.GetDirectoryName(file));Regular(file);}
+            using(var b=Read(f.Asset(m,"thumbnail"),1024))f.icon=new Bitmap(b,144,144);
+            return f;
+        }
     }
-    static Color RGB(int rgb){return Color.FromArgb(255,Color.FromArgb(rgb));}
+    static void DiscoverSkins(){
+        skins.Add(new Finish{name="Studio",description="Graphite & steel",folder="Studio"});
+        string root=FileAt(@"Presets\Skins");
+        // A portable install may also have shared, user-authored packs next to Build.
+        var shared=Path.GetFullPath(FileAt(@"..\..\Presets\Skins"));
+        var roots=new List<string>{root};
+        if(String.Equals(new DirectoryInfo(FileAt("..")).Name,"Build",StringComparison.OrdinalIgnoreCase))
+            roots.Add(shared);
+        var found=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(string location in roots)
+        try{
+            if(!Directory.Exists(location))continue;
+            foreach(string dir in Directory.GetDirectories(location).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase)){
+                if(!found.Add(Path.GetFileName(dir))||String.Equals(Path.GetFileName(dir),"Studio",StringComparison.OrdinalIgnoreCase))continue;
+                try{
+                    var f=Finish.Load(dir);
+                    if(skins.Any(q=>q.id==f.id)){f.icon.Dispose();throw new InvalidDataException("Duplicate skin ID");}
+                    skins.Add(f);
+                }catch(Exception ex){Console.WriteLine("Skin "+dir+" unavailable, using Studio. "+ex.Message);}
+            }
+            skins.Sort((a,b)=>a.id<=10||b.id<=10?a.id.CompareTo(b.id):StringComparer.OrdinalIgnoreCase.Compare(a.folder,b.folder));
+        }catch(Exception ex){Console.WriteLine("Skin directory unavailable. "+ex.Message);}
+    }
+    static int SkinIndex(int[] a,int j){return j<a.Length?Math.Max(0,skins.FindIndex(s=>s.id==a[j])):0;}
+    partial class Surface {
+        readonly int[] applied={-1,-1,-1};
+        readonly int[] effective=new int[3];
+        void ApplyFinish(int module,int index){
+            if(applied[module]!=index){
+                applied[module]=index;
+                var f=skins[index];
+                int flags=0,at=64+module*4;
+                try{
+                    for(int j=0;j<3;j++){
+                        var path=f.paths[module==1?1:0,j];
+                        if(path==null)continue;
+                        using(var map=Finish.Read(path,4096)){
+                            if(j==2&&(map.Width!=336||map.Height!=792))throw new InvalidDataException("Expected a 336 x 792 decal sheet");
+                            UploadMap(map,24+3*j+module);
+                        }
+                        flags|=1<<j;
+                    }
+                }catch(Exception ex){
+                    Console.WriteLine("Skin "+f.name+" failed on module "+module+", using Studio. "+ex.Message);
+                    index=0;flags=0;f=skins[0];
+                    if(module==0)settings.skinA=draft.skinA=0;
+                    if(module==1)settings.skinMixer=draft.skinMixer=0;
+                    if(module==2)settings.skinB=draft.skinB=0;
+                }
+                for(int j=0;j<3;j++)if((flags&(1<<j))==0)ClearSkinMap(24+3*j+module);
+                effective[module]=index;
+                booth.anim[at]=f.tint;booth.anim[at+1]=new Vector4(flags,f.labels,0,0);booth.anim[at+2]=f.pads;
+            }
+            var current=skins[effective[module]];
+            if(module==0){booth.anim[56].X=current.style;booth.anim[57].X=current.led;}
+            if(module==1){booth.anim[56].Y=current.style;booth.anim[57].Y=current.led;}
+            if(module==2){booth.anim[56].Z=current.style;booth.anim[57].Z=current.led;}
+        }
+        public void TestSkins(){
+            for(int i=0;i<skins.Count;i++){
+                for(int module=0;module<3;module++){
+                    ApplyFinish(module,i);
+                    if(effective[module]!=i)throw new InvalidDataException(skins[i].name);
+                }
+            }
+            int custom=skins.FindIndex(f=>f.style==11);
+            if(custom<1)throw new Exception("Missing Painter preset");
+            var preset=skins[custom];
+            string original=preset.paths[0,0];
+            try{
+                foreach(string broken in new[]{FileAt("AbsentTexture.png"),Path.Combine(preset.folder,"Preset.json")}){
+                    ApplyFinish(0,0);preset.paths[0,0]=broken;ApplyFinish(0,custom);
+                    if(effective[0]!=0||booth.anim[56].X!=0||booth.anim[65].X!=0)throw new Exception("Studio fallback");
+                }
+            }finally{preset.paths[0,0]=original;}
+            ApplyFinish(0,0);ApplyFinish(0,custom);ApplyFinish(1,0);
+            if(effective[0]!=custom||effective[1]!=0||SkinIndex(new[]{-1},0)!=0)throw new Exception("Skin recovery");
+            Console.WriteLine("Skin textures, independent assignments, missing and damaged PNG fallback and recovery passed.");
+        }
+        [System.Runtime.InteropServices.DllImport(DLL)] static extern void ClearSkinMap(int slot);
+    }
     static void SkinPanel(Graphics g){
-        SkinIcons();
-        Text(g,"MODULE FINISH",866,122,17,dim,true);
-        Text(g,"Choose a module, then a skin.",865,147,22,mint,true);
+        int pages=(skins.Count+PageSize-1)/PageSize;
+        if(pages>1){
+            Button(g,404,865,121,80,"<");Button(g,405,1150,121,80,">");
+            Text(g,"Page "+(skinPage+1)+" / "+pages,976,138,21,mint,true);
+        }else{
+            Text(g,"MODULE FINISH",866,122,17,dim,true);
+            Text(g,"Choose a module, then a skin.",865,147,22,mint,true);
+        }
         int[] current={draft.skinA,draft.skinMixer,draft.skinB};
         for(int j=0;j<4;j++){
             string label=new[]{"Deck A","Mixer","Deck B","All modules"}[j];
-            if(j<3)label+="   /   "+skinNames[current[j]];
+            if(j<3)label+="   /   "+skins[current[j]].name;
             Button(g,400+j,40+j*303,212,292,label,skinTarget==j);
         }
         int selected=skinTarget==3?(current[0]==current[1]&&current[1]==current[2]?current[0]:-1):current[skinTarget];
-        for(int i=0;i<skinNames.Length;i++){
-            int x=40+405*(i%3),y=305+155*(i/3);
-            var area=new Rectangle(x,y,391,140);targets.Add(410+i,area);
-            bool active=i==selected;
+        for(int i=skinPage*PageSize;i<Math.Min(skins.Count,(skinPage+1)*PageSize);i++){
+            int x=40+303*(i%4),y=305+155*((i%PageSize)/4);
+            var area=new Rectangle(x,y,292,140);targets.Add(410+i,area);
+            bool active=i==selected;var f=skins[i];
             Tile(g,area,active?Color.FromArgb(24,57,58):card,10,hover==410+i);
-            var c=RGB(finishes[i]);var led=RGB(i==0?0x2CF8CE:lampColors[i]);
-            var panel=new Rectangle(x+15,y+16,106,108);
-            using(var bg=new LinearGradientBrush(panel,c,i==6?RGB(0xBD2454):i==7?RGB(0x016477):ControlPaintDark(c),80f))
-                g.FillRectangle(bg,panel);
-            int col=i>=3?i-3:-1;
-            if(col>=0)g.DrawImage(skinIcons,panel,new Rectangle(col*112,0,112,152),GraphicsUnit.Pixel);
-            using(var platter=new LinearGradientBrush(panel,RGB(i==3?0xF4CE84:0x43484D),RGB(i==3?0xAD7A4E:0x040609),42f))
-                g.FillEllipse(platter,x+32,y+23,72,72);
-            if(col>=0)g.DrawImage(skinIcons,new Rectangle(x+33,y+24,70,70),
-                new Rectangle(col*112,152,112,112),GraphicsUnit.Pixel);
-            using(var ring=new Pen(led,3)){
-                g.DrawEllipse(ring,x+34,y+25,68,68);
-                if(i<3)g.DrawEllipse(ring,x+56,y+47,24,24);
-                for(int k=0;k<4;k++)g.DrawLine(ring,x+27+k*22,y+108,x+42+k*22,y+108);
+            if(f.icon!=null)g.DrawImage(f.icon,x+10,y+29,82,82);
+            else using(var p=new Pen(mint,3))g.DrawEllipse(p,x+22,y+42,56,56);
+            using(var font=new Font("Segoe UI",21,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var small=new Font("Segoe UI",15,GraphicsUnit.Pixel))
+            using(var brush=new SolidBrush(dim))
+            using(var format=new StringFormat{Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.LineLimit}){
+                g.DrawString(f.name,font,Brushes.White,new RectangleF(x+99,y+19,188,31),format);
+                g.DrawString(f.description,small,brush,new RectangleF(x+99,y+56,188,60),format);
             }
-            Text(g,skinNames[i],x+137,y+31,29,active?mint:Color.White,true);
-            Text(g,skinNotes[i],x+138,y+79,19,dim);
-            if(active)using(var pen=new Pen(mint,3))g.DrawLine(pen,x+139,y+119,x+365,y+119);
+            if(active)using(var pen=new Pen(mint,3))g.DrawLine(pen,x+99,y+119,x+274,y+119);
         }
     }
-    static Color ControlPaintDark(Color c){return Color.FromArgb(c.R/2,c.G/2,c.B/2);}
-    static Bitmap SkinAtlas(){
-        return Directory.Exists(FileAt("Assets"))?new Bitmap(FileAt(@"Assets\Interface\Skins.png")):DrawSkins();
-    }
-    // Offline contact sheet from actual eye-buffer captures.
+    static string PreviewName(int i){return i==0?"Studio":Path.GetFileName(skins[i].folder);}
     static void SkinGallery(){
-        using(var sheet=new Bitmap(1656,1062))
+        using(var sheet=new Bitmap(1656,18+348*((Math.Min(12,skins.Count)+2)/3)))
         using(var g=Graphics.FromImage(sheet))
         using(var font=Typefaces.Screen(27)){
-            g.Clear(RGB(0x10151D));
-            g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-            for(int i=0;i<skinNames.Length;i++){
+            g.Clear(RGB(0x10151D));g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+            for(int i=0;i<Math.Min(12,skins.Count);i++){
                 int x=18+i%3*546,y=18+i/3*348;
-                using(var pic=new Bitmap(FileAt(skinNames[i]+".png"))){
+                using(var pic=new Bitmap(FileAt(PreviewName(i)+".png"))){
                     g.DrawImage(pic,new Rectangle(x,y,528,260));
-                    using(var bar=new SolidBrush(RGB(i==0?0x2CF8CE:lampColors[i])))g.FillRectangle(bar,x,y+279,5,28);
-                    g.DrawString(skinNames[i],font,Brushes.White,x+14,y+272);
+                    using(var bar=new SolidBrush(RGB(i==0?0x2CF8CE:skins[i].led)))g.FillRectangle(bar,x,y+279,5,28);
+                    g.DrawString(skins[i].name,font,Brushes.White,x+14,y+272);
                 }
             }
             sheet.Save(FileAt("SkinGallery.png"),System.Drawing.Imaging.ImageFormat.Png);
-        }
-    }
-    // Source/Finishes holds rasterized Game-icons masks. Only the packed
-    // atlas ships, with a gutter at the edges of each footprint in the shader.
-    static Bitmap DrawSkins(){
-        var atlas=new Bitmap(336*6,792);
-        using(var g=Graphics.FromImage(atlas)){
-            g.Clear(Color.Transparent);
-            g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-            g.PixelOffsetMode=PixelOffsetMode.HighQuality;
-            for(int i=0;i<6;i++){
-                var save=g.Save();
-                g.SetClip(new Rectangle(i*336,0,336,456));
-                g.TranslateTransform(i*336+168,228);g.ScaleTransform(1.2f,1.2f);
-                DrawStamps(g,i+3,false);g.Restore(save);
-                save=g.Save();
-                g.SetClip(new Rectangle(i*336,456,336,336));
-                g.TranslateTransform(i*336+168,624);g.ScaleTransform(2.1f,2.1f);
-                DrawStamps(g,i+3,true);g.Restore(save);
-            }
-        }
-        return atlas;
-    }
-    // Convert the grayscale source to an ink coverage mask at build time.
-    static void Stamp(Graphics g,string file,float x,float y,float size,int rgb,float turn=0,float opacity=1){
-        using(var source=new Bitmap(FileAt(file+".png")))
-        using(var ink=new System.Drawing.Imaging.ImageAttributes()){
-            float r=((rgb>>16)&255)/255f,b=(rgb&255)/255f,green=((rgb>>8)&255)/255f;
-            ink.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(new[]{
-                new float[]{0,0,0,opacity,0},new float[5],new float[5],new float[5],
-                new float[]{r,green,b,0,1}}));
-            var state=g.Save();
-            g.TranslateTransform(x,y);g.RotateTransform(turn);g.ScaleTransform(size/384,size/384);
-            g.DrawImage(source,new Rectangle(-192,-192,384,384),0,0,384,384,GraphicsUnit.Pixel,ink);
-            g.Restore(state);
-        }
-    }
-    // Cut edge of the wound corrugated strip. Bake the liners and flutes
-    // into the rotating stamp once, leaving the kraft center label intact.
-    static void CorrugatedEdge(Graphics g){
-        var state=g.Save();
-        g.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var liner=new Pen(RGB(0xF6D699),.66f))
-        using(var flute=new Pen(RGB(0x53311D),.60f))
-        using(var seam=new Pen(RGB(0x563321),1.2f)){
-            for(int j=0;j<12;j++){
-                float radius=33+j*2.75f;
-                g.DrawEllipse(liner,-radius,-radius,2*radius,2*radius);
-                int steps=(int)(radius*1.8)*2;
-                var path=new PointF[steps+1];
-                for(int k=0;k<=steps;k++){
-                    double angle=k*2*Math.PI/steps;
-                    float d=radius+.36f+(k%2)*2.02f;
-                    path[k]=new PointF(d*(float)Math.Cos(angle),d*(float)Math.Sin(angle));
-                }
-                g.DrawLines(flute,path);
-            }
-            g.DrawEllipse(seam,-32,-32,64,64);
-        }
-        g.Restore(state);
-    }
-    static void DrawStamps(Graphics g,int skin,bool disc){
-        const int black=0x382017,red=0xA13416,gold=0xFFD895,white=0xF2ECDD;
-        if(skin==3){
-            if(disc){CorrugatedEdge(g);Stamp(g,"flat-paw-print",0,0,47,black,-10);}
-            else{
-                // Both side gutters are clear of the wheels, tempo scales and EQ.
-                Stamp(g,"flat-paw-print",-123,48,15,black,-19);
-                Stamp(g,"flat-paw-print",-120,23,14,black,13);
-                Stamp(g,"flat-paw-print",-125,-2,14,black,-18);
-                Stamp(g,"claw-slashes",126,16,19,red,-12);
-            }
-        }else if(skin==4){
-            if(disc){
-                Stamp(g,"cyber-eye",0,0,45,0x54F6FF);
-                Stamp(g,"circuitry",0,0,110,0x18DCEA,0,.31f);
-            }else foreach(int s in new[]{-1,1}){
-                for(int k=-2;k<=2;k++)
-                    Stamp(g,"circuitry",s*149,68*k,72,k==s?0xFC1465:0x27EEFD,s*90,.88f);
-            }
-        }else if(skin==5){
-            if(disc){
-                Stamp(g,"laurels",0,0,57,gold);
-                Stamp(g,"fleur-de-lys",0,-4,23,gold);
-            }else foreach(int s in new[]{-1,1}){
-                Stamp(g,"fleur-de-lys",s*127,0,15,gold,s*90);
-                for(int k=0;k<9;k++)foreach(int dir in new[]{-1,1})
-                    Stamp(g,"curling-vines",s*127,dir*(19+k*18),18,gold,s*90);
-            }
-        }else if(skin==6||skin==7){
-            if(disc)Stamp(g,skin==6?"sunset":"wave-crest",0,0,43,skin==6?0xFF9856:0x72F5DB);
-        }else if(skin==8){
-            if(disc){
-                Stamp(g,"barbed-wire",0,0,111,white,-21);
-                Stamp(g,"horned-skull",0,0,40,white);
-            }else foreach(int s in new[]{-1,1}){
-                Stamp(g,"evil-wings",s*139,-119,106,white,s*90);
-                Stamp(g,"evil-wings",s*139,126,112,white,s*90);
-                Stamp(g,"barbed-wire",s*163,9,118,white,s*33);
-            }
         }
     }
 }

@@ -231,7 +231,7 @@ partial class Deck {
             var bl=(mount-Vector3.UnitX*128+LocalPlayer.front*.5f)*.001f;
             var br=bl+Vector3.UnitX*.256f;
             var tl=bl+LocalPlayer.rise*.144f;var tr=br+LocalPlayer.rise*.144f;
-            Add(bl,br,tr,17);Add(bl,tr,tl,17);
+            PaintPart("screen");Add(bl,br,tr,17);Add(bl,tr,tl,17);
             for(int i=first;i<geometry.Count;i++){var q=geometry[i];q.color|=3<<16;geometry[i]=q;}
         }
     }

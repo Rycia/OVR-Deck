@@ -705,11 +705,13 @@ partial class Deck {
         if(!offline){var log=new Log();Console.SetOut(log);Console.SetError(log);}
         try {
             Console.WriteLine("OVR Deck "+FileVersionInfo.GetVersionInfo(typeof(Deck).Assembly.Location).FileVersion);
+            DiscoverSkins();
             if(!Libraries(offline))return 1;
             int scanTest=Array.IndexOf(args,"--scan-test");
             if(offline&&scanTest>=0){LocalPlayer.ScanTest(args[scanTest+1]);return 0;}
             if(offline&&!tagReaderReady)return 1;
             if(Array.IndexOf(args,"--panel-test")>=0){TestPanel();return 0;}
+            if(offline&&Array.IndexOf(args,"--skin-test")>=0){using(var gpu=new Surface(1024))gpu.TestSkins();return 0;}
             if(offline&&Array.IndexOf(args,"--package-test")>=0){LocalPlayer.PackageTest();return 0;}
             if(offline&&Array.IndexOf(args,"--models")>=0){new Stereo().ExportModels();return 0;}
             if(Array.IndexOf(args,"--offline")>=0){VerifyStereo();if(Array.IndexOf(args,"--hands")>=0)HandPreview();return 0;}

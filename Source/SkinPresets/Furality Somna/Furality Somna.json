@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Furality Somna",
+  "description": "Dreamweave & gold",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Furality Somna",
+  "colors": {
+    "led": "#FFDF98"
+  },
+  "textures": {
+    "Deck": {},
+    "Mixer": {}
+  },
+  "decals": "Textures/Decals.png"
+}

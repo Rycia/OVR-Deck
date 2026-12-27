@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Studio",
+  "description": "Built-in fallback. This manifest is informational and is ignored by the renderer.",
+  "finish": "Studio",
+  "thumbnail": "Textures/Preview.png",
+  "colors": {},
+  "textures": { "Deck": {}, "Mixer": {} }
+}

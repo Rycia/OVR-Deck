@@ -3,11 +3,17 @@ $ErrorActionPreference='Stop'
 foreach($folder in 'Library','Music','Config','Config\Mixxx','Documentation\Licensing','Documentation\Guides','Documentation\Credits'){
     New-Item -Path (Join-Path $Target $folder) -ItemType Directory -Force | Out-Null
 }
+& "$PSScriptRoot\Copy-Skins.ps1" -Destination $Target
 Copy-Item "$Stage\OVR Deck.exe" $Target
 Copy-Item "$Stage\openvr_api.dll","$Stage\DeckRenderer.dll","$Stage\TagLibSharp.dll" "$Target\Library"
 Copy-Item "$PSScriptRoot\*.json" "$Target\Config"
 Copy-Item "$Stage\OVR Deck.midi.xml","$Stage\OVRDeckTiming.js" "$Target\Config\Mixxx"
-Copy-Item "$Stage\Models" "$Target\Assets" -Recurse
+foreach($module in 'Deck A','Deck B','Mixer','Table'){
+    New-Item -ItemType Directory -Force -Path "$Target\Assets\$module" | Out-Null
+    Copy-Item "$Stage\Models\$module\Full.mesh","$Stage\Models\$module\Low.mesh" "$Target\Assets\$module"
+}
+New-Item -ItemType Directory -Force -Path "$Target\Assets\Interface" | Out-Null
+Copy-Item "$Stage\Models\Interface\Labels.png" "$Target\Assets\Interface"
 Copy-Item "$Stage\Deck.png" "$Target\Assets\Interface"
 New-Item -ItemType Directory -Path "$Target\Assets\Materials" -Force | Out-Null
 Copy-Item "$Stage\Cardboard.jpg","$Stage\Gold.jpg" "$Target\Assets\Materials"

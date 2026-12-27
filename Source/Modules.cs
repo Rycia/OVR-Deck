@@ -91,7 +91,7 @@ partial class Deck {
     class Booth {
         public readonly Module[] modules={new PlayerModule(1,"DECK   A",-290,10),new MixerModule(),new PlayerModule(2,"DECK   B",290,11)};
         public readonly List<Part> all=new List<Part>();
-        public readonly Vector4[] anim=new Vector4[64];
+        public readonly Vector4[] anim=new Vector4[76];
         public Action<int> send;
         class Finger {
             public Part part;

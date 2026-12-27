@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Furality Ultra",
+  "description": "Arcade & graffiti",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Furality Ultra",
+  "colors": {
+    "led": "#27DEFF"
+  },
+  "textures": {
+    "Deck": {},
+    "Mixer": {}
+  },
+  "decals": "Textures/Decals.png"
+}

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "name": "Preset",
+  "description": "Painter starter",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Paint",
+  "colors": {
+    "led": "#FF9050",
+    "panel": "#FFFFFF",
+    "trim": "#FFFFFF",
+    "controls": "#FFFFFF",
+    "jog": "#FFFFFF",
+    "labels": "#FFF8DE",
+    "pads": [
+      "#EF9958",
+      "#FCC475",
+      "#61C8CF",
+      "#80DFB5"
+    ]
+  },
+  "textures": {
+    "Deck": {
+      "baseColor": "Textures/Deck_BaseColor.png",
+      "orm": "Textures/Deck_ORM.png"
+    },
+    "Mixer": {
+      "baseColor": "Textures/Mixer_BaseColor.png",
+      "orm": "Textures/Mixer_ORM.png"
+    }
+  }
+}

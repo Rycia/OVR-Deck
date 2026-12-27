@@ -88,7 +88,10 @@ for (const [name,description] of Object.entries({
   Luxury:'Gold trim, laurel and filigree over satin black.',
   Sunset:'Coral to tangerine with a sunset stamp.',
   Marine:'Teal to seafoam with a breaking wave.',
-  Edge:'Barbed wire, a horned skull and distressed black paint.'
+  Edge:'Barbed wire, a horned skull and distressed black paint.',
+  'Furality Somna':'Gold constellations, indigo panels and pastel pads.',
+  'Furality Ultra':'Arcade sprays, cyan and pink halftones and multicolor pads.',
+  Preset:'The editable Painter starter with teal enamel and copper trim.'
 })) {
   const btn = document.createElement('button');
   btn.textContent = name;

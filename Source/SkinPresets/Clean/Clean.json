@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Clean",
+  "description": "Porcelain & silver",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Clean",
+  "colors": {
+    "led": "#97D9FF"
+  },
+  "textures": {
+    "Deck": {},
+    "Mixer": {}
+  }
+}

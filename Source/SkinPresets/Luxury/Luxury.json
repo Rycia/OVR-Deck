@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Luxury",
+  "description": "Gilded trim & laurel",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Luxury",
+  "colors": {
+    "led": "#FFB643"
+  },
+  "textures": {
+    "Deck": {},
+    "Mixer": {}
+  },
+  "decals": "Textures/Decals.png"
+}

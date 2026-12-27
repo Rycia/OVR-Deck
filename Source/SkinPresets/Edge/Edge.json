@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Edge",
+  "description": "Barbed wire & bone",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Edge",
+  "colors": {
+    "led": "#EAF6FF"
+  },
+  "textures": {
+    "Deck": {},
+    "Mixer": {}
+  },
+  "decals": "Textures/Decals.png"
+}

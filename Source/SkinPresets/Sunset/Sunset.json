@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Sunset",
+  "description": "Ember to tangerine",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Sunset",
+  "colors": {
+    "led": "#FF572E"
+  },
+  "textures": {
+    "Deck": {},
+    "Mixer": {}
+  },
+  "decals": "Textures/Decals.png"
+}

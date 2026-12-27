@@ -855,10 +855,11 @@ partial class Deck {
                     view.Render(head,offsets,rigs,0,false);view.BoothPreview("Studio.png");
                     view.Render(head,offsets,rigs,-1,false);view.BoothPreview("Club.png");
                     if(Array.IndexOf(args,"--skins")>=0){
-                        for(int k=1;k<=9;k++){
-                            settings.skinA=k==9?3:k;settings.skinMixer=k==9?5:k;settings.skinB=k==9?7:k;
+                        for(int k=1;k<=skins.Count;k++){
+                            bool mixed=k==skins.Count;
+                            settings.skinA=mixed?Math.Min(3,skins.Count-1):k;settings.skinMixer=mixed?Math.Min(5,skins.Count-1):k;settings.skinB=mixed?Math.Min(7,skins.Count-1):k;
                             view.Render(head,offsets,rigs,0,false);
-                            view.BoothPreview((k==9?"Mixed":skinNames[k])+".png");
+                            view.BoothPreview((mixed?"Mixed":PreviewName(k))+".png");
                         }
                         SkinGallery();
                         settings.skinA=settings.skinMixer=settings.skinB=0;
@@ -879,7 +880,7 @@ partial class Deck {
                     view.PadPreview();
                     if(Array.IndexOf(args,"--skins")>=0){
                         view.PadPreview(true);
-                        settings.skinA=3;view.Render(head,offsets,rigs,0,false);view.PadPreview(true,"CatscratchRim.png");
+                        settings.skinA=SkinIndex(new[]{3},0);view.Render(head,offsets,rigs,0,false);view.PadPreview(true,"CatscratchRim.png");
                         settings.skinA=0;
                     }
                 }

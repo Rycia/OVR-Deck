@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Cyber",
+  "description": "Worn alloy & neon",
+  "thumbnail": "Textures/Preview.png",
+  "finish": "Cyber",
+  "colors": {
+    "led": "#03E7FF"
+  },
+  "textures": {
+    "Deck": {},
+    "Mixer": {}
+  },
+  "decals": "Textures/Decals.png"
+}

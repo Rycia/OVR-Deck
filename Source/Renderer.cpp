@@ -21,9 +21,9 @@ V operator-(V a,V b){return {a.x-b.x,a.y-b.y,a.z-b.z};}
 V operator*(V v,float s){return {v.x*s,v.y*s,v.z*s};}
 V cross(V a,V b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 V unit(V v){return v*(1.f/std::sqrt(std::max(1e-16f,v.x*v.x+v.y*v.y+v.z*v.z)));}
-struct Vertex { V p; unsigned color; V normal; };
+struct Vertex { V p; unsigned color; V normal; unsigned paint; };
 struct Frame { V eye; float scale; V right; float ox; V up; float oy; V normal; float pad; V base;float travel; V ax;float mode; V ay;float spare; V az;float reserved; };
-static_assert(sizeof(Frame)==128 && sizeof(Vertex)==28);
+static_assert(sizeof(Frame)==128 && sizeof(Vertex)==32);
 constexpr unsigned capacity=52000;
 unsigned N,samples;
 ComPtr<ID3D11Texture2D> panel;
@@ -90,7 +90,7 @@ cbuffer Camera {
     float3 ay; float spare;
     float3 az; float reserved;
 };
-cbuffer Controls:register(b1) {float4 control[64];};
+cbuffer Controls:register(b1) {float4 control[76];};
 cbuffer Lenses:register(b3) {float4 lensBox[128];};
 Texture2D silk:register(t2);
 Texture2D displayA:register(t8);
@@ -105,7 +105,9 @@ Texture2D brushed:register(t13);
 Texture2D alloy:register(t14);
 Texture2D polymer:register(t15);
 Texture2D irradiance:register(t16);
-Texture2D artwork:register(t17);
+Texture2D paintA:register(t24), paintM:register(t25), paintB:register(t26);
+Texture2D ormA:register(t27), ormM:register(t28), ormB:register(t29);
+Texture2D artA:register(t30), artM:register(t31), artB:register(t32);
 TextureCube studioCube:register(t18);
 Texture2D kraft:register(t19);
 Texture2D goldMetal:register(t20);
@@ -120,9 +122,9 @@ float3 spill(float3 p){
     float fade=saturate(1-abs(p.z-.008)*22);
     return irradiance.SampleLevel(glass,uv,0).rgb*fade*fade;
 }
-struct Output { float4 pos:SV_Position; nointerpolation float4 color:COLOR; float3 local:TEXCOORD0; float2 ink:TEXCOORD1; float3 norm:NORMAL; float2 lens:TEXCOORD2; };
-Output vs(float3 p:POSITION,float4 c:COLOR,float3 norm:NORMAL){
-    Output o;
+struct Output { float4 pos:SV_Position; nointerpolation float4 color:COLOR; float3 local:TEXCOORD0; float2 ink:TEXCOORD1; float3 norm:NORMAL; float2 lens:TEXCOORD2; float2 paint:TEXCOORD3; };
+Output vs(float3 p:POSITION,float4 c:COLOR,float3 norm:NORMAL,float2 paint:TEXCOORD0){
+    Output o;o.paint=paint;
     o.color=c;o.norm=norm;o.ink=p.xy;o.lens=0;
     if(c.a<.5){
         int id=int(c.g*255+.5);
@@ -152,6 +154,14 @@ Output vs(float3 p:POSITION,float4 c:COLOR,float3 norm:NORMAL){
                 float2x2 turn=float2x2(cs.x,cs.y,-cs.y,cs.x);
                 p.xy=pivot+mul(turn,p.xy-pivot);
                 o.norm.xy=mul(turn,norm.xy);
+            }else if((mat==20||mat==21)&&control[56][p.x<0?0:2]==11){
+                float2 center=float2(p.x>0?.265:-.315,-.008);
+                float2 cs=control[p.x<0?0:59].wz;
+                if(dot(cs,cs)>.5){
+                    float2x2 turn=float2x2(cs.x,cs.y,-cs.y,cs.x);
+                    p.xy=center+mul(turn,p.xy-center);
+                    o.norm.xy=mul(turn,norm.xy);
+                }
             }else if(mat==18||mat==19){
                 float2 center=float2(p.x>0?.265:-.315,-.008);
                 float2 cs=normalize(motion.yx);
@@ -176,7 +186,11 @@ float3 palette(float packed){
     uint c=(uint)packed;
     return float3(c>>16,(c>>8)&255,c&255)/255.;
 }
-float4 shade(Output i,int skin,float3 accent){
+float4 shade(Output i,int skin,float3 accent,int module){
+    int baseIndex=64+module*4;
+    float4 dyes=control[baseIndex], options=control[baseIndex+1];
+    int flags=int(options.x);
+    float4 pads=control[baseIndex+2];
     if(i.color.a>.5){
         if(mode<0){
             float3 normal=normalize(i.norm);
@@ -305,9 +319,12 @@ float4 shade(Output i,int skin,float3 accent){
         int padIndex=(m-25)%4;
         cueColor=padIndex==0?float3(.29,1,.76):padIndex==1?float3(1,.57,.15):
             padIndex==2?float3(.28,.71,1):float3(1,.35,.67);
+        if(skin==9)cueColor=lerp(float3(.51,.96,1),float3(1,.56,.89),padIndex/3.0);
+        if(skin==10)cueColor=padIndex==0?float3(1,.68,.01):padIndex==1?float3(.56,1,.09):padIndex==2?accent:float3(1,.31,.91);
         if(skin==4)cueColor=(padIndex%2)==0?accent:float3(1,.06,.46);
         if(skin==5||skin==6||skin==7)cueColor=lerp(accent,1,padIndex*.11);
         if(skin==2||skin==8)cueColor=float3(.95,.97,1);
+        if(skin&&pads[padIndex]>=0)cueColor=palette(pads[padIndex]);
         if(m<29)return float4(cueColor*(i.color.g>.5?1:.55),1);
         m=16;
     }
@@ -342,7 +359,7 @@ float4 shade(Output i,int skin,float3 accent){
         float4 levels=baked.SampleLevel(wrapSampler,p.xy*float2(1,1)+float2(.5,m==6?.25:.75),0);
         shadow=mode==1?levels.r:mode==2?levels.g:levels.b;
     }
-    if(m==24){
+    if(m==24&&skin!=11&&(flags&1)==0){
         // Slotted front and rear grilles with two countersunk fasteners.
         float x=p.x-(abs(p.x)<.14?0:p.x<0?-.29:.29);
         float depth=p.z+.032;
@@ -380,6 +397,8 @@ float4 shade(Output i,int skin,float3 accent){
     bool trim=m==18||m==19||m==1||m==8;
     float2 panel=float2(p.x-(abs(p.x)<.14?0:rightDeck?.29:-.29),p.y);
     if(skin==1&&trim){albedo=float3(.62,.68,.72);rough=.24;}
+    if(skin==9&&trim){albedo=float3(.94,.63,.29);rough=.27;}
+    if(skin==10&&trim){albedo=float3(.05,.52,.86);rough=.29;}
     if(skin==4&&trim){albedo=float3(.19,.11,.3);rough=.29;}
     if(skin==5&&m==22){albedo=float3(.034,.027,.019);rough=.65;}
     // Sample only the active material. T and B follow the projected surface.
@@ -435,6 +454,18 @@ float4 shade(Output i,int skin,float3 accent){
         metal=lerp(metal,map.a,.26);
         albedo*=clamp(1+grainValue*1.75,.68,1.36);
     }
+    [branch] if(skin!=0){
+        float dye=plate?dyes.x:trim?dyes.y:m==20||m==21?dyes.w:dyes.z;
+        if(dye>=0){float3 c=palette(dye);albedo=c*c;}
+        [branch] if(flags&1){
+            float3 c=module==0?paintA.Sample(glass,i.paint).rgb:module==1?paintM.Sample(glass,i.paint).rgb:paintB.Sample(glass,i.paint).rgb;
+            albedo=c*c*(dye<0?float3(1,1,1):albedo);
+        }
+        [branch] if(flags&2){
+            float3 orm=module==0?ormA.Sample(glass,i.paint).rgb:module==1?ormM.Sample(glass,i.paint).rgb:ormB.Sample(glass,i.paint).rgb;
+            shadow*=orm.r;rough=max(.12,orm.g);metal=orm.b;
+        }
+    }
     float nl=saturate(dot(n,l)),nv=max(.01,saturate(dot(n,v))),nh=saturate(dot(n,h));
     float a2=rough*rough*rough*rough;
     float den=nh*nh*(a2-1)+1;
@@ -485,7 +516,7 @@ float4 shade(Output i,int skin,float3 accent){
         float grooves=.5+.5*cos(ring*4.5)*(1-smoothstep(.2,.86,footprint));
         float facet=abs(dot(radial,normalize(float2(.62,.74)+v.xy*.85)));
         float fan=pow(facet,16)+.36*pow(facet,3);
-        lit=min(lit,.042)*.65+float3(.009,.010,.013);
+        if(skin!=11&&(flags&1)==0)lit=min(lit,.042)*.65+float3(.009,.010,.013);
         if(travel<=0)lit+=float3(.115,.136,.169)*fan*(.55+.45*grooves);
         float grooveEdge=1-smoothstep(.18,.36+footprint,abs(ring-59.5));
         lit*=1-.66*grooveEdge;
@@ -506,7 +537,7 @@ float4 shade(Output i,int skin,float3 accent){
     }
     // Skin layers are below the engraved legends and local light spill.
     // Neutral Studio bypasses the entire finish, including its decal lookup.
-    [branch] if(skin!=0){
+    [branch] if(skin!=0&&skin!=11){
         bool wheel=m==20||m==21;
         if(plate&&!paper){
             float t=saturate(.5+(p.y+.26*panel.x)/.38);
@@ -515,23 +546,27 @@ float4 shade(Output i,int skin,float3 accent){
             if(skin==6)pigment=lerp(float3(.97,.27,.37),float3(1,.84,.26),t);
             if(skin==7)pigment=lerp(float3(.04,.65,.71),float3(.54,1,.85),t);
             if(skin==1||skin==6||skin==7)lit=(pigment*pigment*(.87+.21*nl)+lit*.61)*(.30+.70*shadow);
+            else if(skin==9)lit=lit*.63+lerp(float3(.099,.043,.24),float3(.013,.026,.13),t)*shadow;
+            else if(skin==10)lit=lit*.64+lerp(float3(.016,.022,.058),float3(.005,.059,.18),t)*shadow;
             else if(skin==4)lit=lit*float3(.48,.31,.91)+float3(.002,.003,.014);
             else lit*=skin==2?.38:.25;
         }
         if(skin==1&&m==20)lit=lit*.58+.056;
         if(skin==4&&m==20)lit=lit*float3(.76,.63,1.28)+float3(.012,.004,.026);
         if(skin>=5&&m==20)lit*=.48;
+        if(skin==9&&wheel)lit+=lerp(float3(.013,.012,.07),float3(.095,.059,.31),saturate(length(delta)*15));
+        if(skin==10&&wheel)lit+=lerp(float3(.12,.003,.16),float3(.004,.068,.22),saturate(.5+delta.x*8));
         if(gilded)lit+=albedo*.037;
         if(!paper&&(m==8||m==15))lit+=accent*accent*.014;
-        [branch] if((plate||wheel)&&skin>=3){
+        [branch] if((plate||wheel)&&(flags&4)){
             float2 uv=panel/float2(.280,-.380)+.5;
             if(wheel){
                 float2 cs=player.wz;
                 uv=float2(delta.x*cs.x-delta.y*cs.y,delta.x*cs.y+delta.y*cs.x)/float2(.16,-.16)+.5;
             }
             uv=clamp(uv,.005,.995);
-            float2 stamp=float2((skin-3+uv.x)/6,wheel?(456+336*uv.y)/792:456*uv.y/792);
-            float4 sticker=artwork.Sample(glass,stamp);
+            float2 stamp=float2(uv.x,wheel?(456+336*uv.y)/792:456*uv.y/792);
+            float4 sticker=module==0?artA.Sample(glass,stamp):module==1?artM.Sample(glass,stamp):artB.Sample(glass,stamp);
             float mask=sticker.a;
             if(plate){
                 if(skin==4||skin==8)mask*=smoothstep(.102,.121,abs(panel.x));
@@ -611,7 +646,7 @@ float4 shade(Output i,int skin,float3 accent){
     if((m==5||m==13||m==16||(m==21&&player.y==0))&&n.z>.9){
         float text=silk.Sample(wrapSampler,i.ink*float2(.9765625,-1.953125)+.5).r;
         bool black=paper||luminous||plate&&(skin==1||skin==3||skin==6||skin==7);
-        if(m!=21||skin<3)color=lerp(color,black?float3(.035,.046,.063):skin==5?float3(1,.81,.49):float3(.87,.96,1),text);
+        if(m!=21||skin<3||skin==11)color=lerp(color,skin&&options.y>=0&&!luminous?palette(options.y):black?float3(.035,.046,.063):skin==5?float3(1,.81,.49):float3(.87,.96,1),text);
     }
     return float4(color,1);
 }
@@ -619,8 +654,8 @@ float4 shade(Output i,int skin,float3 accent){
 float4 ps(Output i):SV_Target {
     int mat=int(i.color.r*255+.5);
     int module=abs(i.local.x)<.14?1:i.local.x<0?0:2;
-    int skin=(i.color.a>.5||mat==6||mat==9)?0:int(control[56][module]);
-    float4 result=shade(i,skin,palette(control[57][module]));
+    int skin=(i.color.a>.5||mat==6||mat==9||all(i.paint==0))?0:int(control[56][module]);
+    float4 result=shade(i,skin,palette(control[57][module]),module);
     if((skin==2||skin==8)&&!all(result.rgb==float3(1,.7451,.204))){
         float mono=dot(result.rgb,float3(.26,.62,.12));
         float grain=0;
@@ -773,9 +808,10 @@ API HRESULT Start(unsigned n,unsigned aa,unsigned filter,ID3D11Texture2D** outpu
     D3D11_INPUT_ELEMENT_DESC elements[]={
         {"POSITION",0,DXGI_FORMAT_R32G32B32_FLOAT,0,0,D3D11_INPUT_PER_VERTEX_DATA,0},
         {"COLOR",0,DXGI_FORMAT_R8G8B8A8_UNORM,0,12,D3D11_INPUT_PER_VERTEX_DATA,0},
-        {"NORMAL",0,DXGI_FORMAT_R32G32B32_FLOAT,0,16,D3D11_INPUT_PER_VERTEX_DATA,0}};
+        {"NORMAL",0,DXGI_FORMAT_R32G32B32_FLOAT,0,16,D3D11_INPUT_PER_VERTEX_DATA,0},
+        {"TEXCOORD",0,DXGI_FORMAT_R16G16_UNORM,0,28,D3D11_INPUT_PER_VERTEX_DATA,0}};
     ComPtr<ID3D11InputLayout> layout;
-    CHECK(dev->CreateInputLayout(elements,3,v->GetBufferPointer(),v->GetBufferSize(),&layout));
+    CHECK(dev->CreateInputLayout(elements,4,v->GetBufferPointer(),v->GetBufferSize(),&layout));
     D3D11_BUFFER_DESC b={capacity*sizeof(Vertex),D3D11_USAGE_DYNAMIC,D3D11_BIND_VERTEX_BUFFER,D3D11_CPU_ACCESS_WRITE};
     CHECK(dev->CreateBuffer(&b,nullptr,&vertices));
     b.BindFlags=D3D11_BIND_INDEX_BUFFER;
@@ -784,7 +820,7 @@ API HRESULT Start(unsigned n,unsigned aa,unsigned filter,ID3D11Texture2D** outpu
     ctx->IASetIndexBuffer(indices.Get(),DXGI_FORMAT_R16_UINT,0);
     b={sizeof(Frame),D3D11_USAGE_DEFAULT,D3D11_BIND_CONSTANT_BUFFER};
     CHECK(dev->CreateBuffer(&b,nullptr,&constants));
-    b.ByteWidth=64*16;
+    b.ByteWidth=76*16;
     CHECK(dev->CreateBuffer(&b,nullptr,&controlBuffer));
     ctx->VSSetConstantBuffers(1,1,controlBuffer.GetAddressOf());
     ctx->PSSetConstantBuffers(1,1,controlBuffer.GetAddressOf());
@@ -813,6 +849,9 @@ API HRESULT Start(unsigned n,unsigned aa,unsigned filter,ID3D11Texture2D** outpu
 
 static ComPtr<ID3D11Texture2D> playerMaps[5];
 static ComPtr<ID3D11ShaderResourceView> playerViews[5];
+API void ClearSkinMap(int slot){
+    if(slot>=24&&slot<=32){ID3D11ShaderResourceView* empty=nullptr;ctx->PSSetShaderResources(slot,1,&empty);}
+}
 API HRESULT Wood(const void* bits,UINT width,UINT height,UINT stride,UINT slot){
     D3D11_TEXTURE2D_DESC d={width,height,0,1,DXGI_FORMAT_B8G8R8A8_UNORM,{1,0},D3D11_USAGE_DEFAULT,
         D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_RENDER_TARGET,0,D3D11_RESOURCE_MISC_GENERATE_MIPS};

@@ -34,6 +34,21 @@ partial class Deck {
             simple=true;
             BuildLevel();
             vertices=geometry.ToArray(); SmoothNormals(); geometry=null;
+            if(paintParts.Count==0){
+                for(int i=0;i<8;i++){
+                    if(i%4==3)continue;
+                    string path=FileAt((i%4==1?"Mixer":"Deck")+(i<4?"Full":"Low")+".uv");
+                    int first=i==0?0:ends[i-1];
+                    byte[] bytes=File.ReadAllBytes(path);
+                    if(bytes.Length!=(ends[i]-first)*4)throw new InvalidDataException("Re-export UVs for "+path);
+                    for(int v=first;v<ends[i];v++)vertices[v].paint=BitConverter.ToUInt32(bytes,(v-first)*4);
+                }
+            }
+        }
+        readonly List<string> paintParts=new List<string>();
+        void PaintPart(string shape){
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--paint-source")>=0)
+                paintParts.Add(geometry.Count+" "+shape);
         }
         void BuildLevel(){
             BuildModules();
@@ -111,6 +126,7 @@ partial class Deck {
         }
         // Four rounded rectangular loops form the bevels and vertical edge.
         void Box(float w,float h,float radius,float bottom,float top,float bevel,int material,float dx,float dy){
+            PaintPart("box");
             Vector3[] last=null;
             radius=Math.Min(radius,Math.Min(w,h));bevel=Math.Min(bevel,radius);
             for(int layer=0;layer<4;layer++){
