@@ -31,6 +31,7 @@ try {
     $runtime = (Get-Content "$env:USERPROFILE\AppData\Local\openvr\openvrpaths.vrpath" -Raw | ConvertFrom-Json).runtime[0]
     Copy-Item "$runtime\bin\win64\openvr_api.dll" $out
     Copy-Item "$PSScriptRoot\*.json","$PSScriptRoot\Wood*.jpg","$PSScriptRoot\*.pbr","$PSScriptRoot\Fonts\*.ttf","$PSScriptRoot\Credits.txt" $out
+    Copy-Item "$PSScriptRoot\Finishes\*.pbr","$PSScriptRoot\Finishes\*.jpg","$PSScriptRoot\Finishes\*.png" $out
     $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (!$vs) { throw 'Install the Visual Studio x64 C++ build tools and Windows SDK.' }
     & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
@@ -48,7 +49,7 @@ try {
     } finally { Pop-Location }
     "[assembly:System.Reflection.AssemblyFileVersion(""$version"")]" | Set-Content "$work\Version.cs" -Encoding ascii
     Copy-Item "$PSScriptRoot\OVRDeckTiming.js","$PSScriptRoot\Tempo API.md" $out
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/win32icon:$PSScriptRoot\Deck.ico" "/r:$out\TagLibSharp.dll" /platform:x64 /optimize+ "/out:$out\OVR Deck.exe" /r:System.Windows.Forms.dll /r:System.Xml.Linq.dll "$PSScriptRoot\Skins.cs" "$PSScriptRoot\DeckDisplay.cs" "$PSScriptRoot\Player.cs" "$PSScriptRoot\Transport.cs" "$PSScriptRoot\Routing.cs" "$PSScriptRoot\Catalog.cs" "$PSScriptRoot\Keys.cs" "$PSScriptRoot\Cues.cs" "$PSScriptRoot\Library.cs" "$PSScriptRoot\Scanner.cs" "$PSScriptRoot\Package.cs" "$PSScriptRoot\Formats.cs" /r:System.Drawing.dll /r:System.Numerics.dll "$work\Version.cs" "$PSScriptRoot\Dashboard.cs" "$PSScriptRoot\Layout.cs" "$PSScriptRoot\Performance.cs" "$PSScriptRoot\Visibility.cs" "$PSScriptRoot\Metrics.cs" "$PSScriptRoot\FrameClock.cs" "$PSScriptRoot\HandPreview.cs" "$PSScriptRoot\Deck.cs" "$PSScriptRoot\Hands.cs" "$PSScriptRoot\Stereo.cs" "$PSScriptRoot\Modules.cs" "$PSScriptRoot\Midi.cs" "$PSScriptRoot\Profiles.cs" "$PSScriptRoot\PresetFiles.cs" "$PSScriptRoot\BoothMesh.cs" "$PSScriptRoot\BoothTest.cs" "$PSScriptRoot\Texture.cs" "$PSScriptRoot\..\OVR Deck\Assets\SteamVR\Plugins\openvr_api.cs" "$PSScriptRoot\TempoFeed.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/win32icon:$PSScriptRoot\Deck.ico" "/r:$out\TagLibSharp.dll" /platform:x64 /optimize+ "/out:$out\OVR Deck.exe" /r:System.Windows.Forms.dll /r:System.Xml.Linq.dll "$PSScriptRoot\Skins.cs" "$PSScriptRoot\DeckDisplay.cs" "$PSScriptRoot\Player.cs" "$PSScriptRoot\Transport.cs" "$PSScriptRoot\Routing.cs" "$PSScriptRoot\Catalog.cs" "$PSScriptRoot\Keys.cs" "$PSScriptRoot\Cues.cs" "$PSScriptRoot\Library.cs" "$PSScriptRoot\Scanner.cs" "$PSScriptRoot\Package.cs" "$PSScriptRoot\Formats.cs" /r:System.Drawing.dll /r:System.Numerics.dll "$work\Version.cs" "$PSScriptRoot\Dashboard.cs" "$PSScriptRoot\Layout.cs" "$PSScriptRoot\Performance.cs" "$PSScriptRoot\Visibility.cs" "$PSScriptRoot\Metrics.cs" "$PSScriptRoot\FrameClock.cs" "$PSScriptRoot\HandPreview.cs" "$PSScriptRoot\Deck.cs" "$PSScriptRoot\Hands.cs" "$PSScriptRoot\Stereo.cs" "$PSScriptRoot\Modules.cs" "$PSScriptRoot\Midi.cs" "$PSScriptRoot\Profiles.cs" "$PSScriptRoot\PresetFiles.cs" "$PSScriptRoot\BoothMesh.cs" "$PSScriptRoot\BoothTest.cs" "$PSScriptRoot\Texture.cs" "$PSScriptRoot\openvr_api.cs" "$PSScriptRoot\TempoFeed.cs"
     if ($LASTEXITCODE) {throw 'Compilation failed'}
     & "$out\OVR Deck.exe" --offline --player-test --resize-test --mapping --materials --render-test | Out-Host
     if ($LASTEXITCODE) {throw 'Self-test failed'}
@@ -70,14 +71,7 @@ try {
         & "$($package.FullName)\OVR Deck.exe" --offline --package-test | Out-Host
         if ($LASTEXITCODE) {throw 'Packaged build test failed'}
         [IO.Directory]::Move($package.FullName,$dest)
-        try {
-            $shell = New-Object -ComObject WScript.Shell
-            $shortcut = $shell.CreateShortcut("$dest\Low Graphics.lnk")
-            $shortcut.TargetPath = "$dest\OVR Deck.exe"
-            $shortcut.Arguments = '--safe'
-            $shortcut.WorkingDirectory = $dest
-            $shortcut.Save()
-        } catch { Write-Warning "Use --safe for low graphics. Shortcut unavailable: $_" }
+        @('@echo off','start "" "%~dp0OVR Deck.exe" --safe') | Set-Content "$dest\Low Graphics.cmd" -Encoding ascii
         $number | Set-Content $counter
         Write-Host "Built $dest"
     }

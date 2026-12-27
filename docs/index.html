@@ -1,0 +1,375 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OVR Deck · User manual</title><meta name="description" content="Learn to mix in SteamVR with OVR Deck. Hands-on tutorials, hardware tour, profiles, audio routing and performance."><link rel="icon" href="images/icon.png"><link rel="stylesheet" href="manual.css"><script defer src="mappings.js"></script><script defer src="manual.js"></script></head>
+<body><header><button id="menu" aria-controls="rail" aria-expanded="false">☰</button><a href="#welcome" class="brand"><img src="images/icon.png" width="34" height="34" alt="">OVR Deck <span>Manual</span></a><a class="repo" href="https://github.com/Rycia/OVR-Deck">GitHub ↗</a><a class="cta" href="https://github.com/Rycia/OVR-Deck/releases/latest">Download ↓</a></header>
+<div class="layout"><nav id="rail" aria-label="Chapters"><input type="search" id="search" placeholder="Find a topic   /" aria-label="Find a topic"><div id="empty" hidden>No topics found</div>
+<strong>Start here</strong>
+<a href="#welcome">Your first session</a>
+<a href="#first">Mix two local tracks</a>
+<a href="#tour">Explore the hardware</a>
+<strong>Play locally</strong>
+<a href="#library">Library & search</a>
+<a href="#cues">Player, cues & timing</a>
+<a href="#audio">Audio & private cue</a>
+<strong>MIDI & hosts</strong>
+<a href="#midi">Your first MIDI mix</a>
+<a href="#mixxx">Mixxx</a>
+<a href="#live">Ableton Live</a>
+<a href="#rekordbox">rekordbox</a>
+<a href="#djay">djay Pro</a>
+<a href="#resolume">Resolume</a>
+<a href="#map">MIDI address lookup</a>
+<a href="#custom">Make a MIDI preset</a>
+<strong>Dashboard</strong>
+<a href="#controls">Controls & gestures</a>
+<a href="#hands">Hands & deck position</a>
+<a href="#graphics">Graphics & lighting</a>
+<a href="#skins">Module skins</a>
+<a href="#performance">Performance & Stats</a>
+<strong>Reference</strong>
+<a href="#files">Configuration files</a>
+<a href="#help">Troubleshooting & logs</a>
+</nav><main><article id="welcome"><small>Start here &nbsp; / &nbsp; 01</small><h1 tabindex="-1">Your first session</h1><p class="lead">Two players, one mixer and a pair of tracked hands. Learn on the included tracks, then bring your own library or run another app from the same controls.</p>
+<figure><a href="images/Studio.webp"><img src="images/Studio.webp" loading="eager" alt="The complete booth in Studio. Deck A sits on the left, the mixer in the middle and Deck B on the right."></a><figcaption>The complete booth in Studio. Deck A sits on the left, the mixer in the middle and Deck B on the right.</figcaption></figure>
+<div class="choices"><a href="#first"><small>01 / Local audio</small>Mix the included tracks ↗</a><a href="#midi"><small>02 / External software</small>Control a MIDI host ↗</a></div>
+<h2>Install on Windows</h2>
+<ol><li>Use a 64-bit Windows PC with SteamVR, a tracked headset and controllers. The renderer uses Direct3D 11. Local playback needs Windows media features and XAudio2.</li>
+<li>Open <a href="https://github.com/Rycia/OVR-Deck/releases/latest">GitHub Releases</a>. Choose the <b>OVR-Deck-Windows-x64</b> ZIP under Assets. The source archives are for developers.</li>
+<li>Extract the entire archive into a writable folder such as <code>D:\OVR Deck</code>. Keep the <code>Build</code> folder and the numbered folder inside it. Unzip future builds into the same parent to keep your preferences and cue points.</li>
+<li>Start SteamVR. Launch VRChat in SteamVR mode if you want to play there. Open <code>Build\YYYY.MM.DD.N\OVR Deck.exe</code>. There is no desktop window or automatic startup. Open the SteamVR dashboard and select the OVR Deck play icon.</li>
+<li>Close the dashboard and look slightly down. You should see a booth about 54 cm ahead. Open <b>Deck → Recenter deck</b> if you lose it. The overlay stays in your physical room as your avatar walks.</li>
+</ol><aside>Keep your real play area clear. The slab and handles are virtual. Start with low volume and keep your stream muted during setup.</aside>
+<h2>First contact</h2>
+<p>Point down. Touch PLAY with the gold fingertip, then lift. Try the large physical controls with the dashboard closed. Use the trigger on the mounted screens. If pressing feels awkward, pick <b>Controls → Buttons → Both</b> and try pointing and clicking instead.</p>
+<h2>Leaving the booth</h2>
+<p>Closing the dashboard restores the booth. Audio continues while you adjust settings. Pause both players before leaving. <b>Exit</b> at top right quits OVR Deck. Launching the same build twice recenters it. A newer build under the same Build folder replaces an older instance.</p>
+<a href="#help">Missing the booth, sound or hands? Open troubleshooting →</a>
+</article>
+<article id="first"><small>Start here &nbsp; / &nbsp; 02</small><h1 tabindex="-1">Mix two local tracks</h1><p class="lead">Practice a transition from 104 to 107 BPM. You can do this whole exercise with the supplied album and one playback device.</p>
+<figure><a href="images/KeyBrowser.webp"><img src="images/KeyBrowser.webp" loading="lazy" alt="Browse lists title, first artist, genre, source key and BPM. The arrows below the list move through results."></a><figcaption>Browse lists title, first artist, genre, source key and BPM. The arrows below the list move through results.</figcaption></figure>
+<h2>01 / Set up the mixer</h2>
+<ol><li>In <b>Library</b> choose A, then B. Both mode buttons should read <b>Internal</b>. In <b>Audio</b> use a playback device you can hear for Stream / master. Leave DJ headphones Off if you have one device.</li>
+<li>Close the dashboard. Center the five knobs on each channel. Set MAIN near center at low system volume. Move the horizontal crossfader left to A. Raise A’s channel fader halfway and lower B’s fully.</li>
+<li>On A, click <b>Browse</b> with the trigger. Select <b>I Thought You Were Cool</b> (104 BPM). Hold Load A for 0.65 seconds. On B, load <b>Quiet Moonlit Countrysides</b> (107 BPM). The dashboard Library’s Load button works too.</li>
+</ol><h2>02 / Find the beat</h2>
+<ol><li>Press A’s physical <b>PLAY</b>. Watch the channel meter. If it reaches red, turn GAIN down. Count “one, two, three, four” along with the kick.</li>
+<li>With B paused, click its waveform near a clear first beat. Jog to refine the spot. Tap <b>CUE</b> while paused to mark it. If you have a separate headphone device, <a href="#audio">preview B privately</a> before going live.</li>
+<li>Enable <b>Key Lock</b> on B to keep its pitch. Press B’s <b>SYNC</b> to follow A. On the next natural phrase change, press B’s PLAY on “one.” Its live tempo should read about 104. Check the white ticks on the middle screen.</li>
+</ol><figure><a href="images/LiveBPM.webp"><img src="images/LiveBPM.webp" loading="lazy" alt="Read the adjusted BPM above the waveform. This example shows a 120 BPM source at +8%."></a><figcaption>Read the adjusted BPM above the waveform. This example shows a 120 BPM source at +8%.</figcaption></figure>
+<h2>03 / Make the transition</h2>
+<ol><li>With the crossfader still fully left, bring B’s level up to match A. Ease B’s LOW down to avoid doubling the bass. Turn off PFL if you were previewing.</li>
+<li>Over eight counts, move the crossfader toward the center. Over the next eight, lower A’s LOW and bring B’s LOW back to center. Listen for two kicks flamming. If needed, pull back toward A and try B’s cue on the next “one.”</li>
+<li>Finish moving to B. Pause A and lower its level. Disengage SYNC on B to keep the matched speed. Bring its tempo slider back to center gradually if you want the original 107 BPM.</li>
+</ol><aside>Try again with <b>4 LOOP</b> on A before you introduce B. This buys four repeating beats while you practice. Press it again to leave the loop. Beat alignment cannot choose the right musical phrase for you.</aside>
+</article>
+<article id="tour"><small>Start here &nbsp; / &nbsp; 03</small><h1 tabindex="-1">Explore the hardware</h1><p class="lead">Select a numbered point for a quick explanation. Both decks have identical controls. These descriptions assume both players are Internal.</p>
+<div class="pinboard"><img src="images/Studio.webp" alt="Two decks with a two-channel mixer between them" width="2084" height="1027"><div id="pins"></div></div><output id="tip" aria-live="polite">Choose a point on the booth.</output>
+<h2>Player controls</h2>
+<div class="overflow"><table><tr><th>Control</th><th>In the booth</th></tr>
+<tr><td>LOAD</td><td>Hold for 0.65 seconds to load the selected file paused. A playing track is protected. Pause first.</td></tr>
+<tr><td>SYNC</td><td>Follow the other internal deck’s speed and grid. Press again to stop following. Both need BPM.</td></tr>
+<tr><td>4 LOOP</td><td>Loop four beats from the current grid beat. An orange region marks the loop. Press again or jump outside it to leave. Pause retains it.</td></tr>
+<tr><td>NUDGE / jog</td><td>Scrub the paused track. While playing, bend its speed temporarily to align beats. It is a nudge wheel without vinyl scratching.</td></tr>
+<tr><td>TEMPO</td><td>Adjust the speed up to ±8%. The middle mark restores normal speed. Moving it cancels follow.</td></tr>
+<tr><td>CUE</td><td>While paused, store a return position. While playing, stop and return to that point. Separate from pads 1–4.</td></tr>
+<tr><td>PLAY / PAUSE</td><td>Start or pause at the current position. The physical label changes as you play.</td></tr>
+<tr><td>Pads 1–4</td><td>Press an empty pad to save a numbered hot cue. Press a lit one to jump there. See <a href="#cues">cue editing</a>.</td></tr>
+</table></div><figure><a href="images/JogRim.webp"><img src="images/JogRim.webp" loading="lazy" alt="The jog’s grip ring and center label rotate. Use the tempo slider to its right for a lasting speed change."></a><figcaption>The jog’s grip ring and center label rotate. Use the tempo slider to its right for a lasting speed change.</figcaption></figure>
+<h2>Mixer strips</h2>
+<div class="overflow"><table><tr><th>Control</th><th>What you hear</th></tr>
+<tr><td>GAIN</td><td>Set channel input level before EQ and the fader. Turn down if the top red meter segment lights.</td></tr>
+<tr><td>HI / MID / LOW</td><td>Shape treble, middle and bass. Crossovers are near 2.8 kHz and 240 Hz. Center each for neutral EQ.</td></tr>
+<tr><td>FILTER</td><td>Turn left to remove highs, right to remove lows. Center is neutral. Gain, EQ and filtering also affect private cue.</td></tr>
+<tr><td>PFL</td><td>Pre-fader listen. Select this channel in the private headphone mix. Its public level stays where you set it.</td></tr>
+<tr><td>LEVEL</td><td>Move the channel fader up to bring sound into the main mix. The meter shows signal before the fader so it can move on a silent channel.</td></tr>
+</table></div><h2>Center controls</h2>
+<div class="overflow"><table><tr><th>Control</th><th>Function</th></tr>
+<tr><td>UP / DN</td><td>Step through the active player’s browser selection.</td></tr>
+<tr><td>MAIN</td><td>Set output gain for the internal mix.</td></tr>
+<tr><td>CUE / MIX</td><td>With PFL active, blend private cue on the left with the main mix on the right.</td></tr>
+<tr><td>PHONES</td><td>Adjust private listening volume.</td></tr>
+<tr><td>A ↔ B</td><td>Blend the two channels. Full left favors A, full right B.</td></tr>
+<tr><td>Middle display</td><td>Compare four seconds of audio around the white playhead. A is above B. The signed BPM gap is B minus A. External tracks have no local waveform.</td></tr>
+</table></div><aside>That’s 42 physical controls. Each player has 11, each channel strip has seven and the center has six. In MIDI mode see the <a href="#map">address table</a> for host actions.</aside>
+</article>
+<article id="library"><small>Play locally &nbsp; / &nbsp; 04</small><h1 tabindex="-1">Library & search</h1><p class="lead">Add music once and use it from either internal player. Selecting a row and replacing the loaded track are separate actions.</p>
+<figure><a href="images/KeyDashboard.webp"><img src="images/KeyDashboard.webp" loading="lazy" alt="Choose A or B before changing mode, selecting a track or choosing a deck-specific output. Folder roots are shared."></a><figcaption>Choose A or B before changing mode, selecting a track or choosing a deck-specific output. Folder roots are shared.</figcaption></figure>
+<h2>Organize your folders</h2>
+<ol><li>Choose <b>+ Add folder</b>. Navigate to the drive and folder in VR and choose <b>Select this folder</b>. Repeat for other roots. <b>PC browser</b> opens a Windows dialog on your desktop.</li>
+<li>Use the arrows beneath the folder list to page through roots. <b>Remove</b> drops a folder from the scan. Your files stay on disk. Remove the bundled Music entry here if you prefer your own collection.</li>
+<li>For a folder such as Unsorted, choose <b>Exclusions → + Exclude</b> or PC browser. Excluding a folder skips all its descendants even under another root. <b>Restore</b> removes a rule. Press Exclusions again to return.</li>
+<li><b>Rescan</b> refreshes the list. Tracks appear in batches and settle into filename order. Offline placeholders and reparse points are skipped. Keep cloud tracks available locally.</li>
+</ol><h2>Find a track</h2>
+<p>Use <b>VR search</b> for the in-headset keyboard or <b>PC search</b> to type on your desktop. Words match file paths, titles, artists and genres. Step by one or ten in the dashboard, then choose <b>Load A/B</b>. Cue mirrors the physical cue button.</p>
+<figure><a href="images/Qwerty.webp"><img src="images/Qwerty.webp" loading="lazy" alt="Select Search on a mounted display to type with the trigger. Use Shift for capitals, Space between words and Enter to finish."></a><figcaption>Select Search on a mounted display to type with the trigger. Use Shift for capitals, Space between words and Enter to finish.</figcaption></figure>
+
+<p>On the player screen use <b>Browse</b>, select a row, then hold <b>Load</b>. <b>Player</b> returns without replacing anything. Long names scroll. Use <b>All genres</b>, <b>All BPM</b> and <b>All keys</b> together. <b>Clear</b> removes the search and filters.</p>
+<h2>How matching works</h2>
+<ul><li><b>Tempo</b> cycles through ±2, 4, 6, 8, 10, 15 and 20%. The reference is a snapshot of the other player’s live tempo, then this one, then the selection. Cycle back through All BPM to refresh it. Unknown tempos disappear under a range filter.</li>
+<li><b>Key</b> cycles through compatible (Mix), exact (Only) and all. For 8A, try 7A, 8A, 9A or 8B. Numbers wrap from 12 to 1. The reference follows the other internal deck, this deck, then the selection. Use your ears to confirm.</li>
+<li><b>Duplicates</b> share title, album and full artist set, ignoring case, with known durations within three seconds. Lossless wins, then lossless precision and bitrate. A better copy can replace a row while the loaded song keeps playing. Saved cues belong to file paths.</li>
+</ul><h2>Supported files</h2>
+<p>Start with local MP3, WAV or FLAC. Other recognized types include AIFF, AAC, M4A, Ogg, Opus, WMA, WavPack and containers such as MP4, MKV and WebM. Windows Media Foundation tries first. Optional <code>ffmpeg.exe</code> in the build folder or on PATH can decode additional formats. Protected streams and unsupported codecs may fail. The decoded limit is 192 MiB per track.</p>
+<aside>Songs stay read-only. The app stores cues, grid anchors and BPM overrides separately. It reads supported embedded tags. A rekordbox collection or cloud playlist does not automatically import.</aside>
+</article>
+<article id="cues"><small>Play locally &nbsp; / &nbsp; 05</small><h1 tabindex="-1">Player, cues & timing</h1><p class="lead">Read the waveform, place your own markers and correct a track that syncs a half beat late.</p>
+<figure><a href="images/KeyDeck.webp"><img src="images/KeyDeck.webp" loading="lazy" alt="Top row from left to right — deck, playback state, headphone routing, browser. Beneath it are the source key, live tempo and Tap BPM."></a><figcaption>Top row from left to right — deck, playback state, headphone routing, browser. Beneath it are the source key, live tempo and Tap BPM.</figcaption></figure>
+<h2>Read the display</h2>
+<p>The outer waveform shows peaks and its brighter core shows average energy. White ticks mark beats. Gold picks out every fourth beat as a guide. The time strip shows elapsed time, duration, main cue, base tempo and speed offset. Cover images at least 100 × 100 pixels replace the rotating center label.</p>
+<ul><li><b>S / L / R</b> changes stereo or ear assignment for monitoring. <b>Browse</b> opens track selection.</li>
+<li><b>Key Lock</b> keeps the original pitch while tempo, sync and playing jog bends change speed. It starts off and saves per deck. Extreme stretches can smear transients. The displayed key always describes the source.</li>
+<li>A <b>~</b> marks an estimate. A dash means pending or uncertain. Tagged BPM and key take precedence over analysis. Visible rows and selected tracks get priority. For long intros and tempo changes, verify the result manually.</li>
+</ul><h2>Correct tempo or phase</h2>
+<ol><li>If the beat ticks drift farther apart from the kicks, check the BPM. Choose <b>Tap BPM</b> and tap the large pad steadily on successive kicks. Choose <b>Save BPM</b>. The app compensates for your speed setting. <b>Clear saved</b> restores the tag or estimate.</li>
+<li>If the spacing is right but every tick is late, pause and jog onto a kick. Choose <b>Tap BPM → Set beat here</b>. This stores the beat anchor immediately. <b>Auto grid</b> removes your anchor.</li>
+<li>AUTO means an offset was detected. GRID ? falls back to the start when BPM is available. The detector examines up to the first minute. Changing grid or tempo metadata clears an active loop. SYNC supports half to double speed. Choose closer tempos for cleaner sound.</li>
+</ol><figure><a href="images/HotCues.webp"><img src="images/HotCues.webp" loading="lazy" alt="Numbered markers are ordered by time, so cue 4 can come before cue 2. This view uses a short test signal."></a><figcaption>Numbered markers are ordered by time, so cue 4 can come before cue 2. This view uses a short test signal.</figcaption></figure>
+<h2>Build a four-pad routine</h2>
+<ol><li>With playback paused, seek near the intro and enable <b>Snap to beat</b> for beat-aligned paused seeks and new cue points. Press an empty pad to save. Try pad 1 for the intro, 2 for the drop, 3 for a breakdown and 4 for the exit.</li>
+<li><b>Prev cue</b> and <b>Next cue</b> walk through points in time order. A lit pad jumps directly to that number and preserves play or pause.</li>
+<li>To replace a cue, press <b>Edit hot cues</b> once and press the pad. To clear one, press Edit twice before pressing the pad. A third tap cancels. Editing expires after six seconds. Moving the main cue leaves the grid intact.</li>
+</ol></article>
+<article id="audio"><small>Play locally &nbsp; / &nbsp; 06</small><h1 tabindex="-1">Audio & private cue</h1><p class="lead">The stream hears the program mix. A separate headphone device lets you check an incoming track before anyone else hears it.</p>
+<figure><a href="images/Audio.webp"><img src="images/Audio.webp" loading="lazy" alt="Example only. A virtual output carries the stream while a headset receives the private mix. Your device names will differ."></a><figcaption>Example only. A virtual output carries the stream while a headset receives the private mix. Your device names will differ.</figcaption></figure>
+<h2>Connect two paths</h2>
+<ol><li>Pause both decks. Open <b>Library → Audio</b>. Use <b>Refresh</b> if a new device is missing. Set <b>Stream / master</b> to your speakers, interface or a virtual playback endpoint feeding your broadcast app.</li>
+<li>Select a different <b>DJ headphones</b> endpoint. This starts Off. Monitoring is blocked if it shares an output with the stream or either deck. Start at a low <b>Headphone level</b>. Return with <b>Back to library</b>.</li>
+<li>Leave each deck’s <b>Output</b> set to Stream for ordinary mixing. A specific playback endpoint redirects that deck. In a DAW use the recording side of a virtual cable on an audio track. Use your own installed device or interface loopback. OVR Deck installs no audio driver.</li>
+</ol><div class="route"><b>A + B → gain / EQ / filter</b><span>→ channel levels → crossfader → MAIN → stream</span><span>→ PFL → CUE / MIX → PHONES → headphones</span></div>
+<h2>Test before going live</h2>
+<ol><li>Select <b>All stereo</b>. Play A, lower B’s channel level to zero and press B’s <b>PFL</b>. Turn CUE / MIX toward CUE. Start B.</li>
+<li>Listen for B in your headphones and check a private recording of only the stream bus. It should contain A alone. PFL by itself never mutes B on the public output. Both PFL buttons can be active.</li>
+<li>Turn toward MIX to check the public blend. Release B’s PFL and bring it in with the channel fader. <b>PHONES</b> leaves stream volume alone.</li>
+</ol><h2>Separate ears</h2>
+<p>Choose <b>Split</b> for A left and B right. Without PFL the split feeds are mono before the faders, crossfader and MAIN. Use <b>S</b>, <b>L</b> or <b>R</b> on the player for direct changes. Each ear has one owner. Taking an occupied ear puts the old owner back in stereo.</p>
+<aside>Capture only the stream bus. Desktop audio capture or external monitoring routed back to the stream can leak the cue. Separate devices can have different latency and drift.</aside>
+</article>
+<article id="midi"><small>MIDI & hosts &nbsp; / &nbsp; 07</small><h1 tabindex="-1">Your first MIDI mix</h1><p class="lead">Start with Mixxx for a ready-made mapping. MIDI carries control messages. The external application loads, plays and routes your audio.</p>
+<h2>01 / Create a link</h2>
+<p>Use a Windows MIDI loopback utility or hardware pair. For example, in <a href="https://www.tobias-erichsen.de/software/loopmidi.html">loopMIDI</a> create a port named <b>OVR Mixxx</b> and leave the utility running. Create the port before opening your apps. A paired driver may show different names for opposite ends.</p>
+<h2>02 / Switch both players</h2>
+<ol><li>In <b>Library</b> choose A. Pause playback. Tap <b>Deck A / Internal</b> until it reads MIDI. Repeat for B. Each player screen disappears when that module becomes a controller.</li>
+<li>Open <b>MIDI</b>. Choose <b>Deck A</b>, use the profile arrows to select Mixxx and repeat for <b>Deck B</b> and <b>Mixer master</b>. The assignment starts at None. <b>Set None</b> silences a module. Switching it back to Internal happens separately in Library.</li>
+</ol><figure><a href="images/Connect.webp"><img src="images/Connect.webp" loading="lazy" alt="Assign a profile to reveal port controls. Here only Deck A is assigned. Complete B and Mixer master before doing the two-deck exercise."></a><figcaption>Assign a profile to reveal port controls. Here only Deck A is assigned. Complete B and Mixer master before doing the two-deck exercise.</figcaption></figure>
+<ol><li>Choose the virtual output under <b>Send to host</b>. Press <b>Connect</b> once per profile. For the original Mixxx profile, optionally connect <b>LED return</b> to receive the host’s output before enabling the mapping. Disable MIDI Thru on the command path to avoid loops.</li>
+<li>Follow <a href="#mixxx">Mixxx setup</a> to install the mapping. Reconnect ports at every launch. Use <b>Disconnect</b> before changing a port.</li>
+</ol><h2>03 / Test one control, then mix</h2>
+<ol><li>In Mixxx load two tracks you own with similar tempos. Set up the host’s main and headphone devices. Check the channel crossfader assignments. Start with B down and the crossfader left. Raise A.</li>
+<li>Press PLAY on A. Only deck 1 should start. Confirm the desktop playhead moves. Then press B’s PFL and audition it in the host’s headphones. Turn B’s level through the onscreen value if soft takeover is waiting.</li>
+<li>Match B to A using SYNC in the host, cue an intro and launch on the next phrase. Raise B while the crossfader is left. Blend toward B over 16 beats. Stop A. Confirm your test recording contains the blend without the private preview.</li>
+</ol><aside>A local amber flash confirms contact. Check the host for the actual state. In the dashboard look for the last packet. If nothing moves, check deck mode, profile, port, channel and host mapping in that order.</aside>
+<h2>Two apps or a hybrid booth</h2>
+<figure><a href="images/MidiA.webp"><img src="images/MidiA.webp" loading="lazy" alt="With A in MIDI mode the other internal player still has its screen. The center has no local waveform for A."></a><figcaption>With A in MIDI mode the other internal player still has its screen. The center has no local waveform for A.</figcaption></figure>
+<p>Two players on the same profile count as host decks 1 and 2, left to right. A on Live and B on djay sends deck 1 to each host. Use a distinct port per profile. Channel strips follow the players. One master assignment controls one host.</p>
+<p>With one internal deck, choose its audio output in Library. Route it to an audio input in the host if the host should mix both sources. An assigned external master takes the crossfader, MAIN and navigation in this setup. Internal headphone controls remain local while an internal deck is enabled. A MIDI crossfader alone cannot combine two audio devices.</p>
+</article>
+<article id="mixxx"><small>MIDI & hosts &nbsp; / &nbsp; 08</small><h1 tabindex="-1">Mixxx</h1><p class="lead">Load the bundled XML and timing script together. Mixxx is the only preset with incoming light feedback.</p>
+<ol><li>Follow <a href="#midi">the MIDI connection steps</a> and choose Mixxx for A, B and Mixer master. Leave other host apps disconnected from that port.</li>
+<li>In Mixxx go to <b>Preferences → Controllers → Open User Mapping Folder</b>. Copy <code>OVR Deck.midi.xml</code> and <code>OVRDeckTiming.js</code> from <code>Config/Mixxx</code> into that folder. Restart Mixxx.</li>
+<li>Select the receiving controller in Preferences, choose the OVR Deck mapping, enable it and Apply. Enable protection against loading over a playing deck. Test A PLAY (channel 1, note 36) and B PLAY (channel 2, note 36).</li>
+<li>Verify <b>UP / DN</b> moves the library selection. Hold LOAD for the deck you want. If a fader does nothing, move it gently through the host value. Check headphone routing and the selected Quick Effect before trying FILTER.</li>
+</ol><h2>Lights and timing</h2>
+<p>The factory mapping returns PLAY, PFL, loop and hot cue state on channels 9 and 10 using the corresponding note numbers. Velocity zero releases. Knob positions remain local. If controls work but lights do not, verify the return endpoint and re-enable the mapping after connecting the receiver.</p>
+<p>The timing script can also supply a local tempo feed with LED return connected. Play a gridded track. In Beat Link select DJ → BPM source → OVR Deck on the same PC. The first forward beat starts a relative count of four. See <a href="https://github.com/Rycia/OVR-Deck/blob/main/Source/Tempo%20API.md">Tempo API</a> for the named pipe and limits.</p>
+<div class="choices"><a href="#map" data-host="Mixxx">See all 42 controls ↗</a><a href="https://manual.mixxx.org/2.5/en/chapters/controlling_mixxx">Host manual ↗</a></div>
+</article>
+<article id="live"><small>MIDI & hosts &nbsp; / &nbsp; 09</small><h1 tabindex="-1">Ableton Live</h1><p class="lead">Use Session View to turn each player into a clip launcher. Save the MIDI assignments with your Live Set.</p>
+<ol><li>Connect the <b>Ableton Live</b> profile. In Live Settings open <b>Link, Tempo & MIDI</b>. Enable <b>Remote</b> for the receiving MIDI input. Keep Track off if your buttons accidentally play an instrument.</li>
+
+<li>Create two audio tracks in Session View. Place a clip in each first slot. Enter MIDI Map Mode with <b>Ctrl + M</b>. Click the first clip’s launch control. Close the SteamVR dashboard and press A pad 1. Expect note 36 on channel 1.</li>
+<li>Map B pad 1 on the second track (channel 2). Map LEVEL to each track volume and CUE to its stop-clips control. Enable the crossfader section, assign the tracks to A and B, and map the horizontal fader to Live’s crossfader.</li>
+<li>Exit mapping with Ctrl + M. Launch A and B, blend and stop them separately. Save the Set as a starting template. For private cue, configure a separate Cue Out and use Cue mode.</li>
+</ol><h2>Go further</h2>
+<p>Pads 1–4 target slots 1–4. LOAD and 4 LOOP can launch slots 5 and 6. SYNC can toggle the track activator. For the jog, pick a macro, choose a relative two’s complement encoder mode and test both directions. Skip that binding if it jumps.</p>
+<div class="choices"><a href="#map" data-host="Ableton Live">See all 42 controls ↗</a><a href="https://www.ableton.com/en/live-manual/12/midi-and-key-remote-control/">Host manual ↗</a></div>
+</article>
+<article id="rekordbox"><small>MIDI & hosts &nbsp; / &nbsp; 10</small><h1 tabindex="-1">rekordbox</h1><p class="lead">Use MIDI Learn in Performance mode. Check that your plan or hardware gives you MIDI access before assigning controls.</p>
+<ol><li>Connect the <b>rekordbox</b> profile and select <b>PERFORMANCE</b> in the host. Open <b>MIDI</b> and choose your virtual controller. Export your current assignments before changing them.</li>
+<li>Select the deck section and deck 1. Use <b>ADD</b> if Play/Pause is missing. Select that action, enable <b>LEARN</b> and press A PLAY. Check channel 1, note 48. Repeat with deck 2 and B PLAY.</li>
+<li>Add Cue, Sync, four-beat loop and hot cues where offered. Learn LEVEL and EQ on the corresponding mixer channel. Learn crossfader once using Mixer master. End Learn, close the window and check with paused tracks.</li>
+<li>Export your tested setup for backup. If pressing twice triggers twice, check for a duplicate assignment or a release interpreted as a new press.</li>
+</ol><aside>The factory profile disables both jog messages. Keep NUDGE unassigned unless you have confirmed a supported control in your host configuration. The local library does not read the rekordbox database.</aside>
+<div class="choices"><a href="#map" data-host="rekordbox">See all 42 controls ↗</a><a href="https://cdn.rekordbox.com/files/20241203210623/rekordbox7.0.5_midi_learn_operation_guide_EN.pdf">Host manual ↗</a></div>
+</article>
+<article id="djay"><small>MIDI & hosts &nbsp; / &nbsp; 11</small><h1 tabindex="-1">djay Pro</h1><p class="lead">Configure djay Pro for Windows using its MIDI mapping editor. Algoriddim requires an active PRO subscription for mapping.</p>
+<ol><li>Connect <b>djay Pro</b> in OVR Deck. Accept the new-device configuration prompt in djay or open the main menu → Settings → MIDI Devices and choose <b>Configure</b> for your port.</li>
+<li>Press A PLAY. Select the corresponding entry, choose Deck 1 as Target and Play/Pause as Action. Check channel 1 note 60. Repeat for B with target Deck 2 and channel 2.</li>
+<li>Learn each pad as its matching hot cue. Choose the mixer or deck EQ action for the knobs. Bind channel volume as an absolute fader. Bind the master crossfader once.</li>
+<li>Save the configuration. Load tracks in djay, test transport and move each fader end to end. If an encoder mode supports signed relative values, test the jog in both directions with small movements. Otherwise omit it.</li>
+</ol><aside>If only one player uses the djay profile, target Deck 1 even when that player sits on the right. Host light feedback is unavailable on this profile.</aside>
+<div class="choices"><a href="#map" data-host="djay Pro">See all 42 controls ↗</a><a href="https://help.algoriddim.com/user-manual/djay-pro-windows/hardware/midi-mapping/mapping">Host manual ↗</a></div>
+</article>
+<article id="resolume"><small>MIDI & hosts &nbsp; / &nbsp; 12</small><h1 tabindex="-1">Resolume</h1><p class="lead">Use the decks to launch visuals and blend layers in Arena or Avenue. Keep audio routing in your chosen audio application.</p>
+<ol><li>Connect the <b>Resolume</b> profile. In <b>Preferences → MIDI</b> enable input for the receiving port. Check the MIDI monitor if available. Leave clock and output disabled for this exercise.</li>
+<li>Put two clips on separate layers. Choose <b>Shortcuts → Edit MIDI</b>. Select layer 1’s first clip trigger and press A pad 1. Expect channel 9 note 0. Map B pad 1 to layer 2’s first clip on channel 10.</li>
+<li>Map A and B LEVEL to their respective layer opacities (CC 0). Map HI, MID and LOW to suitable red, green and blue controls on a color effect. Pick a fixed layer target when you want the assignment to survive a change of selection.</li>
+<li>Leave shortcut editing, save the shortcut preset and composition and test the pads. Bring layer 2 up over layer 1. If a clip stops on release, inspect its trigger style and shortcut mode.</li>
+</ol><h2>Visual controls</h2>
+<p>PLAY, LOAD, 4 LOOP and CUE can trigger clips 5–8. PFL can bypass a layer. Assign the master crossfader after putting layers on opposite sides. These are suggested actions. Host shortcuts decide what actually happens.</p>
+<div class="choices"><a href="#map" data-host="Resolume">See all 42 controls ↗</a><a href="https://resolume.com/support/en/midi-shortcuts">Host manual ↗</a></div>
+</article>
+<article id="map"><small>MIDI & hosts &nbsp; / &nbsp; 13</small><h1 tabindex="-1">MIDI address lookup</h1><p class="lead">Find the channel, message and host action for any factory control. Filter by control, target or message. Custom changes appear in the headset’s View map or Edit custom page.</p>
+<div class="tools"><label>Profile<select id="profile"></select></label><label>Find a binding<input id="binding" placeholder="Try PLAY or CC 21"></label></div>
+<p id="matches" aria-live="polite"></p><div class="overflow"><table><thead><tr><th>Module</th><th>Control</th><th>Message</th><th>Host target</th></tr></thead><tbody id="mapping"></tbody></table></div>
+<a href="MIDI-guide.txt">Open the complete text map →</a>
+<p>Buttons send 127 on press and 0 on release. Faders and knobs send absolute CC. A jog uses relative two’s complement CC. Mixxx includes a host mapping. In other hosts these targets are suggestions to teach with MIDI Learn.</p>
+</article>
+<article id="custom"><small>MIDI & hosts &nbsp; / &nbsp; 14</small><h1 tabindex="-1">Make a MIDI preset</h1><p class="lead">Use one of the three dashboard slots for a quick change. A named file is easier to share or keep alongside a show.</p>
+<figure><a href="images/Custom.webp"><img src="images/Custom.webp" loading="lazy" alt="The custom editor shows the host deck, MIDI channel, type and number. A warning flags shared addresses."></a><figcaption>The custom editor shows the host deck, MIDI channel, type and number. A warning flags shared addresses.</figcaption></figure>
+<h2>In the headset</h2>
+<ol><li>Select Custom, Custom 2 or Custom 3. Open <b>Edit custom</b>. Each starts with the Mixxx output layout. <b>Choose source → Replace</b> overwrites all 42 assignments in that slot. Export a copy first.</li>
+<li>Operate a control before opening the editor to jump to it or use the arrows. Buttons support Note, CC and Off. Other controls support CC and Off. Pick channel 1–16 and number 0–127. Resolve unintended collisions.</li>
+<li>Select <b>Back to ports</b>, connect and learn the corresponding control in the host. All players on this slot share its edits. The slot is saved in Profiles.xml.</li>
+</ol><h2>Write a file</h2>
+<p>Open <b>MIDI → Preset folder</b>. Copy <code>Template.ini.txt</code> to a UTF-8 file such as <code>My Show.ini</code> or use <b>Export .ini</b>. Try this example.</p>
+<pre>Base = Ableton Live
+Deck1.PLAY = Note, 1, 60
+Deck2.PLAY = Note, 2, 60
+Deck1.LEVEL = CC, 1, 7
+Master.Crossfader = CC, 16, 21
+Deck2.NUDGE = Off</pre>
+<ul><li>Put Base first, after any comments. Omitted controls inherit the chosen built-in. <code>Base = Off</code> starts empty. The template lists valid control names. Avoid reserved factory and Custom names.</li>
+<li>Between sets choose <b>Reload + close ports</b>. Select the filename on each intended module and reconnect. A preset gets its own output even when it inherits another layout. File presets send only.</li>
+<li>A bad line rejects the file. Check <b>Logs</b>. Reselect after renaming. A missing preset stays silent. Keep factory filenames and Base = Off in factory files. Move one aside and reload to restore its defaults. The Mixxx XML and LED addresses stay fixed.</li>
+</ul></article>
+<article id="controls"><small>Dashboard &nbsp; / &nbsp; 15</small><h1 tabindex="-1">Controls & gestures</h1><p class="lead">Choose one method per control type in Controls. These preferences apply across both players and the mixer. Changes save automatically.</p>
+<figure><a href="images/Controls.webp"><img src="images/Controls.webp" loading="lazy" alt="Default interaction methods. Trigger means click. Grip means grab. Start each on the target."></a><figcaption>Default interaction methods. Trigger means click. Grip means grab. Start each on the target.</figcaption></figure>
+<h2>Pick a method</h2>
+<div class="overflow"><table><tr><th>Type</th><th>Methods</th></tr>
+<tr><td>Buttons</td><td><b>Press</b> from above with the gold fingertip pointed down. Push at least 3 mm, then lift more than 13 mm above the face to rearm. <b>Aim + click</b> uses the trigger. <b>Both</b> accepts either. LOAD still needs a hold.</td></tr>
+<tr><td>Sliders</td><td><b>Touch cap</b> with your finger. <b>Click + drag</b> moves the ray along the rail with the trigger. <b>Grab + slide</b> uses grip and controller translation. Always start on the cap. Touching the rail won’t jump the value.</td></tr>
+<tr><td>Knobs</td><td><b>Touch + slide</b> moves sideways on the knob. <b>Click + roll</b> holds the trigger while twisting around the aiming axis. <b>Grab + roll</b> uses grip. <b>Grab + slide</b> uses grip and left/right motion.</td></tr>
+<tr><td>Jog wheels</td><td><b>Trace rim</b> follows a circular fingertip movement. Click + roll, Grab + roll and Grab + slide work as on knobs. Start with 2× jog sensitivity. Choose 0.25×–8× for finer or faster movement.</td></tr>
+</table></div><p>Each hand owns its control until release. Pressing grip or trigger before aiming will not pick up a new target. <b>Smoothing</b> filters small motions, easing off on fast moves. Off retains center detents. Buttons respond directly.</p>
+<h2>Reset without letting go</h2>
+<p>Hold the control and press <b>X</b> on left Touch or <b>A</b> on right Touch. On Index use A on either side. Levels reset to zero. Dials, tempo and crossfader center. A jog resets its marker without changing playback. Buttons ignore reset.</p>
+<b>Reset delay</b> freezes a reset slider or dial for 0.25 seconds by default, adjustable from Off to 1 second in 0.05-second steps. Release and grab again to skip the delay. Jogs resume immediately.
+<h2>Pointer & input priority</h2>
+<p>Use <b>Off</b>, <b>Dot only</b> or <b>Beam + dot</b>. Point or make a peace sign toward the booth. The dot turns mint on a usable target. Off hides the guide while preserving input. Palm holds the extended ray relative to your hand as you curl. Index follows the first index segment. Physical contact follows the actual finger.</p>
+<p>SteamVR’s experimental overlay input overrides can give a grabbing hand priority over the current scene. Release grip and X/A to return control. System shortcuts can still fire. Check bindings before a live set.</p>
+</article>
+<article id="hands"><small>Dashboard &nbsp; / &nbsp; 16</small><h1 tabindex="-1">Hands & deck position</h1><p class="lead">Align the gold fingertips first. Then move the booth into comfortable reach.</p>
+<figure><a href="images/Facet.webp"><img src="images/Facet.webp" loading="lazy" alt="The wrist and finger joints follow SteamVR. The gold index tip is the contact point."></a><figcaption>The wrist and finger joints follow SteamVR. The gold index tip is the contact point.</figcaption></figure>
+<h2>Hands</h2>
+<figure><a href="images/Hands.webp"><img src="images/Hands.webp" loading="lazy" alt="The dashboard shows tracked hands only on the Hands tab. An open fallback pose can appear if skeletal updates pause."></a><figcaption>The dashboard shows tracked hands only on the Hands tab. An open fallback pose can appear if skeletal updates pause.</figcaption></figure>
+<ol><li>Open <b>Hands → Size & angles</b>. Match the hand size to your reach from 75% to 125% in 5% steps. Adjust pitch, yaw and roll in 1° steps up to ±90°. Rotation pivots around the wrist.</li>
+<li>Choose <b>Position</b>. Adjust Outward, Up and Forward in 5 mm steps. Outward is mirrored. Both the model and touch points move. Try a pad with the dashboard closed. Use <b>Reset hands</b> to clear offsets, rotation and size.</li>
+<li><b>Finger tracking</b> prioritizes SteamVR bones. For <b>Gesture priority</b>, enable VRChat OSC and leave local UDP port 9001 available for GestureLeft and GestureRight. Avatar animations and fallback poses can differ from the game.</li>
+<li><b>Near deck only</b> hides hands past 1.1 m from center in normal use. <b>Detailed hands</b> and Dynamic control mesh quality. A preview never presses a control.</li>
+</ol><figure><a href="images/Alignment.webp"><img src="images/Alignment.webp" loading="lazy" alt="Position offsets use controller-local axes. Correct consistent misses here."></a><figcaption>Position offsets use controller-local axes. Correct consistent misses here.</figcaption></figure>
+<h2>Deck</h2>
+
+<figure><a href="images/Other.webp"><img src="images/Other.webp" loading="lazy" alt="Forward and Height set the default spawn relative to the headset in 1 cm steps."></a><figcaption>Forward and Height set the default spawn relative to the headset in 1 cm steps.</figcaption></figure>
+<p>Use <b>Recenter deck</b> and close the dashboard to bring the booth back. The default is 54 cm forward and 33 cm below eye level. SteamVR origin resets can restore this position. Dial text can rotate with the knob or stay fixed. Reset all settings also resets graphics and calibration.</p>
+<p>For a temporary move, put both palms on one outside rail or one on each. Cyan means in reach, amber one grip and green both. Hold both grips and move up, down, closer or farther. Release either grip to place it. The slab stays level with sideways movement locked.</p>
+</article>
+<article id="graphics"><small>Dashboard &nbsp; / &nbsp; 17</small><h1 tabindex="-1">Graphics & lighting</h1><p class="lead">Start with Balanced and compare one setting at a time. The Next frame readout shows the effective size, sampling and memory estimate.</p>
+<figure><a href="images/Dashboard.webp"><img src="images/Dashboard.webp" loading="lazy" alt="Presets apply several controls at once. Your per-module skin choices stay in place."></a><figcaption>Presets apply several controls at once. Your per-module skin choices stay in place.</figcaption></figure>
+<div class="overflow"><table><tr><th>Preset</th><th>Resolution ceiling</th><th>Overlay rate</th><th>AA</th></tr>
+<tr><td>Potato</td><td>1K</td><td>30</td><td>Off</td></tr>
+<tr><td>Performance</td><td>2K</td><td>60</td><td>FXAA</td></tr>
+<tr><td>Balanced</td><td>SteamVR Auto</td><td>Native</td><td>2× MSAA</td></tr>
+<tr><td>Ultra</td><td>4K</td><td>Native</td><td>4× MSAA</td></tr>
+</table></div><h2>Rendering</h2>
+<figure><a href="images/Rendering.webp"><img src="images/Rendering.webp" loading="lazy" alt="Dynamic works separately on each row. Leave it off for any setting you want to hold steady within the VRAM budget."></a><figcaption>Dynamic works separately on each row. Leave it off for any setting you want to hold steady within the VRAM budget.</figcaption></figure>
+<ul><li><b>Resolution per eye</b> sets the square overlay texture from 1024 to 4096. Auto follows the larger recommended eye dimension. This leaves VRChat’s render settings alone.</li>
+<li><b>Multisampling</b> softens geometry edges at 2×, 4× or 8×. Start at 2× if rails shimmer. <b>Post AA</b> runs after MSAA. FXAA is lightweight and can soften print. Compare SMAA for fine lettering. The hybrid shortcut selects 2× MSAA plus SMAA.</li>
+<li><b>Shadows</b> selects Off, Low, Medium or High for baked contact shading. Hands do not cast live shadows.</li>
+<li><b>Reflections</b> chooses neutral Studio, colored Club or Off. Metal responds to a studio cubemap and virtual light strips. There’s no game image capture.</li>
+<li><b>Emissive glow</b> spreads colored light onto nearby surfaces and hands. Off leaves the LEDs visible. Full glow adds reflected spill on metal with reflections active. Dynamic reduces the bounce under pressure and pauses spill beyond 1.65 m until you return inside 1.35 m.</li>
+</ul><div class="compare"><label><input type="checkbox" id="light" checked> Show nearby light spill</label><img src="images/Studio.webp" id="lighting" loading="lazy" alt="Studio booth for comparing glow"></div>
+<p>The light map is shared by both eyes. The app reuses it when only your head moves. For a clear comparison set Studio reflections, turn off Dynamic for reflections and glow, and move a fader close to a lit button.</p>
+<figure><a href="images/Club.webp"><img src="images/Club.webp" loading="lazy" alt="Club uses blue and pink strip lighting. It is independent of your selected skin."></a><figcaption>Club uses blue and pink strip lighting. It is independent of your selected skin.</figcaption></figure>
+</article>
+<article id="skins"><small>Dashboard &nbsp; / &nbsp; 18</small><h1 tabindex="-1">Module skins</h1><p class="lead">In Graphics → Skins choose Deck A, Mixer, Deck B or All modules first. Then choose a finish. Your wood slab and rails remain shared.</p>
+<figure><a href="images/Skins.webp"><img src="images/Skins.webp" loading="lazy" alt="The top row shows the current assignments. Use All modules → Studio to return to the default look."></a><figcaption>The top row shows the current assignments. Use All modules → Studio to return to the default look.</figcaption></figure>
+<h2>Try a finish</h2>
+<div id="swatches" aria-label="Finish selection"></div><figure><a id="fullSkin" href="images/Studio.webp"><img id="skin" src="images/Studio.webp" alt="Studio finish" loading="lazy"></a><figcaption id="material">Studio · Brushed graphite, black plastic and steel.</figcaption></figure>
+<figure><a href="images/Mixed.webp"><img src="images/Mixed.webp" loading="lazy" alt="Different finishes can share the booth. Use strong contrast to distinguish the two players at a glance."></a><figcaption>Different finishes can share the booth. Use strong contrast to distinguish the two players at a glance.</figcaption></figure>
+<figure><a href="images/CatscratchRim.webp"><img src="images/CatscratchRim.webp" loading="lazy" alt="Catscratch uses corrugated board on the platter and kraft paper on the switches. Cut edges are darker so you can see the shape of each cap."></a><figcaption>Catscratch uses corrugated board on the platter and kraft paper on the switches. Cut edges are darker so you can see the shape of each cap.</figcaption></figure>
+<p>Noir and Edge turn the display and album art monochrome. Follow cue numbers instead of color. Artwork can cover the center stamp. <a href="images/SkinGallery.webp">Compare all nine finishes together ↗</a></p>
+<h2>Materials & credits</h2>
+<p>The <a href="https://www.suck.uk.com/products/catscratch/">Cat Scratch Turntable</a> inspired Catscratch. <a href="https://ambientcg.com/a/Cardboard001">Cardboard</a>, <a href="https://ambientcg.com/a/Metal048A">gold</a> and <a href="https://ambientcg.com/a/PaintedMetal001">worn paint</a> come from ambientCG under CC0. Decals use cropped, recolored <a href="https://game-icons.net/">Game-icons.net</a> artwork by Lorc, Delapouite and Sbed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. See <a href="https://github.com/Rycia/OVR-Deck/blob/main/Source/Credits.txt">individual credits</a>.</p>
+</article>
+<article id="performance"><small>Dashboard &nbsp; / &nbsp; 19</small><h1 tabindex="-1">Performance & Stats</h1><p class="lead">Set a frame budget, then measure the overlay in a scene you actually play. Graphics changes affect the booth. The game and compositor still share your GPU.</p>
+<figure><a href="images/Quality.webp"><img src="images/Quality.webp" loading="lazy" alt="Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue."></a><figcaption>Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue.</figcaption></figure>
+<h2>What fits in one frame?</h2>
+<div class="tools"><label>Headset rate<select id="hz"><option>72</option><option>80</option><option selected>90</option><option>120</option><option>144</option></select></label><label>Overlay GPU (ms)<input id="cost" type="number" min="0" step="0.1" value="1"></label></div>
+<output id="budget" aria-live="polite"></output>
+<p>That percentage compares durations. GPU scheduling, reprojection, CPU load and other apps affect dropped frames. You cannot subtract it directly from the game’s FPS.</p>
+<h2>Measured rendering costs</h2>
+<p>An offline Direct3D 11 run on a PC with a GeForce RTX 4070 SUPER used synthetic hands, the internal player fixture and 1024 pixels per eye. These are median GPU times over nine samples per AA setting. SteamVR composition and VRChat are excluded.</p>
+<div class="overflow"><table><tr><th>AA</th><th>GPU time</th><th>Draws</th></tr>
+<tr><td>Off</td><td>0.243 ms</td><td>4</td></tr>
+<tr><td>FXAA</td><td>0.226 ms</td><td>6</td></tr>
+<tr><td>SMAA</td><td>0.243 ms</td><td>10</td></tr>
+<tr><td>2× MSAA</td><td>0.278 ms</td><td>4</td></tr>
+<tr><td>2× MSAA + SMAA</td><td>0.289 ms</td><td>10</td></tr>
+<tr><td>4× MSAA</td><td>0.303 ms</td><td>4</td></tr>
+<tr><td>8× MSAA</td><td>0.332 ms</td><td>4</td></tr>
+</table></div><p>Here 4× MSAA added roughly 0.06 ms over Off. Small differences can fall within run-to-run variation. A separate 25-sample glow test at 2K, 4× MSAA measured 2.196–2.450 ms with spill off, 2.345 ms cached and 2.278 ms with a moving fader. The ranges overlap. Moving the fader required one extra draw. These measurements do not isolate the cost of resolution.</p>
+<h2>Make room for a busy world</h2>
+<ol><li>Start with <b>Performance</b>. Lowering 4K to 2K cuts the number of pixels by 75% per eye. FPS gains depend on which work is limiting the PC. Try a 60 or 45 FPS overlay cap before changing game settings.</li>
+<li>Use <b>Graphics → Performance</b> to choose Auto VRAM or 128, 256, 512 or 1024 MiB. Auto follows the GPU budget. The estimate reserves 102 MiB plus render targets. For example 2K with 2× MSAA and no post AA is about 214 MiB. Driver, game and compositor use additional memory. A tight budget can reduce quality even at fixed settings.</li>
+<li>Set <b>Deck detail</b> Low and turn off Detailed hands. These simplify grips, knob ribs and meshes. Compare reflections Off and glow Off. Keep text legible before increasing AA.</li>
+<li>Enable <b>Dynamic</b> for expensive rows. A 2K selection stays at or below 2048. Sustained scene pressure or less than about 86% of target triggers a drop. Recovery waits eight stable seconds before counting six healthy seconds per upgrade. Distance can also reduce detail.</li>
+<li><b>Pause on tab out</b> arms after the VR app gets foreground focus. The dashboard and tracking loss pause booth drawing. Looking away can skip rendering too. This does not stop local playback.</li>
+</ol><h2>Record a fair comparison</h2>
+<figure><a href="images/Stats.webp"><img src="images/Stats.webp" loading="lazy" alt="Stats retains the last minute of active samples. The empty view appears before a run."></a><figcaption>Stats retains the last minute of active samples. The empty view appears before a run.</figcaption></figure>
+<ol><li>Close the dashboard. Play the same pair of tracks for 60 seconds in one world. Look at the deck and turn your head the same way each run.</li>
+<li>Open <b>Stats → Export CSV</b>. Compare overlay CPU and GPU, SteamVR scene time, dropped frames, effective size and quality tier. CPU excludes pacing waits. GPU excludes compositor work. The graph clips at 3 ms. CSV keeps full half-second samples.</li>
+<li>Repeat with one setting changed. For an overlay-off baseline compare SteamVR frame timing with OVR Deck closed in the same scene. Check motion and input lag as well as the averages.</li>
+</ol><aside>If you cannot reach the panel, run <b>Low Graphics.cmd</b> from the build folder. It requests 1K at 30 FPS with reduced detail, no shadows and no AA. The equivalent flag is <code>--safe</code>. Then choose a preset to keep.</aside>
+</article>
+<article id="files"><small>Reference &nbsp; / &nbsp; 20</small><h1 tabindex="-1">Configuration files</h1><p class="lead">Keep the numbered app folders together under Build. Shared preferences and MIDI presets live two levels above the executable. Close OVR Deck before backing them up.</p>
+<pre>OVR Deck/
+  Build/
+    YYYY.MM.DD.N/
+      OVR Deck.exe
+      Low Graphics.cmd
+      Assets/    Config/    Library/
+      Music/     Documentation/
+  OVR Deck Data/
+  Presets/Midi/</pre>
+<h2>Your data</h2>
+<div class="overflow"><table><tr><th>Path under OVR Deck Data</th><th>Contents</th></tr>
+<tr><td>Settings.txt</td><td>Autosaved positional integers for rendering, placement, tracking, interaction and skin IDs. Use the panel for edits. To reset only these preferences, move the file aside with the app closed.</td></tr>
+<tr><td>Library.xml</td><td>Folders, exclusions, deck modes, device choices, cue positions, tempo overrides and saved grids. Back this up before moving songs. Tracks are identified by path.</td></tr>
+<tr><td>Profiles.xml</td><td>Per-module MIDI assignments and three custom mapping slots. Reconnect ports after launch.</td></tr>
+<tr><td>Library.tags-v2 and Library.keys-v1</td><td>Disposable metadata and analysis caches. With the app closed, move them aside to force new analysis. Keep Library.xml.</td></tr>
+<tr><td>Logs/</td><td>Daily OVRDeck logs stay for seven calendar days. Frames CSV exports remain until you remove them. Check device names and file paths before sharing.</td></tr>
+</table></div><h2>Settings.txt field order</h2>
+<details><summary>Inspect all 37 fields</summary>
+<pre>01–05  resolution aa forward height shadows
+<p>06–10  gestures hand pitch yaw roll</p>
+<p>11–15  buttons sliders knobs jogs smooth</p>
+<p>16–20  legacyDynamic focus memory cap filter</p>
+<p>21–25  detail reflections nearOnly shiftX shiftY</p>
+<p>26–30  shiftZ adaptive pointer mesh anchor</p>
+<p>31–35  rotateText resetDelayMs jogGain glow skinA</p>
+36–37  skinMixer skinB</pre>
+<p>Resolution stores pixels (0 for Auto). AA uses 1 for Off. Forward and height are cm, shifts mm, angles degrees. Several choices such as cap, memory and jog gain are list indices. Adaptive adds flags for resolution 1, MSAA 2, post AA 4, shadows 8, reflections 16, deck mesh 32, hands 64 and glow 128. Skin IDs run from Studio 0 to Edge 8 in picker order. Prefer restoring the whole file to hand-editing positions.</p></details>
+<h2>Installed files</h2>
+<ul><li><b>Presets/Midi</b> holds five factory INIs, your own files and Template.ini.txt. Missing factory files are created on startup. See <a href="#custom">Make a MIDI preset</a>.</li>
+
+<li><b>Config/actions.json</b> declares SteamVR inputs. Controller JSON files bind actions for supported hardware. Keep these with the matching executable. <b>Config/Mixxx</b> contains the XML mapping and timing script.</li>
+<li><b>Library</b> contains runtime DLLs. <b>Assets</b> contains geometry, fonts, labels and material maps. <b>Music</b> holds the optional practice tracks. <b>Documentation</b> includes the offline guide, MIDI chart, tempo API, licenses and credits.</li>
+</ul><h2>Move to a new PC</h2>
+<p>Copy OVR Deck Data and Presets/Midi beside the new Build folder. Keep the same library paths when possible. Review missing folders and reselect sound devices, check monitoring with the stream muted, then reconnect MIDI. Keep your original backup until you verify a saved cue.</p>
+</article>
+<article id="help"><small>Reference &nbsp; / &nbsp; 21</small><h1 tabindex="-1">Troubleshooting & logs</h1><p class="lead">Start with the symptom you can reproduce. Keep the second deck quiet while testing routing.</p>
+<h2>No booth or dashboard</h2>
+<ul><li>Check SteamVR is running and the headset is tracking. Open the numbered build’s EXE, then select OVR Deck in the SteamVR dashboard. Open <b>Deck → Recenter deck</b> and close the dashboard.</li>
+<li>Return focus to the VR game. If a launcher takes focus, disable <b>Pause on tab out</b> temporarily. The overlay follows the physical room and can remain visible through objects because it has no scene depth.</li>
+<li>Launch <b>Low Graphics.cmd</b> if frame rate collapsed. Check the <a href="#performance">performance guide</a> once you can interact.</li>
+</ul><h2>Hands miss or the laser moves</h2>
+<p>Calibrate in <a href="#hands">Hands</a>. For a stable ray select Palm. Begin a fresh click while pointing at the target. For a physical press, lift fully and press from above. A held dial captures that hand until release. Check <b>Controls → Buttons</b> includes your chosen method.</p>
+<h2>Silence or unexpected sound</h2>
+<ul><li>Check the player is Internal, a track loaded and PLAY pressed. Meter moving? Check channel fader, crossfader, MAIN and Output A/B. No meter? Check the file, mode, gain and codec. A track may exceed the decoded size limit.</li>
+<li>Monitoring blocked? Choose headphones separate from every program playback endpoint. For private cue lower that channel, press PFL and turn CUE / MIX left. Check desktop capture is off.</li>
+<li>Can’t find a song? Clear all filters, check exclusions, make cloud files available locally and rescan. An alternate encode may have won duplicate grouping.</li>
+</ul><h2>MIDI moved the wrong deck</h2>
+<p>Check Library mode and then MIDI profile. Deck B becomes host deck 1 when it is alone on a profile. Reconnect after launch or reload. Check the last packet against the <a href="#map">map</a>. Disable duplicate host inputs. <b>Media play / pause</b> on MIDI controls the Windows media session independently of both players.</p>
+<h2>Logs</h2>
+<p>Use <b>Logs → Open logs folder</b> for startup, tracking and routing messages. <b>Stats → Open logs</b> also reaches CSV exports. For a useful <a href="https://github.com/Rycia/OVR-Deck/issues">bug report</a>, include the build shown under the dashboard logo, headset, exact steps and expected outcome. Share only relevant lines after removing personal paths.</p>
+<div class="choices"><a href="#welcome">Start again ↗</a><a href="https://github.com/Rycia/OVR-Deck/releases/latest">Download OVR Deck ↗</a></div>
+</article>
+<footer id="pager"></footer></main></div></body></html>

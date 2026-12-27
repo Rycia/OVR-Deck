@@ -123,13 +123,16 @@ partial class Deck {
             // Shared mip chains for both players and the mixer. BGRA8, no per-frame uploads.
             string root=System.IO.Directory.Exists(FileAt("Assets"))?@"Assets\Materials\":"";
             int slot=13;
-            foreach(string name in new[]{"Metal009","Metal032","Plastic001"}){
+            foreach(string name in new[]{"Metal009","Metal032","Plastic001","Cardboard001","Metal048A","PaintedMetal001"}){
+                if(slot==16)slot=19;
                 byte[] data=System.IO.File.ReadAllBytes(FileAt(root+name+".pbr"));
                 if(data.Length!=512*512*4)throw new System.IO.InvalidDataException(name);
                 var pin=GCHandle.Alloc(data,GCHandleType.Pinned);
                 try{Marshal.ThrowExceptionForHR(Wood(pin.AddrOfPinnedObject(),512,512,2048,slot++));}
                 finally{pin.Free();}
             }
+            using(var paper=new System.Drawing.Bitmap(FileAt(root+"Cardboard.jpg")))UploadMap(paper,22);
+            using(var gold=new System.Drawing.Bitmap(FileAt(root+"Gold.jpg")))UploadMap(gold,23);
             using(var decals=SkinAtlas())UploadMap(decals,17);
             InitLamps();
             PlayerA.Refresh();PlayerB.Refresh();LocalPlayer.RefreshAlignment();

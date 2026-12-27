@@ -10,13 +10,14 @@ Copy-Item "$Stage\OVR Deck.midi.xml","$Stage\OVRDeckTiming.js" "$Target\Config\M
 Copy-Item "$Stage\Models" "$Target\Assets" -Recurse
 Copy-Item "$Stage\Deck.png" "$Target\Assets\Interface"
 New-Item -ItemType Directory -Path "$Target\Assets\Materials" -Force | Out-Null
-Copy-Item "$Stage\*.pbr" "$Target\Assets\Materials"
+Copy-Item "$Stage\Cardboard.jpg","$Stage\Gold.jpg" "$Target\Assets\Materials"
+Copy-Item "$PSScriptRoot\*.pbr","$PSScriptRoot\Finishes\*.pbr" "$Target\Assets\Materials"
 New-Item -ItemType Directory -Path "$Target\Assets\Fonts" -Force | Out-Null
 Copy-Item "$PSScriptRoot\Fonts\*.ttf" "$Target\Assets\Fonts"
 Copy-Item "$PSScriptRoot\Fonts\*-OFL.txt" "$Target\Documentation\Licensing"
 Copy-Item "$Stage\Wood*.jpg" "$Target\Assets\Table"
 Copy-Item "$PSScriptRoot\..\LICENSE","$PSScriptRoot\OpenVR License.md","$PSScriptRoot\LGPL-2.1.txt","$Stage\SMAA license.txt" "$Target\Documentation\Licensing"
-Copy-Item "$Stage\MIDI guide.txt","$Stage\Tempo API.md","$PSScriptRoot\..\README.md" "$Target\Documentation\Guides"
+Copy-Item "$Stage\MIDI guide.txt","$Stage\Tempo API.md","$PSScriptRoot\Guide.md" "$Target\Documentation\Guides"
 Copy-Item "$Stage\Credits.txt" "$Target\Documentation\Credits"
 if($NoMusic){return}
 $album="We Drove All Night"

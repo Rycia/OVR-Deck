@@ -107,6 +107,11 @@ Texture2D polymer:register(t15);
 Texture2D irradiance:register(t16);
 Texture2D artwork:register(t17);
 TextureCube studioCube:register(t18);
+Texture2D kraft:register(t19);
+Texture2D goldMetal:register(t20);
+Texture2D chipped:register(t21);
+Texture2D paperColor:register(t22);
+Texture2D goldColor:register(t23);
 SamplerState wrapSampler:register(s0);
 SamplerState glass:register(s2);
 // One filtered lookup per receiver. Cache dimensions are in deck metres.
@@ -352,6 +357,7 @@ float4 shade(Output i,int skin,float3 accent){
             if(abs(depth-.019)<.0007)brightness=.035;
             float3 wall=skin==1?float3(3.7,3.8,4):skin==5?float3(1.44,1,.42):
                 skin==3?float3(1.65,1.08,.69):skin==4?float3(1,.59,1.42):float3(.92,.97,1);
+            if(skin==3)wall=paperColor.Sample(wrapSampler,float2(x*4,depth*5)+.73).rgb*5;
             return float4(brightness*wall,1);
         }
         m=8;
@@ -374,14 +380,47 @@ float4 shade(Output i,int skin,float3 accent){
     bool trim=m==18||m==19||m==1||m==8;
     float2 panel=float2(p.x-(abs(p.x)<.14?0:rightDeck?.29:-.29),p.y);
     if(skin==1&&trim){albedo=float3(.62,.68,.72);rough=.24;}
-    if(skin==3&&m==18){metal=.06;rough=.73;albedo=float3(.035,.019,.012);}
     if(skin==4&&trim){albedo=float3(.19,.11,.3);rough=.29;}
-    if(skin==5&&trim){albedo=float3(.94,.46,.094);rough=.22;metal=.98;}
     if(skin==5&&m==22){albedo=float3(.034,.027,.019);rough=.65;}
     // Sample only the active material. T and B follow the projected surface.
     bool plastic=m==22||m==16||m==15||m==14;
     bool steel=m==5||m==1||m==8||m==18||m==19||m==20||m==9;
-    [branch] if(travel<=0&&(steel||plastic)){
+    // Kraft covers the entire unit, including the buttons. Sample the intact
+    // paper for small caps and the exposed fluting for the wrapped platter.
+    bool paper=skin==3;
+    bool gilded=skin==5&&trim;
+    float2 stock=float2(panel.x+.72*p.z,-panel.y+p.z);
+    [branch] if(paper){
+        float2 uv=stock*2.35+.47;
+        if(m==16||m==13||m==15||m==1||m==22||m==21)
+            uv=.19+frac(stock*6)*float2(.145,.23);
+        if(m==18||m==20){
+            float a=(atan2(delta.y,delta.x)+atan2(player.z,player.w))*.159155;
+            uv=float2(abs(frac(a*3)*2-1)*.225+.758,.78+radius*3.0);
+        }
+        float4 map=kraft.Sample(wrapSampler,uv);
+        float3 sheet=paperColor.Sample(wrapSampler,uv).rgb;
+        float2 edge=float2(.14,.19)-abs(panel);
+        float wear=plate?1-smoothstep(.001,.010,min(edge.x,edge.y)):0;
+        float tint=m==14||m==22?.29:m==8||m==15||m==18?.54:m==16||m==21?1.48:1;
+        albedo=sheet*sheet*float3(1,.94,1.12)*tint;
+        albedo=lerp(albedo,albedo*1.38+.044,wear*saturate(map.a*1.6));
+        metal=0;rough=.68+.25*map.b;
+        if(travel<=0){
+            float3 bump=float3(map.r-.5,.5-map.g,0);
+            n=normalize(n+.66*(bump-dot(bump,n)*n));
+        }
+    }else if(gilded){
+        float2 uv=stock*4;
+        float4 map=goldMetal.Sample(wrapSampler,uv);
+        float3 raw=goldColor.Sample(wrapSampler,uv).rgb;
+        albedo=raw*raw*float3(1,.78,.43);
+        metal=map.a;rough=clamp(map.b*.70,.18,.39);
+        if(travel<=0){
+            float3 bump=float3(map.r-.5,.5-map.g,0);
+            n=normalize(n+.6*(bump-dot(bump,n)*n));
+        }
+    }else if(travel<=0&&(steel||plastic)){
         float2 uv=float2(p.x+p.z*.6,-p.y+p.z)*float2(3.8,5.5);
         float4 map;
         [branch] if(plastic)map=polymer.Sample(wrapSampler,uv*1.7);
@@ -424,7 +463,7 @@ float4 shade(Output i,int skin,float3 accent){
         // Darken the bowl by its physical depth below the tapered shell.
         float recess=saturate((.0725-radius-(p.z-.010)*1.083333)*218);
         lit*=1-.63*recess;
-        if(travel<=0){
+        if(!paper&&travel<=0){
             float angle=atan2(delta.y,delta.x)+i.color.g;
             float x=(frac(angle*3.81971863)-.5)*18.98;
             float y=(p.z*1000-10)*1.4743;
@@ -432,11 +471,11 @@ float4 shade(Output i,int skin,float3 accent){
             lit+=float3(.32,.36,.41)*(1-smoothstep(.32,.82,stud));
         }
     }
-    if(m==18||m==19||m==1||m==9)lit=lit/(1+lit*1.68);
+    if(!paper&&(m==18||m==19||m==1||m==9))lit=lit/(1+lit*(gilded?1.18:1.68));
     // Limit broad reflections on surfaces carrying lettering.
     if(m==5||m==13||m==15||m==16)
         lit=min(lit,albedo*.86+.014);
-    if(m==20&&i.norm.z>.9){
+    if(!paper&&m==20&&i.norm.z>.9){
         // Radial brushing with a footprint-limited lathe pattern. Highlights
         // sweep in opposite directions as the eye moves over the platter.
         float2 radial=delta/max(.00001,radius);
@@ -467,49 +506,48 @@ float4 shade(Output i,int skin,float3 accent){
     // Skin layers are below the engraved legends and local light spill.
     // Neutral Studio bypasses the entire finish, including its decal lookup.
     [branch] if(skin!=0){
-        bool wheel=m==20||m==18||m==21;
-        bool bright=skin==1||skin==3||skin==6||skin==7;
-        if(plate){
-            float h=saturate(.5+p.y/.38);
+        bool wheel=m==20||m==21;
+        if(plate&&!paper){
+            float t=saturate(.5+(p.y+.26*panel.x)/.38);
             float3 pigment=0;
-            if(skin==1)pigment=float3(.98,.99,1);
-            if(skin==3)pigment=float3(.88,.69,.45);
-            if(skin==6)pigment=lerp(float3(.97,.25,.34),float3(1,.78,.24),h);
-            if(skin==7)pigment=lerp(float3(.04,.65,.67),float3(.44,1,.87),h);
-            if(bright)lit=(pigment*pigment*(.93+.20*nl)+lit*.42)*(.30+.70*shadow);
-            else if(skin==4)lit=lit*float3(.52,.26,.72)+float3(.004,.001,.013);
+            if(skin==1)pigment=lerp(float3(.83,.86,.91),1,t);
+            if(skin==6)pigment=lerp(float3(.97,.27,.37),float3(1,.84,.26),t);
+            if(skin==7)pigment=lerp(float3(.04,.65,.71),float3(.54,1,.85),t);
+            if(skin==1||skin==6||skin==7)lit=(pigment*pigment*(.87+.21*nl)+lit*.61)*(.30+.70*shadow);
+            else if(skin==4)lit=lit*float3(.48,.31,.91)+float3(.002,.003,.014);
             else lit*=skin==2?.38:.25;
         }
         if(skin==1&&m==20)lit=lit*.58+.056;
-        if(skin==4&&m==20)lit=lit*float3(1,.76,1.4)+float3(.055,.025,.065);
-        if((skin>=5&&skin<=7)&&m==20)lit*=.48;
-        if(skin==5&&trim)lit=lit*float3(1,.76,.28)+float3(.058,.027,.002);
-        if(m==8||m==15)lit+=accent*accent*.014;
-        [branch] if((plate||wheel)&&(skin==3||skin==4||skin==5||skin==8)){
-            int col=skin==8?3:skin-3;
+        if(skin==4&&m==20)lit=lit*float3(.76,.63,1.28)+float3(.012,.004,.026);
+        if(skin>=5&&m==20)lit*=.48;
+        if(gilded)lit+=albedo*.037;
+        if(!paper&&(m==8||m==15))lit+=accent*accent*.014;
+        [branch] if((plate||wheel)&&skin>=3){
             float2 uv=panel/float2(.280,-.380)+.5;
             if(wheel){
                 float2 cs=player.wz;
                 uv=float2(delta.x*cs.x-delta.y*cs.y,delta.x*cs.y+delta.y*cs.x)/float2(.16,-.16)+.5;
             }
             uv=clamp(uv,.005,.995);
-            uv=float2((col+uv.x)*.25,wheel?(608+448*uv.y)/1056:608*uv.y/1056);
-            float4 sticker=artwork.Sample(glass,uv);
+            float2 stamp=float2((skin-3+uv.x)/6,wheel?(456+336*uv.y)/792:456*uv.y/792);
+            float4 sticker=artwork.Sample(glass,stamp);
             float mask=sticker.a;
-            if(wheel&&m==18&&skin!=3)mask*=.28;
-            if(skin==3&&m==18)mask*=.74;
-            // Keep prints clear of the tempo scale, EQ and fader legends.
             if(plate){
+                if(skin==4||skin==8)mask*=smoothstep(.102,.121,abs(panel.x));
                 if(abs(p.x)>.14){
-                    if(panel.y>-.088&&panel.y<.093&&panel.x>.06&&panel.x<.123)mask*=.12;
+                    if(panel.y>-.088&&panel.y<.093&&panel.x>.06&&panel.x<.120)mask*=.1;
                     if(panel.y<-.090&&panel.y>-.113&&abs(panel.x-.04)<.052)mask*=.08;
-                }else if(abs(panel.x)<.117&&panel.y<.14)mask*=.17;
-                if(skin==8&&abs(panel.x)<.108)mask*=.65;
-            }else if(m==21&&skin==8)mask*=.12;
+                }else if(abs(panel.x)<.117&&panel.y<.14)mask*=.12;
+            }
+            if((skin==4||skin==8)&&travel<=0){
+                float wear=chipped.Sample(wrapSampler,uv*1.4).a;
+                lit=lerp(lit,float3(.28,.31,.34)*(.4+nl),wear*(skin==4?.58:.32));
+                mask*=1-wear;
+            }
             float3 paint=sticker.rgb*sticker.rgb*(.68+.52*nl)*(.42+.58*shadow);
-            if(skin==3&&m==18)paint*=.10+.67*nl;
-            if(skin==4)paint*=1.55;
-            lit=lerp(lit,paint+lit*.14,mask);
+            if(skin==4)paint*=1.85;
+            if(skin==5)paint*=.74+.58*environment;
+            lit=lerp(lit,paint,mask);
         }
     }
     // Two fixed virtual strip lights in booth space. Their reflections move
@@ -539,7 +577,7 @@ float4 shade(Output i,int skin,float3 accent){
         }
     }
     float3 color=sqrt(saturate(lit/(1+lit*.55)));
-    if(m==16&&p.y<-.09&&abs(p.x)>.14&&abs(delta.x+.064)<.021&&i.norm.z>.9){
+    if(!paper&&m==16&&p.y<-.09&&abs(p.x)>.14&&abs(delta.x+.064)<.021&&i.norm.z>.9){
         float2 d=p.xy-float2(rightDeck?.201:-.379,p.y<-.136?-.16:-.113);
         float glint=pow(abs(dot(d/max(.00001,length(d)),normalize(float2(.55,.74)+v.xy*.65))),12);
         if(travel<=0)color+=float3(.16,.18,.2)*glint;
@@ -555,7 +593,10 @@ float4 shade(Output i,int skin,float3 accent){
         float bevel=smoothstep(.72,1,edge);
         float core=saturate(1-.72*rr);
         core*=core;
-        if(luminous){
+        if(paper){
+            color*=1-.34*bevel;
+            if(luminous)color+=float3(.27,.12,.01)*(.68+.32*core);
+        }else if(luminous){
             float3 hue=cueColor.x>0?cueColor:i.color.g>1.5?float3(1,.66,.18):
                 rightDeck?float3(1,.56,.12):float3(.13,.99,.73);
             if(skin&&cueColor.x==0&&i.color.g<1.5)hue=accent;
@@ -568,8 +609,8 @@ float4 shade(Output i,int skin,float3 accent){
     }
     if((m==5||m==13||m==16||(m==21&&player.y==0))&&n.z>.9){
         float text=silk.Sample(wrapSampler,i.ink*float2(.9765625,-1.953125)+.5).r;
-        bool black=luminous||plate&&(skin==1||skin==3||skin==6||skin==7);
-        if(m!=21||skin!=3)color=lerp(color,black?float3(.035,.046,.063):skin==5?float3(1,.81,.49):float3(.87,.96,1),text);
+        bool black=paper||luminous||plate&&(skin==1||skin==3||skin==6||skin==7);
+        if(m!=21||skin<3)color=lerp(color,black?float3(.035,.046,.063):skin==5?float3(1,.81,.49):float3(.87,.96,1),text);
     }
     return float4(color,1);
 }
