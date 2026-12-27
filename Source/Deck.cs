@@ -645,19 +645,59 @@ partial class Deck {
             }finally{gate.ReleaseMutex();}
         }
     }
+    static bool tagReaderReady;
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
-    static extern bool SetDllDirectory(string path);
-    static void Libraries(){
-        var dir=FileAt("Library");
-        if(!System.IO.Directory.Exists(dir))return;
-        if(!SetDllDirectory(dir))throw new System.ComponentModel.Win32Exception();
-        AppDomain.CurrentDomain.AssemblyResolve+=delegate(object sender,ResolveEventArgs ev){
-            if(new System.Reflection.AssemblyName(ev.Name).Name!="TagLibSharp")return null;
-            return System.Reflection.Assembly.LoadFrom(System.IO.Path.Combine(dir,"TagLibSharp.dll"));
-        };
+    static extern IntPtr LoadLibraryEx(string path,IntPtr file,uint flags);
+    [DllImport("kernel32.dll",ExactSpelling=true,CharSet=CharSet.Ansi)]
+    static extern IntPtr GetProcAddress(IntPtr module,string name);
+    static void NativeLibrary(string path,string export){
+        // Keep one reference for the lifetime of the process. Search only
+        // beside this DLL and in System32 for its native dependencies.
+        var handle=LoadLibraryEx(path,IntPtr.Zero,0x100|0x800);
+        if(handle==IntPtr.Zero)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        if(GetProcAddress(handle,export)==IntPtr.Zero)throw new EntryPointNotFoundException(export);
+    }
+    static bool Libraries(bool offline){
+        string dir=FileAt("Library");
+        if(!System.IO.Directory.Exists(dir)&&!System.IO.Directory.Exists(FileAt("Config"))&&
+            !System.IO.Directory.Exists(FileAt("Assets"))&&offline)dir=AppDomain.CurrentDomain.BaseDirectory;
+        bool fatal=false;
+        var failures=new System.Text.StringBuilder();
+        foreach(string name in new[]{"openvr_api.dll","DeckRenderer.dll","TagLibSharp.dll"}){
+            string path=System.IO.Path.Combine(dir,name);
+            bool tags=name=="TagLibSharp.dll";
+            try{
+                System.IO.File.GetAttributes(path);
+                if(tags){
+                    var assembly=System.Reflection.Assembly.LoadFrom(path);
+                    assembly.GetType("TagLib.File",true);
+                    if(assembly.GetName().Name!="TagLibSharp")throw new BadImageFormatException("Wrong metadata library");
+                    AppDomain.CurrentDomain.AssemblyResolve+=delegate(object sender,ResolveEventArgs ev){
+                        return new System.Reflection.AssemblyName(ev.Name).Name=="TagLibSharp"?assembly:null;
+                    };
+                    tagReaderReady=true;
+                }else NativeLibrary(path,name=="DeckRenderer.dll"?"Start":"VR_IsRuntimeInstalled");
+            }catch(Exception ex){
+                if(!tags)fatal=true;
+                var win=ex as System.ComponentModel.Win32Exception;
+                string code=win==null?"HRESULT 0x"+ex.HResult.ToString("X8"):"Win32 "+win.NativeErrorCode;
+                Console.Error.WriteLine("DLL load failed ["+code+"] "+path+Environment.NewLine+ex);
+                failures.AppendLine(name+" ("+code+")").AppendLine(ex.Message).AppendLine();
+            }
+        }
+        if(failures.Length>0&&!offline){
+            string action=fatal?"OVR Deck cannot start.":"OVR Deck can continue with limited metadata. Some tracks may show filenames only.";
+            string message=action+"\n\nFailed to load from "+dir+":\n\n"+failures+
+                "Check Windows Security > Protection history or your antivirus quarantine. "+
+                "Verify the official release ZIP, then use Properties > Unblock if offered and extract a fresh copy.\n\n"+
+                "Only for a confirmed false positive, ask your administrator about a file-specific antivirus exclusion for the affected DLL. "+
+                "Do not exclude the whole folder or disable protection.\n\nLogs: "+logs;
+            System.Windows.Forms.MessageBox.Show(message,"OVR Deck - Library error",
+                System.Windows.Forms.MessageBoxButtons.OK,fatal?System.Windows.Forms.MessageBoxIcon.Error:System.Windows.Forms.MessageBoxIcon.Warning);
+        }
+        return !fatal;
     }
     static int Main(string[] args) {
-        Libraries();
         eco=Array.IndexOf(args,"--eco")>=0;
         probe=Array.IndexOf(args,"--probe")>=0;
         bool test=Array.IndexOf(args,"--test")>=0;
@@ -665,6 +705,10 @@ partial class Deck {
         if(!offline){var log=new Log();Console.SetOut(log);Console.SetError(log);}
         try {
             Console.WriteLine("OVR Deck "+FileVersionInfo.GetVersionInfo(typeof(Deck).Assembly.Location).FileVersion);
+            if(!Libraries(offline))return 1;
+            int scanTest=Array.IndexOf(args,"--scan-test");
+            if(offline&&scanTest>=0){LocalPlayer.ScanTest(args[scanTest+1]);return 0;}
+            if(offline&&!tagReaderReady)return 1;
             if(Array.IndexOf(args,"--panel-test")>=0){TestPanel();return 0;}
             if(offline&&Array.IndexOf(args,"--package-test")>=0){LocalPlayer.PackageTest();return 0;}
             if(offline&&Array.IndexOf(args,"--models")>=0){new Stereo().ExportModels();return 0;}

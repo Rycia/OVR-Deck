@@ -68,6 +68,10 @@ Recognized key tags take priority. Otherwise a background worker samples up to t
 
 ## Library and bundled music
 
+If the desktop shows a library error, read the DLL names and check the daily log in OVR Deck Data/Logs. A missing or blocked TagLibSharp.dll limits metadata, but MP3 and WAV have a built-in reader. Other tracks can appear by filename. DeckRenderer.dll and openvr_api.dll are required to start.
+
+Check the [official ZIP](https://github.com/Rycia/OVR-Deck/releases/latest) against its published SHA-256. If Windows offers Unblock in the verified ZIP’s Properties, apply it before extracting to a fresh folder. Check antivirus protection history for a detection. Only consider an exception for a specific DLL after confirming a false positive. Restart and choose Library → Rescan. The scan summary separates folder errors, filename-only entries, skipped items and unsupported extensions.
+
 Results become searchable in batches and sort by filename at completion. The scanner skips offline placeholders and reparse points. It caches tags by path, size and write time in OVR Deck Data/Library.tags-v2 and audio analysis in Library.keys-v1. Close the app and remove these disposable caches to force a full metadata refresh.
 
 Select **Library → Exclusions**. Use **+ Exclude** for the VR picker or **PC browser** for Windows. Exclusions cover every descendant even under overlapping roots. **Restore** removes a rule. Select **Exclusions** again to return to included folders.

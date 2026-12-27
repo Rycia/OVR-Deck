@@ -15,14 +15,22 @@ partial class Deck {
             public string album="",credits="",tagTitle="";
             public double seconds;
             public int bitrate;
-            public void IndexTags(bool cover=false){
+            public bool IndexTags(bool cover=false){
                 string ext=Path.GetExtension(path).ToLowerInvariant();
                 bool simple=ext==".mp3"||ext==".wav"||ext==".wave";
                 if(simple){
                     try{Tags(cover);}catch(Exception){if(!cover)throw;}
                     // Native tag reader avoids probing the payload on every MP3.
-                    if(ext==".mp3"||cover)return;
+                    if(ext==".mp3"||cover)return true;
                 }
+                if(!tagReaderReady)return simple;
+                ReadExtendedTags(ext,simple,cover);
+                return true;
+            }
+            // Keep all TagLib types behind a JIT boundary so missing or
+            // blocked assemblies cannot prevent the MP3/WAV reader running.
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            void ReadExtendedTags(string ext,bool simple,bool cover){
                 using(var f=TagLib.File.Create(path,TagLib.ReadStyle.Average|TagLib.ReadStyle.PictureLazy)){
                     var tag=f.Tag;
                     if(!String.IsNullOrWhiteSpace(tag.Title))trackName=tagTitle=tag.Title;
@@ -58,12 +66,14 @@ partial class Deck {
                 return tagTitle.Trim().Normalize()+"\0"+album.Trim().Normalize()+"\0"+String.Join("\0",artists);
             }
             public void Probe(){
-                if(seconds>0)return;
-                try{
-                    using(var f=TagLib.File.Create(path,TagLib.ReadStyle.Average|TagLib.ReadStyle.PictureLazy)){
-                        seconds=f.Properties.Duration.TotalSeconds;bitrate=f.Properties.AudioBitrate;
-                    }
-                }catch(Exception){}
+                if(seconds>0||!tagReaderReady)return;
+                try{ReadDuration();}catch(Exception){}
+            }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            void ReadDuration(){
+                using(var f=TagLib.File.Create(path,TagLib.ReadStyle.Average|TagLib.ReadStyle.PictureLazy)){
+                    seconds=f.Properties.Duration.TotalSeconds;bitrate=f.Properties.AudioBitrate;
+                }
             }
         }
         static bool Better(Song a,Song b){

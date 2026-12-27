@@ -83,7 +83,24 @@ partial class Deck {
             }
             readonly List<Song> batch=new List<Song>();
             readonly Stopwatch timer=Stopwatch.StartNew();
-            int skipped,hits;
+            int skipped,hits,metadata,unsupported,folders;
+            void Issue(ref int count,string kind,string path,Exception error){
+                // Bound log writes on corrupt libraries. Totals are always reported.
+                if(Interlocked.Increment(ref count)<=5)
+                    Console.WriteLine("Library "+kind+": "+path+Environment.NewLine+error);
+            }
+            Song Fallback(Song row,Exception e){
+                Issue(ref metadata,"metadata unavailable",row.path,e);
+                return new Song{path=row.path,title=Path.GetFileNameWithoutExtension(row.path),bytes=row.bytes,stamp=row.stamp};
+            }
+            void Index(Song[] rows,int i){
+                if(Cancel||rows[i].cached)return;
+                try{
+                    rows[i].cached=rows[i].IndexTags();
+                    if(!rows[i].cached)Interlocked.Increment(ref metadata);
+                }
+                catch(Exception ex){rows[i]=Fallback(rows[i],ex);}
+            }
             bool Cancel {get{return id!=Volatile.Read(ref scanVersion);}}
             void Publish(Action a){
                 while(!Cancel&&!queue.TryAdd(a,50)){}
@@ -96,17 +113,22 @@ partial class Deck {
             void Flush(){
                 if(batch.Count==0||Cancel)return;
                 var rows=batch.ToArray();batch.Clear();
-                Parallel.For(0,rows.Length,new ParallelOptions{MaxDegreeOfParallelism=4},i=>{
-                    if(Cancel)return;
-                    var s=rows[i];
-                    if(!s.cached)try{s.IndexTags();s.cached=true;}catch(TagLib.UnsupportedFormatException){s.cached=true;}catch(Exception){}
-                });
+                try{
+                    Parallel.For(0,rows.Length,new ParallelOptions{MaxDegreeOfParallelism=4},i=>Index(rows,i));
+                }catch(Exception ex){
+                    Console.WriteLine("Library batch retry in "+Path.GetDirectoryName(rows[0].path)+": "+ex);
+                    for(int i=0;i<rows.Length;i++)Index(rows,i);
+                }
                 if(Cancel)return;
-                all.AddRange(rows);
                 var positions=new int[rows.Length];
                 for(int i=0;i<rows.Length;i++){
                     if(Cancel)return;
-                    positions[i]=Accept(rows[i]);
+                    try{positions[i]=Accept(rows[i]);}
+                    catch(Exception ex){
+                        rows[i]=Fallback(rows[i],ex);
+                        positions[i]=winners.Count;winners.Add(rows[i]);
+                    }
+                    all.Add(rows[i]);
                 }
                 timer.Restart();
                 Publish(delegate{
@@ -144,24 +166,28 @@ partial class Deck {
                 var dirs=new Stack<DirectoryInfo>();
                 foreach(string path in sources.Reverse()){
                     try{
-                        if(Excluded(path)||new DriveInfo(Path.GetPathRoot(path)).DriveType==DriveType.Network)continue;
+                        if(Excluded(path))continue;
+                        if(new DriveInfo(Path.GetPathRoot(path)).DriveType==DriveType.Network){
+                            folders++;Console.WriteLine("Library network folder unsupported: "+path);continue;
+                        }
                         dirs.Push(new DirectoryInfo(path));
-                    }catch(Exception){skipped++;}
+                    }catch(Exception e){Issue(ref folders,"folder",path,e);}
                 }
                 while(dirs.Count>0&&!Cancel){
                     var dir=dirs.Pop();
                     try{
-                        if(!seen.Add(NormalFolder(dir.FullName))||Unavailable(dir.Attributes))continue;
+                        if(!seen.Add(NormalFolder(dir.FullName)))continue;
+                        if(Unavailable(File.GetAttributes(dir.FullName))){folders++;Console.WriteLine("Library unavailable folder: "+dir.FullName);continue;}
                         foreach(var item in dir.EnumerateFileSystemInfos()){
                             if(Cancel)return;
-                            if(Unavailable(item.Attributes))continue;
-                            var child=item as DirectoryInfo;
-                            if(child!=null){
-                                if(!blocked.Contains(child.FullName))dirs.Push(child);
-                                continue;
-                            }
-                            if(!extensions.Contains(item.Extension))continue;
                             try{
+                                if(Unavailable(item.Attributes)){skipped++;continue;}
+                                var child=item as DirectoryInfo;
+                                if(child!=null){
+                                    if(!blocked.Contains(child.FullName))dirs.Push(child);
+                                    continue;
+                                }
+                                if(!extensions.Contains(item.Extension)){unsupported++;continue;}
                                 var file=(FileInfo)item;
                                 long length=file.Length,stamp=file.LastWriteTimeUtc.Ticks;
                                 Song row;
@@ -169,9 +195,9 @@ partial class Deck {
                                 else row=new Song{path=file.FullName,title=Path.GetFileNameWithoutExtension(file.Name),bytes=length,stamp=stamp};
                                 batch.Add(row);
                                 if(batch.Count>=(all.Count==0?4:all.Count<128?32:256)||timer.ElapsedMilliseconds>=100)Flush();
-                            }catch(IOException){skipped++;}catch(UnauthorizedAccessException){skipped++;}
+                            }catch(Exception ex){Issue(ref skipped,"entry",item.FullName,ex);}
                         }
-                    }catch(Exception){skipped++;}
+                    }catch(Exception ex){Issue(ref folders,"folder",dir.FullName,ex);}
                 }
                 Flush();
             }
@@ -253,17 +279,26 @@ partial class Deck {
                                 if(p.keepAfterSort!=null)p.selection=Math.Max(0,p.matches.IndexOf(p.keepAfterSort));
                                 p.keepAfterSort=null;
                             }
-                            notice=tracks.Count+" tracks"+(aliases.Count>0?"   /   "+aliases.Count+" duplicates":"")+(skipped>0?"   /   "+skipped+" skipped":"");
+                            notice=tracks.Count+" tracks"+(folders>0?" / "+folders+" folder errors":"")+
+                                (metadata>0?" / "+metadata+" filenames only":"")+(skipped>0?" / "+skipped+" skipped":"")+
+                                (unsupported>0?" / "+unsupported+" unsupported":"")+(aliases.Count>0?" / "+aliases.Count+" duplicates":"");
+                            Console.WriteLine("Library scan: "+notice);
                             Change();
                         });
                     }catch(Exception e){
-                        Console.WriteLine("Library scan: "+e.Message);
+                        Console.WriteLine("Library scan: "+e);
                         Publish(delegate{scanning=false;notice="Scan incomplete. Check folders and rescan.";Change();});
                     }
                 }
             }
         }
         string keepAfterSort;
+        public static void ScanTest(string path){
+            roots.Clear();roots.Add(Path.GetFullPath(path));
+            Scan();
+            while(scanning){PumpScan();Thread.Sleep(1);}
+            if(tracks.Count==0||notice.StartsWith("Scan incomplete"))throw new IOException(notice);
+        }
         static void VerifyMerges(){
             var job=new ScanJob();
             Func<string,string,string,string,double,int,bool,Song> item=(path,title,artist,album,len,rate,lossless)=>

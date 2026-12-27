@@ -356,6 +356,13 @@ Deck2.NUDGE = Off</pre>
 <p>Copy OVR Deck Data and Presets/Midi beside the new Build folder. Keep the same library paths when possible. Review missing folders and reselect sound devices, check monitoring with the stream muted, then reconnect MIDI. Keep your original backup until you verify a saved cue.</p>
 </article>
 <article id="help"><small>Reference &nbsp; / &nbsp; 21</small><h1 tabindex="-1">Troubleshooting & logs</h1><p class="lead">Start with the symptom you can reproduce. Keep the second deck quiet while testing routing.</p>
+<h2>Library error or missing DLL</h2>
+<p>The Windows startup dialog lists each library that failed and the log location. Open the current daily log and search for <code>DLL load failed</code>. The file path and error code help distinguish an incomplete extraction, denied access or an invalid file. A loader error alone does not prove an antivirus detection.</p>
+<ol><li>Download the Windows ZIP from <a href="https://github.com/Rycia/OVR-Deck/releases/latest">the official release</a>. Compare its SHA-256 with the one listed there using <code>Get-FileHash</code> in PowerShell.</li>
+<li>Check <a href="https://support.microsoft.com/en-us/windows/security/protection-history-in-the-windows-security-app">Windows Security → Protection history</a> or the antivirus quarantine. Investigate any detection before proceeding. Only consider a file-specific exclusion after a confirmed false positive. Keep protection enabled.</li>
+<li>For a verified download with no unresolved detections, open the ZIP’s Properties. If present, choose <a href="https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/unblock-file">Unblock</a> and Apply. Extract the whole ZIP into a fresh writable folder. Keep Library beside the EXE.</li>
+<li>Restart and select Library → Rescan. DeckRenderer.dll and openvr_api.dll are essential. If only TagLibSharp.dll fails, the built-in MP3/WAV reader remains available. Other songs can appear under their filenames.</li></ol>
+<p>Folder errors mean a location could not be scanned. Filenames only means metadata was unavailable. Unsupported counts extensions outside the scanner list, including nonmusic files. Skipped items can include offline placeholders. The log gives examples of read errors.</p>
 <h2>No booth or dashboard</h2>
 <ul><li>Check SteamVR is running and the headset is tracking. Open the numbered build’s EXE, then select OVR Deck in the SteamVR dashboard. Open <b>Deck → Recenter deck</b> and close the dashboard.</li>
 <li>Return focus to the VR game. If a launcher takes focus, disable <b>Pause on tab out</b> temporarily. The overlay follows the physical room and can remain visible through objects because it has no scene depth.</li>
