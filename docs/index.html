@@ -21,11 +21,12 @@
 <strong>Dashboard</strong>
 <a href="#controls">Controls & gestures</a>
 <a href="#hands">Hands & deck position</a>
-<a href="#hand-skins">Hand skins & FBX</a>
 <a href="#graphics">Graphics & lighting</a>
+<a href="#performance">Performance & Stats</a>
+<strong>Customization</strong>
 <a href="#skins">Module skins</a>
 <a href="#paint">Make a skin</a>
-<a href="#performance">Performance & Stats</a>
+<a href="#hand-skins">Hand skins & FBX</a>
 <strong>Reference</strong>
 <a href="#files">Configuration files</a>
 <a href="#help">Troubleshooting & logs</a>
@@ -271,37 +272,6 @@ Deck2.NUDGE = Off</pre>
 <p>Use <b>Recenter deck</b> and close the dashboard to bring the booth back. The default is 54 cm forward and 33 cm below eye level. SteamVR origin resets can restore this position. Dial text can rotate with the knob or stay fixed. Reset all settings also resets graphics and calibration.</p>
 <p>For a temporary move, put both palms on one outside rail or one on each. Cyan means in reach, amber one grip and green both. Hold both grips and move up, down, closer or farther. Release either grip to place it. The slab stays level with sideways movement locked.</p>
 </article>
-<article id="hand-skins"><small>Dashboard &nbsp; / &nbsp; 16B</small><h1 tabindex="-1">Hand skins &amp; FBX</h1>
-<p class="lead">Open Hands → Skins in the SteamVR dashboard. Choose a pair and flex your fingers to preview it. Your selection saves automatically.</p>
-<figure><a href="images/HandSkins.webp"><img src="images/HandSkins.webp" alt="Hands tab with Skeleton selected and Facet available" loading="lazy"></a><figcaption>Skeleton is the default. Adding hand skins leaves the deck and mixer finishes alone.</figcaption></figure>
-<h2>Compare the fit</h2>
-<figure><a href="images/Skeleton.webp"><img src="images/Skeleton.webp" alt="Skeleton with the left hand open and the right hand curled" loading="lazy"></a><figcaption>Skeleton uses 27 anatomical bones per hand. The gold marker shows the tracked index contact point.</figcaption></figure>
-<figure><a href="images/Facet.webp"><img src="images/Facet.webp" alt="Mechanical Facet hands with blue finger plates" loading="lazy"></a><figcaption>Facet is the built-in mechanical pair. It stays available when a file is missing.</figcaption></figure>
-<p>Switching models keeps the same tracking, <a href="#hands">calibration</a> and touch targets. A long nail or bulky glove can cover the gold marker. Fit your index pad to the distal end marker and try a physical press with the dashboard closed.</p>
-<h2>Build your first pair</h2>
-<p>Open <code>Presets/Hands</code> beside OVR Deck.exe. The template, reference, exporter and example are included. You only need Blender to make a new mesh. To try a color first, copy the Skeleton folder to Cloud, rename Skeleton.json to Cloud.json and change its name and color. Keep the mesh filename unchanged for this shortcut.</p>
-<ol><li>In a fresh Blender 4.3 scene import either <a href="https://github.com/Rycia/OVR-Deck/raw/refs/heads/main/Source/HandPresets/Hand%20Rig.fbx">Hand Rig.fbx</a> for the bare rig or <a href="https://github.com/Rycia/OVR-Deck/raw/refs/heads/main/Source/HandPresets/Skeleton/Skeleton.fbx">Skeleton.fbx</a> to inspect the weights. Keep automatic bone orientation and Ignore Leaf Bones off.</li>
-<li><b>Use the identical 54-node rig.</b> Fit your mesh around it. Preserve names, parents, transforms, both wrists and all end markers. The exporter checks joint positions against Rig.json with a 0.5 mm tolerance. Leave Rig.json unchanged.</li>
-<li>Bind both hands to the armature. Weight each vertex to one side only. Use Hand.L or Hand.R for the palm and the matching finger groups for each digit. Leave end markers unweighted. The exporter keeps the four strongest valid weights and normalizes them.</li>
-<li>Unwrap both hands onto a single 0–1 UV sheet. Use an active UV layer even for a flat tint. Allow up to 17,000 triangles and 24,000 vertices per hand after UV seams and sharp edges split vertices.</li>
-<li>Export only the rig and your geometry to <code>Cloud/Cloud.fbx</code>. Disable Add Leaf Bones, Only Deform Bones and animation. Open PowerShell in Presets/Hands. With Blender on PATH, run the included exporter.</li></ol>
-<pre>blender -b --factory-startup --python-exit-code 1 -P ExportHands.py -- Cloud/Cloud.fbx</pre>
-<p>If Windows cannot find Blender, replace <code>blender</code> with <code>&amp; "C:\Program Files\Blender Foundation\Blender 4.3\blender.exe"</code> using your installation path. A successful export writes Cloud.ovrh beside the FBX with detailed and reduced meshes. Re-export whenever the mesh changes.</p>
-<h2>Tell OVR Deck what to load</h2>
-<p>Save <code>Cloud/Cloud.json</code> as UTF-8. Match the folder and JSON filename. Keep all referenced files directly inside Cloud.</p>
-<pre>{
-  "version": 1,
-  "name": "Cloud",
-  "description": "Pale blue gloves",
-  "mesh": "Cloud.ovrh",
-  "color": "#BCE4FF"
-}</pre>
-<p>Use up to 32 characters for name and 76 for description. To paint the pair, add a comma after the color value and a line with <code>"texture": "Cloud.png"</code>. Use an opaque PNG up to 2048 × 2048 and set color to #FFFFFF for the original hues.</p>
-<h2>Install, test and share</h2>
-<p>Restart OVR Deck, choose Cloud and check both hands open, curled and pointing. Toggle Detailed hands to check both versions. For future builds put Cloud in <code>Presets/Hands</code> alongside Build. A folder beside the executable wins if the same name exists twice.</p>
-<p>Share the folder with its JSON, OVRH and optional PNG. Players need no scripts or Blender. If the pair is absent check the folder name and Logs. A damaged mesh or texture falls back to Skeleton, then Facet if Skeleton is unavailable.</p>
-<p>Skeleton and its previews adapt <a href="https://github.com/Kevin-Mattheus-Moerman/BodyParts3D">BodyParts3D</a> © 2008 The Database Center for Life Science. The bones were mirrored, fitted, simplified, UV mapped and weighted. When sharing a derivative of this anatomy, include Skeleton/License.txt, credit your changes and retain <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p>
-</article>
 <article id="graphics"><small>Dashboard &nbsp; / &nbsp; 17</small><h1 tabindex="-1">Graphics & lighting</h1><p class="lead">Start with Balanced and compare one setting at a time. The Next frame readout shows the effective size, sampling and memory estimate.</p>
 <figure><a href="images/Dashboard.webp"><img src="images/Dashboard.webp" loading="lazy" alt="Presets apply several controls at once. Your per-module skin choices stay in place."></a><figcaption>Presets apply several controls at once. Your per-module skin choices stay in place.</figcaption></figure>
 <div class="overflow"><table><tr><th>Preset</th><th>Resolution ceiling</th><th>Overlay rate</th><th>AA</th></tr>
@@ -320,7 +290,37 @@ Deck2.NUDGE = Off</pre>
 <p>The light map is shared by both eyes. The app reuses it when only your head moves. For a clear comparison set Studio reflections, turn off Dynamic for reflections and glow, and move a fader close to a lit button.</p>
 <figure><a href="images/Club.webp"><img src="images/Club.webp" loading="lazy" alt="Club uses blue and pink strip lighting. It is independent of your selected skin."></a><figcaption>Club uses blue and pink strip lighting. It is independent of your selected skin.</figcaption></figure>
 </article>
-<article id="skins"><small>Dashboard &nbsp; / &nbsp; 18</small><h1 tabindex="-1">Module skins</h1><p class="lead">In Graphics → Skins choose Deck A, Mixer, Deck B or All modules first. Then choose a finish. Your wood slab and rails remain shared.</p>
+<article id="performance"><small>Dashboard &nbsp; / &nbsp; 18</small><h1 tabindex="-1">Performance & Stats</h1><p class="lead">Set a frame budget, then measure the overlay in a scene you actually play. Graphics changes affect the booth. The game and compositor still share your GPU.</p>
+<figure><a href="images/Quality.webp"><img src="images/Quality.webp" loading="lazy" alt="Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue."></a><figcaption>Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue.</figcaption></figure>
+<h2>What fits in one frame?</h2>
+<div class="tools"><label>Headset rate<select id="hz"><option>72</option><option>80</option><option selected>90</option><option>120</option><option>144</option></select></label><label>Overlay GPU (ms)<input id="cost" type="number" min="0" step="0.1" value="1"></label></div>
+<output id="budget" aria-live="polite"></output>
+<p>That percentage compares durations. GPU scheduling, reprojection, CPU load and other apps affect dropped frames. You cannot subtract it directly from the game’s FPS.</p>
+<h2>Measured rendering costs</h2>
+<p>An offline Direct3D 11 run on a PC with a GeForce RTX 4070 SUPER used synthetic hands, the internal player fixture and 1024 pixels per eye. These are median GPU times over nine samples per AA setting. SteamVR composition and VRChat are excluded.</p>
+<div class="overflow"><table><tr><th>AA</th><th>GPU time</th><th>Draws</th></tr>
+<tr><td>Off</td><td>0.243 ms</td><td>4</td></tr>
+<tr><td>FXAA</td><td>0.226 ms</td><td>6</td></tr>
+<tr><td>SMAA</td><td>0.243 ms</td><td>10</td></tr>
+<tr><td>2× MSAA</td><td>0.278 ms</td><td>4</td></tr>
+<tr><td>2× MSAA + SMAA</td><td>0.289 ms</td><td>10</td></tr>
+<tr><td>4× MSAA</td><td>0.303 ms</td><td>4</td></tr>
+<tr><td>8× MSAA</td><td>0.332 ms</td><td>4</td></tr>
+</table></div><p>Here 4× MSAA added roughly 0.06 ms over Off. Small differences can fall within run-to-run variation. A separate 25-sample glow test at 2K, 4× MSAA measured 2.196–2.450 ms with spill off, 2.345 ms cached and 2.278 ms with a moving fader. The ranges overlap. Moving the fader required one extra draw. These measurements do not isolate the cost of resolution.</p>
+<h2>Make room for a busy world</h2>
+<ol><li>Start with <b>Performance</b>. Lowering 4K to 2K cuts the number of pixels by 75% per eye. FPS gains depend on which work is limiting the PC. Try a 60 or 45 FPS overlay cap before changing game settings.</li>
+<li>Use <b>Graphics → Performance</b> to choose Auto VRAM or 128, 256, 512 or 1024 MiB. Auto follows the GPU budget. The estimate reserves 102 MiB plus render targets. For example 2K with 2× MSAA and no post AA is about 214 MiB. Driver, game and compositor use additional memory. A tight budget can reduce quality even at fixed settings.</li>
+<li>Set <b>Deck detail</b> Low and turn off Detailed hands. These simplify grips, knob ribs and meshes. Compare reflections Off and glow Off. Keep text legible before increasing AA.</li>
+<li>Enable <b>Dynamic</b> for expensive rows. A 2K selection stays at or below 2048. Sustained scene pressure or less than about 86% of target triggers a drop. Recovery waits eight stable seconds before counting six healthy seconds per upgrade. Distance can also reduce detail.</li>
+<li><b>Pause on tab out</b> arms after the VR app gets foreground focus. The dashboard and tracking loss pause booth drawing. Looking away can skip rendering too. This does not stop local playback.</li>
+</ol><h2>Record a fair comparison</h2>
+<figure><a href="images/Stats.webp"><img src="images/Stats.webp" loading="lazy" alt="Stats retains the last minute of active samples. The empty view appears before a run."></a><figcaption>Stats retains the last minute of active samples. The empty view appears before a run.</figcaption></figure>
+<ol><li>Close the dashboard. Play the same pair of tracks for 60 seconds in one world. Look at the deck and turn your head the same way each run.</li>
+<li>Open <b>Stats → Export CSV</b>. Compare overlay CPU and GPU, SteamVR scene time, dropped frames, effective size and quality tier. CPU excludes pacing waits. GPU excludes compositor work. The graph clips at 3 ms. CSV keeps full half-second samples.</li>
+<li>Repeat with one setting changed. For an overlay-off baseline compare SteamVR frame timing with OVR Deck closed in the same scene. Check motion and input lag as well as the averages.</li>
+</ol><aside>If you cannot reach the panel, run <b>Low Graphics.cmd</b> from the build folder. It requests 1K at 30 FPS with reduced detail, no shadows and no AA. The equivalent flag is <code>--safe</code>. Then choose a preset to keep.</aside>
+</article>
+<article id="skins"><small>Customization &nbsp; / &nbsp; 19</small><h1 tabindex="-1">Module skins</h1><p class="lead">In Graphics → Skins choose Deck A, Mixer, Deck B or All modules first. Then choose a finish. Your wood slab and rails remain shared.</p>
 <figure><a href="images/Skins.webp"><img src="images/Skins.webp" loading="lazy" alt="The top row shows the current assignments. Use All modules → Studio to return to the default look."></a><figcaption>The top row shows the current assignments. Use All modules → Studio to return to the default look.</figcaption></figure>
 <p><a href="#paint">Make your own skin in Substance 3D Painter →</a></p>
 <h2>Try a finish</h2>
@@ -332,7 +332,7 @@ Deck2.NUDGE = Off</pre>
 <p>Furality Somna and Furality Ultra use artwork adapted from the Furality creator kits under the <a href="https://furality.org/asset-license">Furality asset license</a>. Use your own artwork for shared skins.</p>
 <p>The <a href="https://www.suck.uk.com/products/catscratch/">Cat Scratch Turntable</a> inspired Catscratch. <a href="https://ambientcg.com/a/Cardboard001">Cardboard</a>, <a href="https://ambientcg.com/a/Metal048A">gold</a> and <a href="https://ambientcg.com/a/PaintedMetal001">worn paint</a> come from ambientCG under CC0. Decals use cropped, recolored <a href="https://game-icons.net/">Game-icons.net</a> artwork by Lorc, Delapouite and Sbed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. See <a href="https://github.com/Rycia/OVR-Deck/blob/main/Source/Credits.txt">individual credits</a>.</p>
 </article>
-<article id="paint"><small>Dashboard &nbsp; / &nbsp; Creator workshop</small><h1 tabindex="-1">Make a skin</h1>
+<article id="paint"><small>Customization &nbsp; / &nbsp; 20</small><h1 tabindex="-1">Make a skin</h1>
 <p class="lead">Build a finish for one player, compare it with Studio on the other, then share a single folder. You can try the color controls with a text editor before opening Painter.</p>
 <figure><a href="images/Preset.webp"><img src="images/Preset.webp" loading="lazy" alt="Teal starter skin in the renderer, with amber controls and copper jog rims"></a><figcaption>Select Preset to check the starting look. OVR Deck draws the live displays, album artwork, meters and legends.</figcaption></figure>
 <h2>1. Make a copy</h2>
@@ -408,37 +408,38 @@ Deck2.NUDGE = Off</pre>
 <p>Restart after editing. Share only <code>Midnight</code> with its JSON and textures. Use artwork you have permission to redistribute. To keep custom folders across numbered builds, put them in <code>Presets/Skins</code> beside the top-level Build folder. The copy beside the executable wins when names match. Keep the folder name stable to preserve assignments.</p>
 <p><strong>Seeing Studio?</strong> Check Logs for the failing file. Match the folder and JSON names, check PNGs and remove unknown fields, links, absolute paths and nested paths. Invalid manifests are skipped. A texture decode failure restores Studio on the affected module. The Studio folder is informational. Its settings cannot override the built-in fallback.</p>
 </article>
-<article id="performance"><small>Dashboard &nbsp; / &nbsp; 19</small><h1 tabindex="-1">Performance & Stats</h1><p class="lead">Set a frame budget, then measure the overlay in a scene you actually play. Graphics changes affect the booth. The game and compositor still share your GPU.</p>
-<figure><a href="images/Quality.webp"><img src="images/Quality.webp" loading="lazy" alt="Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue."></a><figcaption>Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue.</figcaption></figure>
-<h2>What fits in one frame?</h2>
-<div class="tools"><label>Headset rate<select id="hz"><option>72</option><option>80</option><option selected>90</option><option>120</option><option>144</option></select></label><label>Overlay GPU (ms)<input id="cost" type="number" min="0" step="0.1" value="1"></label></div>
-<output id="budget" aria-live="polite"></output>
-<p>That percentage compares durations. GPU scheduling, reprojection, CPU load and other apps affect dropped frames. You cannot subtract it directly from the game’s FPS.</p>
-<h2>Measured rendering costs</h2>
-<p>An offline Direct3D 11 run on a PC with a GeForce RTX 4070 SUPER used synthetic hands, the internal player fixture and 1024 pixels per eye. These are median GPU times over nine samples per AA setting. SteamVR composition and VRChat are excluded.</p>
-<div class="overflow"><table><tr><th>AA</th><th>GPU time</th><th>Draws</th></tr>
-<tr><td>Off</td><td>0.243 ms</td><td>4</td></tr>
-<tr><td>FXAA</td><td>0.226 ms</td><td>6</td></tr>
-<tr><td>SMAA</td><td>0.243 ms</td><td>10</td></tr>
-<tr><td>2× MSAA</td><td>0.278 ms</td><td>4</td></tr>
-<tr><td>2× MSAA + SMAA</td><td>0.289 ms</td><td>10</td></tr>
-<tr><td>4× MSAA</td><td>0.303 ms</td><td>4</td></tr>
-<tr><td>8× MSAA</td><td>0.332 ms</td><td>4</td></tr>
-</table></div><p>Here 4× MSAA added roughly 0.06 ms over Off. Small differences can fall within run-to-run variation. A separate 25-sample glow test at 2K, 4× MSAA measured 2.196–2.450 ms with spill off, 2.345 ms cached and 2.278 ms with a moving fader. The ranges overlap. Moving the fader required one extra draw. These measurements do not isolate the cost of resolution.</p>
-<h2>Make room for a busy world</h2>
-<ol><li>Start with <b>Performance</b>. Lowering 4K to 2K cuts the number of pixels by 75% per eye. FPS gains depend on which work is limiting the PC. Try a 60 or 45 FPS overlay cap before changing game settings.</li>
-<li>Use <b>Graphics → Performance</b> to choose Auto VRAM or 128, 256, 512 or 1024 MiB. Auto follows the GPU budget. The estimate reserves 102 MiB plus render targets. For example 2K with 2× MSAA and no post AA is about 214 MiB. Driver, game and compositor use additional memory. A tight budget can reduce quality even at fixed settings.</li>
-<li>Set <b>Deck detail</b> Low and turn off Detailed hands. These simplify grips, knob ribs and meshes. Compare reflections Off and glow Off. Keep text legible before increasing AA.</li>
-<li>Enable <b>Dynamic</b> for expensive rows. A 2K selection stays at or below 2048. Sustained scene pressure or less than about 86% of target triggers a drop. Recovery waits eight stable seconds before counting six healthy seconds per upgrade. Distance can also reduce detail.</li>
-<li><b>Pause on tab out</b> arms after the VR app gets foreground focus. The dashboard and tracking loss pause booth drawing. Looking away can skip rendering too. This does not stop local playback.</li>
-</ol><h2>Record a fair comparison</h2>
-<figure><a href="images/Stats.webp"><img src="images/Stats.webp" loading="lazy" alt="Stats retains the last minute of active samples. The empty view appears before a run."></a><figcaption>Stats retains the last minute of active samples. The empty view appears before a run.</figcaption></figure>
-<ol><li>Close the dashboard. Play the same pair of tracks for 60 seconds in one world. Look at the deck and turn your head the same way each run.</li>
-<li>Open <b>Stats → Export CSV</b>. Compare overlay CPU and GPU, SteamVR scene time, dropped frames, effective size and quality tier. CPU excludes pacing waits. GPU excludes compositor work. The graph clips at 3 ms. CSV keeps full half-second samples.</li>
-<li>Repeat with one setting changed. For an overlay-off baseline compare SteamVR frame timing with OVR Deck closed in the same scene. Check motion and input lag as well as the averages.</li>
-</ol><aside>If you cannot reach the panel, run <b>Low Graphics.cmd</b> from the build folder. It requests 1K at 30 FPS with reduced detail, no shadows and no AA. The equivalent flag is <code>--safe</code>. Then choose a preset to keep.</aside>
+<article id="hand-skins"><small>Customization &nbsp; / &nbsp; 21</small><h1 tabindex="-1">Hand skins &amp; FBX</h1>
+<p class="lead">Open Hands → Skins in the SteamVR dashboard. Choose a pair and flex your fingers to preview it. Your selection saves automatically.</p>
+<figure><a href="images/HandSkins.webp"><img src="images/HandSkins.webp" alt="Hands tab with Skeleton selected and Facet available" loading="lazy"></a><figcaption>Skeleton is the default. Adding hand skins leaves the deck and mixer finishes alone.</figcaption></figure>
+<h2>Compare the fit</h2>
+<figure><a href="images/Skeleton.webp"><img src="images/Skeleton.webp" alt="Skeleton with the left hand open and the right hand curled" loading="lazy"></a><figcaption>Skeleton uses 27 anatomical bones per hand. The gold marker shows the tracked index contact point.</figcaption></figure>
+<figure><a href="images/Facet.webp"><img src="images/Facet.webp" alt="Mechanical Facet hands with blue finger plates" loading="lazy"></a><figcaption>Facet is the built-in mechanical pair. It stays available when a file is missing.</figcaption></figure>
+<p>Switching models keeps the same tracking, <a href="#hands">calibration</a> and touch targets. A long nail or bulky glove can cover the gold marker. Fit your index pad to the distal end marker and try a physical press with the dashboard closed.</p>
+<h2>Build your first pair</h2>
+<p>Open <code>Presets/Hands</code> beside OVR Deck.exe. The template, reference, exporter and example are included. You only need Blender to make a new mesh. To try a color first, copy the Skeleton folder to Cloud, rename Skeleton.json to Cloud.json and change its name and color. Keep the mesh filename unchanged for this shortcut.</p>
+<ol><li>In a fresh Blender 4.3 scene import either <a href="https://github.com/Rycia/OVR-Deck/raw/refs/heads/main/Source/HandPresets/Hand%20Rig.fbx">Hand Rig.fbx</a> for the bare rig or <a href="https://github.com/Rycia/OVR-Deck/raw/refs/heads/main/Source/HandPresets/Skeleton/Skeleton.fbx">Skeleton.fbx</a> to inspect the weights. Keep automatic bone orientation and Ignore Leaf Bones off.</li>
+<li><b>Use the identical 54-node rig.</b> Fit your mesh around it. Preserve names, parents, transforms, both wrists and all end markers. The exporter checks joint positions against Rig.json with a 0.5 mm tolerance. Leave Rig.json unchanged.</li>
+<li>Bind both hands to the armature. Weight each vertex to one side only. Use Hand.L or Hand.R for the palm and the matching finger groups for each digit. Leave end markers unweighted. The exporter keeps the four strongest valid weights and normalizes them.</li>
+<li>Unwrap both hands onto a single 0–1 UV sheet. Use an active UV layer even for a flat tint. Allow up to 17,000 triangles and 24,000 vertices per hand after UV seams and sharp edges split vertices.</li>
+<li>Export only the rig and your geometry to <code>Cloud/Cloud.fbx</code>. Disable Add Leaf Bones, Only Deform Bones and animation. Open PowerShell in Presets/Hands. With Blender on PATH, run the included exporter.</li></ol>
+<pre>blender -b --factory-startup --python-exit-code 1 -P ExportHands.py -- Cloud/Cloud.fbx</pre>
+<p>If Windows cannot find Blender, replace <code>blender</code> with <code>&amp; "C:\Program Files\Blender Foundation\Blender 4.3\blender.exe"</code> using your installation path. A successful export writes Cloud.ovrh beside the FBX with detailed and reduced meshes. Re-export whenever the mesh changes.</p>
+<h2>Tell OVR Deck what to load</h2>
+<p>Save <code>Cloud/Cloud.json</code> as UTF-8. Match the folder and JSON filename. Keep all referenced files directly inside Cloud.</p>
+<pre>{
+  "version": 1,
+  "name": "Cloud",
+  "description": "Pale blue gloves",
+  "mesh": "Cloud.ovrh",
+  "color": "#BCE4FF"
+}</pre>
+<p>Use up to 32 characters for name and 76 for description. To paint the pair, add a comma after the color value and a line with <code>"texture": "Cloud.png"</code>. Use an opaque PNG up to 2048 × 2048 and set color to #FFFFFF for the original hues.</p>
+<h2>Install, test and share</h2>
+<p>Restart OVR Deck, choose Cloud and check both hands open, curled and pointing. Toggle Detailed hands to check both versions. For future builds put Cloud in <code>Presets/Hands</code> alongside Build. A folder beside the executable wins if the same name exists twice.</p>
+<p>Share the folder with its JSON, OVRH and optional PNG. Players need no scripts or Blender. If the pair is absent check the folder name and Logs. A damaged mesh or texture falls back to Skeleton, then Facet if Skeleton is unavailable.</p>
+<p>Skeleton and its previews adapt <a href="https://github.com/Kevin-Mattheus-Moerman/BodyParts3D">BodyParts3D</a> © 2008 The Database Center for Life Science. The bones were mirrored, fitted, simplified, UV mapped and weighted. When sharing a derivative of this anatomy, include Skeleton/License.txt, credit your changes and retain <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p>
 </article>
-<article id="files"><small>Reference &nbsp; / &nbsp; 20</small><h1 tabindex="-1">Configuration files</h1><p class="lead">Keep the numbered app folders together under Build. Shared preferences and MIDI presets live two levels above the executable. Close OVR Deck before backing them up.</p>
+<article id="files"><small>Reference &nbsp; / &nbsp; 22</small><h1 tabindex="-1">Configuration files</h1><p class="lead">Keep the numbered app folders together under Build. Shared preferences and MIDI presets live two levels above the executable. Close OVR Deck before backing them up.</p>
 <pre>OVR Deck/
   Build/
     YYYY.MM.DD.N/
@@ -477,7 +478,7 @@ Deck2.NUDGE = Off</pre>
 </ul><h2>Move to a new PC</h2>
 <p>Copy OVR Deck Data and Presets/Midi beside the new Build folder. Keep the same library paths when possible. Review missing folders and reselect sound devices, check monitoring with the stream muted, then reconnect MIDI. Keep your original backup until you verify a saved cue.</p>
 </article>
-<article id="help"><small>Reference &nbsp; / &nbsp; 21</small><h1 tabindex="-1">Troubleshooting & logs</h1><p class="lead">Start with the symptom you can reproduce. Keep the second deck quiet while testing routing.</p>
+<article id="help"><small>Reference &nbsp; / &nbsp; 23</small><h1 tabindex="-1">Troubleshooting & logs</h1><p class="lead">Start with the symptom you can reproduce. Keep the second deck quiet while testing routing.</p>
 <h2>Library error or missing DLL</h2>
 <p>The Windows startup dialog lists each library that failed and the log location. Open the current daily log and search for <code>DLL load failed</code>. The file path and error code help distinguish an incomplete extraction, denied access or an invalid file. A loader error alone does not prove an antivirus detection.</p>
 <ol><li>Download the Windows ZIP from <a href="https://github.com/Rycia/OVR-Deck/releases/latest">the official release</a>. Compare its SHA-256 with the one listed there using <code>Get-FileHash</code> in PowerShell.</li>
