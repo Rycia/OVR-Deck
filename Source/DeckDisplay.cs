@@ -140,11 +140,14 @@ partial class Deck {
                 if(id>=30&&draftQuery.Length<128){char c=letters[id-30];draftQuery+=shift?Char.ToUpperInvariant(c):c;shift=false;}
             }else if(id==1){padEdit=0;browsing=!browsing;}
             else if(browsing){
+                if(id==75)inspection=null;
+                if(id==76)RetryTrack();
+                if(id==77)Inspect();
                 if(id==2){typing=true;draftQuery=query;shift=false;}
                 if(id==4)CycleKey();
                 if(id==3){genreIndex=rangeIndex=keyMode=0;Filter("");}
                 if(id==15||id==16)CycleFilter(id==15);
-                if(id>=70&&id<=74){restoreSelection=null;selection=Math.Min(matches.Count-1,selection/5*5+id-70);}
+                if(id>=70&&id<=74){restoreSelection=null;selection=Math.Min(matches.Count-1,selection/5*5+id-70);Inspect();}
                 if(id==7||id==8)Move(id==7?-5:5);
                 if(id==9)Load();
             }else if(song!=null&&!loading){

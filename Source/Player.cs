@@ -194,6 +194,7 @@ partial class Deck {
             RefreshPads();lamp.lit=false;typing=false;browsing=song==null;Change();
         }
         void Deactivate(){
+            inspection=null;
             Detach();
             for(int i=0;i<strip.Length;i++)Control(25+i).value=savedStrip[i];
             padEdit=0;Control(37).lit=pfl=false;
@@ -201,6 +202,83 @@ partial class Deck {
             level.value=savedLevel;tempo.value=savedTempo;jog.value=savedJog;lamp.lit=false;Change();
         }
         void Tell(string text){message=notice=text;messageUntil=now+3000;Change();}
+        // Both Load and Retry verify the entire stream with the same decoder
+        // and size limit. A retry never attaches a voice or replaces a deck.
+        static bool DecodeTrack(Song candidate,int bins){
+            try{
+                var file=new FileInfo(candidate.path);
+                if(Skip(candidate.path)){candidate.unavailable="Offline";return false;}
+                candidate.bytes=file.Length;candidate.stamp=file.LastWriteTimeUtc.Ticks;
+                if(candidate.bytes==0){candidate.unavailable="Empty file";return false;}
+                candidate.peaks=new float[bins];
+                int result=DecodeLocal(candidate.path,out candidate.clip,candidate.peaks,bins,out candidate.frames,out candidate.rate);
+                const int tooLarge=unchecked((int)0x800700df);
+                if(result<0&&result!=tooLarge&&decoder!=null)result=Fallback(candidate,false);
+                if(result>=0)return true;
+                candidate.unavailable=result==tooLarge?"Too large":"Decode error";
+                if(result!=tooLarge)candidate.failure="Audio decoder failed (0x"+result.ToString("X8")+"). Check the file and codec.";
+            }catch(Exception ex){
+                candidate.unavailable=ex is FileNotFoundException||ex is DirectoryNotFoundException?"File missing":"No access";
+                candidate.failure=candidate.unavailable=="File missing"?"Windows could not find the file or folder.":ex.Message;
+            }
+            return false;
+        }
+        static Song retrying;
+        Song inspection;
+        Song Problem {
+            get{
+                Song row;
+                if(inspection!=null&&Selected==inspection.path&&catalog.TryGetValue(Selected,out row)&&row==inspection&&row.unavailable!=null)
+                    return row;
+                inspection=null;return null;
+            }
+        }
+        void Inspect(){
+            Song row;
+            if(Selected==null||!catalog.TryGetValue(Selected,out row)||row.unavailable==null)return;
+            inspection=row;message="";scrollStart=now;Change();
+        }
+        void RetryTrack(){
+            Song original=Problem;
+            if(original==null||retrying!=null)return;
+            retrying=original;Change();
+            ThreadPool.QueueUserWorkItem(delegate{
+                var fresh=new Song{path=original.path,title=original.title};
+                using(fresh){
+                    if(DecodeTrack(fresh,720)){
+                        try{
+                            fresh.title=Path.GetFileNameWithoutExtension(original.path);
+                            fresh.cached=fresh.IndexTags();
+                        }
+                        catch(Exception ex){Console.WriteLine("Retry metadata: "+fresh.path+" / "+ex.Message);}
+                        try{
+                            fresh.detected=AnalyzeLocal(fresh.clip,null,out fresh.estimateKey);
+                            fresh.keyChecked=fresh.analyzed=true;
+                        }catch(Exception ex){Console.WriteLine("Retry analysis: "+ex.Message);}
+                    }
+                }
+                fresh.peaks=null;
+                Post(delegate{
+                    retrying=null;Change();
+                    Song active;
+                    if(!catalog.TryGetValue(original.path,out active)||active!=original)return;
+                    if(fresh.unavailable!=null){
+                        original.unavailable=fresh.unavailable;original.failure=fresh.failure;
+                        Console.WriteLine("Retry failed: "+original.path+" / "+original.Reason);
+                        scrollStart=now;
+                        return;
+                    }
+                    fresh.sortIndex=original.sortIndex;
+                    catalog[original.path]=fresh;
+                    foreach(var player in players){
+                        if(player.inspection==original)player.inspection=null;
+                        if(!player.Unfiltered)player.RefreshResult(fresh,true);
+                    }
+                    notice="Ready   /   "+fresh.title;
+                    if(Selected==original.path)Tell("Track available again.");
+                });
+            });
+        }
         void Load(){
             if(loading||!enabled)return;
             if(playing){Tell("Pause Deck "+letter+" before loading.");return;}
@@ -208,7 +286,7 @@ partial class Deck {
             if(path==null){browsing=true;Tell("Choose music in Library.");return;}
             Song record;
             catalog.TryGetValue(path,out record);
-            if(record!=null&&record.unavailable!=null){Tell(record.unavailable+". Fix file and rescan Library.");return;}
+            if(record!=null&&record.unavailable!=null){browsing=true;Inspect();return;}
             string cache=config==null?null:Path.ChangeExtension(config,"keys-v1");
             bool cacheResult=record!=null&&!record.keyChecked&&record!=analyzing;
             loading=true;Tell("Loading "+Path.GetFileName(path));
@@ -216,12 +294,7 @@ partial class Deck {
                 var next=new Song{path=path,title=Path.GetFileNameWithoutExtension(path)};
                 string error=null;
                 try{
-                    if(Skip(path))throw new IOException();
-                    next.peaks=new float[720*256];
-                    int result=DecodeLocal(path,out next.clip,next.peaks,next.peaks.Length,out next.frames,out next.rate);
-                    if(result<0&&result!=unchecked((int)0x800700df)&&decoder!=null)
-                        result=Fallback(next,false);
-                    if(result<0)error=result==unchecked((int)0x800700df)?"Track exceeds 192 MiB decoded.":"Cannot decode track ("+result.ToString("X8")+").";
+                    if(!DecodeTrack(next,720*256))error=next.Reason;
                     else {
                         next.detail=next.peaks;next.peaks=new float[720];
                         next.rms=new byte[next.detail.Length];WaveBody(next.clip,next.rms,next.rms.Length);
@@ -241,15 +314,17 @@ partial class Deck {
                     if(error!=null||playing||!enabled){
                         if(error!=null){
                             Console.WriteLine("Library playback failed: "+path+" / "+error);
-                            if(record!=null)record.unavailable=error.StartsWith("Track exceeds")?"Too large":
-                                error.StartsWith("Cannot decode")?"Decode error":"No access";
+                            if(record!=null){
+                                record.unavailable=next.unavailable??"Load error";
+                                record.failure=error;
+                            }
                         }
                         next.Dispose();Tell(error??"Load cancelled.");return;
                     }
                     Detach();if(song!=null)song.Dispose();
                     Song info;
                     if(catalog.TryGetValue(path,out info)){
-                        info.unavailable=null;
+                        info.unavailable=info.failure=null;
                         if(Tagged(next)>0)info.bpm=next.bpm;
                         if(next.tagKey!=0)info.tagKey=next.tagKey;
                         else next.tagKey=info.tagKey;
@@ -399,8 +474,8 @@ partial class Deck {
         public void Close(){if(savePhonesAt!=0){Save();savePhonesAt=0;}if(song!=null)song.Dispose();song=null;playing=false;enabled=false;}
 
         void WaitForPlayer(){
-            for(int i=0;i<800&&(scanning||loading||listing);i++){Thread.Sleep(10);Tick(now+10);}
-            if(scanning||loading||listing)throw new Exception("Player timeout");
+            for(int i=0;i<800&&(scanning||loading||listing||retrying!=null);i++){Thread.Sleep(10);Tick(now+10);}
+            if(scanning||loading||listing||retrying!=null)throw new Exception("Player timeout");
         }
         static void VerifyEstimates(){
             string path=FileAt("BpmTest.wav");
@@ -499,7 +574,7 @@ partial class Deck {
             }
             var loaded=song;
             Filter("level check");
-            string missing=Path.Combine(sub,"missing.wav");
+            string missing=Path.Combine(FileAt("Retry-"+Guid.NewGuid()),"Missing file.wav");
             catalog[missing]=new Song{path=missing,title="Missing file"};
             matches=new List<string>{missing,wav};selection=0;
             Load();WaitForPlayer();
@@ -510,9 +585,30 @@ partial class Deck {
             using(var screen=Paint()){
                 if(targets.ContainsKey(312))throw new Exception("Unavailable dashboard load target");
             }
-            Load();if(loading)throw new Exception("Unavailable item retried");
+            int version=scanVersion;
+            var neighbor=catalog[wav];
+            Press(70,0);DrawDisplay(display);
+            if(Problem==null||!keys.ContainsKey(76))throw new Exception("Missing retry action");
+            display.Save(FileAt("Retry.png"),ImageFormat.Png);
+            Press(76,0);WaitForPlayer();
+            if(Problem==null||Problem.unavailable!="File missing")throw new Exception("Missing retry unexpectedly succeeded");
+            Press(75,0);
+            using(var screen=Paint())if(Hit(400,535)!=313)throw new Exception("Dashboard details target");
+            LibraryClick(313);
+            using(var screen=Paint())if(!targets.ContainsKey(329))throw new Exception("Dashboard retry missing");
+            string retryDir=Path.GetDirectoryName(missing);
+            Directory.CreateDirectory(retryDir);
+            try{
+                File.Copy(wav,missing);
+                LibraryClick(329);WaitForPlayer();
+                if(catalog[missing].unavailable!=null||catalog[missing].artist!="Signal Lab"||Problem!=null||
+                   catalog[wav]!=neighbor||scanVersion!=version||song!=loaded)
+                    throw new Exception("Single-file retry or playback isolation");
+                Console.WriteLine("Deck and dashboard retry, metadata refresh, playback and scan isolation passed.");
+            }finally{File.Delete(missing);Directory.Delete(retryDir);}
+
             catalog.Remove(missing);browsing=false;
-            Console.WriteLine("Unavailable track dimmed, reload blocked and previous song retained.");
+            Console.WriteLine("Unavailable track dimmed and previous song retained.");
             Filter("");selection=Math.Max(0,matches.IndexOf(song.path));message="";notice="Ready   /   "+Title;volume=.2f;Save();
             Seek(song.frames/3,false);cue=frame/2;
             if(XElement.Load(config).Elements("folder").Count()!=2)throw new Exception("Roots not saved");

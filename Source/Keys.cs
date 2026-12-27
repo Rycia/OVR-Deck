@@ -76,8 +76,8 @@ partial class Deck {
             }
             return null;
         }
-        void RefreshResult(Song t){
-            if(keyMode==0&&rangeIndex==0)return;
+        void RefreshResult(Song t,bool metadataChanged=false){
+            if(!metadataChanged&&keyMode==0&&rangeIndex==0)return;
             if(scanning){Filter(query);return;}
             // Keep sorted filtered results without walking the whole catalog per decode.
             int lo=0,hi=matches.Count;

@@ -219,6 +219,9 @@ partial class Deck {
         }
         public void LibraryClick(int id){
             if(picking)return;
+            if(id==313||id==337){Inspect();return;}
+            if(id==328){inspection=null;Change();return;}
+            if(id==329){RetryTrack();return;}
             if(id==336){exclusions=!exclusions;rootPage=0;Change();return;}
             if(id==351){CycleKey();return;}
             if(id==349||id==350){CycleFilter(id==349);return;}
@@ -278,6 +281,17 @@ partial class Deck {
                 Text(g,"Select Deck "+letter+" / MIDI above to switch back to the internal player.",50,395,23,dim);
                 return;
             }
+            var problem=Problem;
+            if(problem!=null){
+                Fit(g,"TRACK   /   "+problem.unavailable.ToUpperInvariant(),48,213,1170,62,29,Color.Orange);
+                Marquee(g,problem.path,48,296,1170,66,24,Color.White,true);
+                Marquee(g,problem.Reason,48,388,1170,68,24,Color.White,true);
+                Fit(g,"Restore access or repair the file. Retry checks just this track and leaves playback alone.",48,483,1170,66,23,dim);
+                Button(g,328,48,613,275,"Back");
+                if(retrying==null)Button(g,329,366,613,392,"Retry track",true);
+                else Fit(g,retrying==problem?"Checking track...":"Retry busy",366,613,392,66,24,mint);
+                return;
+            }
             var folders=FolderList;
             Button(g,320,625,115,202,exclusions?"+ Exclude":"+ Add folder",true);
             Button(g,301,840,115,211,"PC browser");
@@ -303,7 +317,8 @@ partial class Deck {
             bool blocked=selected!=null&&selected.unavailable!=null;
             if(blocked){
                 Marquee(g,(selection+1)+" / "+matches.Count+"    "+(selected.trackName??selected.title),265,504,740,46,22,mutedTrack,true);
-                Fit(g,selected.unavailable+"  /  Fix file and rescan",265,548,740,36,20,mutedTrack);
+                Fit(g,selected.unavailable+"  /  Click for details",265,548,740,36,20,mutedTrack);
+                targets[313]=new Rectangle(265,504,740,80);
             }else if(selected!=null){
                 Marquee(g,(selection+1)+" / "+matches.Count+"    "+(selected.trackName??selected.title),265,504,592,46,22,Color.White,true);
                 Fit(g,BpmLabel(selected)+" BPM",870,504,151,46,21,mint);
@@ -312,7 +327,7 @@ partial class Deck {
             }else Fit(g,"No matching tracks",265,514,748,66,24,Color.White);
             Marquee(g,(query==""?"":"Search   "+query+"    /    ")+(Selected??"Choose a local music folder."),44,580,1190,45,19,dim,true);
             {
-                if(blocked)Fit(g,"Unavailable",41,639,279,66,24,mutedTrack);
+                if(blocked)Button(g,337,41,639,279,"Details");
                 else Button(g,312,41,639,279,loading?"Loading...":"Load "+letter);
                 Fit(g,playing?"Playing":"Paused",356,639,184,66,24,playing?mint:dim);
                 Button(g,314,550,639,160,"Cue");

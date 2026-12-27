@@ -80,14 +80,14 @@ partial class Deck {
             if(scrolling&&now>=nextScroll){nextScroll=now+90;screenDirty=true;}
             if(panelScroll&&current==this&&tab==DashboardTab.Library&&now>=nextPanel){nextPanel=now+160;dirty=true;}
             if(lastPath!=Selected){lastPath=Selected;analyzeAfter=now+400;scrollStart=now;}
-            if(analyzing!=null||PlayerA.loading||PlayerB.loading)return;
+            if(retrying!=null||analyzing!=null||PlayerA.loading||PlayerB.loading)return;
             Song selected=NextAnalysis();
             if(selected==null)return;
             string cache=config==null?null:System.IO.Path.ChangeExtension(config,"keys-v1");
             analyzing=selected;
             if(selected.path==lastPath)Change();
             ThreadPool.QueueUserWorkItem(delegate{
-                double bpm=-1;int code=0;string issue="No access";
+                double bpm=-1;int code=0;string issue="Offline",reason=null;
                 try{
                     if(!Skip(selected.path)){
                         issue="Decode error";
@@ -96,13 +96,13 @@ partial class Deck {
                             if(Fallback(sample,true)>=0)bpm=AnalyzeLocal(sample.clip,null,out code);
                         if(bpm>=0)CacheAnalysis(cache,selected,code,bpm);
                     }
-                }catch(Exception){}
+                }catch(Exception ex){issue="No access";reason=ex.Message;}
                 Post(delegate{
                     analyzing=null;
                     Song active;
                     if(!catalog.TryGetValue(selected.path,out active)||active!=selected)return;
                     if(bpm<0&&!selected.keyChecked&&!players.Exists(p=>p.song!=null&&cmp.Equals(p.song.path,selected.path))){
-                        selected.unavailable=issue;
+                        selected.unavailable=issue;selected.failure=reason;
                         Console.WriteLine("Library preview: "+issue+" / "+selected.path);
                     }
                     selected.analyzed=selected.keyChecked=true;
@@ -136,6 +136,18 @@ partial class Deck {
         }
         static readonly Color mutedTrack=Color.FromArgb(162,166,172);
         void Browser(Graphics g){
+            var problem=Problem;
+            if(problem!=null){
+                Fit(g,"TRACK   /   "+problem.unavailable.ToUpperInvariant(),26,15,755,55,28,Color.Orange);
+                Marquee(g,System.IO.Path.GetFileName(problem.path),26,76,747,60,26,Color.White);
+                Marquee(g,problem.Reason,26,153,747,64,23,Color.White);
+                Fit(g,"Fix the file at its original path, then retry.",26,239,746,50,22,dim);
+                Fit(g,"Retry checks this file without loading it.",26,288,746,45,21,dim);
+                Key(g,75,22,354,275,73,"Back",false,26);
+                if(retrying==null)Key(g,76,316,354,460,73,"Retry track",true,26);
+                else Fit(g,retrying==problem?"Checking track...":"Retry busy",316,354,460,73,24,mint);
+                return;
+            }
             Key(g,2,12,6,201,58,query==""?"Search":query,false,23);
             Key(g,15,220,6,163,58,GenreLabel(),genreIndex!=0,21);
             Key(g,16,390,6,163,58,RangeLabel(),rangeIndex!=0,21);
@@ -173,7 +185,7 @@ partial class Deck {
             Key(g,1,419,367,123,70,"Player",false,23);
             Song item;
             if(Selected!=null&&catalog.TryGetValue(Selected,out item)&&item.unavailable!=null){
-                Fit(g,"Unavailable",552,367,235,70,25,mutedTrack);
+                Key(g,77,552,367,235,70,"Details",false,24);
                 return;
             }
             Key(g,9,552,367,235,70,loading?"Loading...":playing?"Locked":loadHand>=0?"Holding...":"Hold Load "+letter,!playing&&!loading,26);

@@ -12,7 +12,17 @@ partial class Deck {
             public long bytes,stamp,precision;
             public bool cached,lossless,keyChecked;
             // Session-only. A rescan rechecks access, even for cached metadata.
-            public string unavailable;
+            public string unavailable,failure;
+            public string Reason {get{
+                if(!String.IsNullOrEmpty(failure))return failure;
+                switch(unavailable){
+                    case "Offline":return "This file is offline or linked. Keep a local copy.";
+                    case "Empty file":return "The file has zero bytes. Restore a complete copy.";
+                    case "Too large":return "Decoded audio exceeds the 192 MiB track limit.";
+                    case "Decode error":return "The decoder could not read the audio stream.";
+                    default:return "Windows could not read the file. Check access.";
+                }
+            }}
             public int tagKey,estimateKey,sortIndex;
             public string album="",credits="",tagTitle="";
             public double seconds;

@@ -93,7 +93,7 @@ partial class Deck {
                 if(e is UnauthorizedAccessException||e is FileNotFoundException||e is DirectoryNotFoundException||
                     e is IOException&&((e.HResult&65535)==32||(e.HResult&65535)==33)){
                     Issue(ref unavailable,"cannot read",row.path,e);
-                    return new Song{path=row.path,title=Path.GetFileNameWithoutExtension(row.path),unavailable="No access"};
+                    return new Song{path=row.path,title=Path.GetFileNameWithoutExtension(row.path),unavailable="No access",failure=e.Message};
                 }
                 Issue(ref metadata,"metadata unavailable",row.path,e);
                 return new Song{path=row.path,title=Path.GetFileNameWithoutExtension(row.path),bytes=row.bytes,stamp=row.stamp};
@@ -213,7 +213,7 @@ partial class Deck {
                             }catch(Exception ex){
                                 if(item is FileInfo&&extensions.Contains(item.Extension)&&(ex is IOException||ex is UnauthorizedAccessException)){
                                     Issue(ref unavailable,"cannot inspect",item.FullName,ex);
-                                    batch.Add(new Song{path=item.FullName,title=Path.GetFileNameWithoutExtension(item.Name),unavailable="No access"});
+                                    batch.Add(new Song{path=item.FullName,title=Path.GetFileNameWithoutExtension(item.Name),unavailable="No access",failure=ex.Message});
                                     if(batch.Count>=32)Flush();
                                 }else Issue(ref skipped,"entry",item.FullName,ex);
                             }
