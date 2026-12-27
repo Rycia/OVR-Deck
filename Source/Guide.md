@@ -213,7 +213,26 @@ Bring both palms to the straight sections of the handles on the outside edges of
 
 SteamVR seated and standing reset events, universe changes and completed room setup restore the default placement. Returning the raw tracking origin to its launch position and orientation after a space drag also triggers a reset. If your runtime keeps a reset private, use **Deck → Recenter deck**.
 
-## Facet hands
+## Hand skins and calibration
+
+Open **Hands → Skins** to switch both hands. Skeleton is the default. Facet remains available if the Skeleton assets are missing or broken. Each pair uses the same tracking and calibration. A long nail or glove can hide the gold contact point without moving the touch target.
+
+### Make a pair in Blender
+
+1. Open `Presets/Hands` beside the executable. Use **Hand Rig.fbx** for a bare rig or **Skeleton/Skeleton.fbx** for a weighted example. Import one file with automatic bone orientation off and keep leaf bones.
+2. Fit your own geometry to the identical 54-node rig. Keep both hands, bone names, parents, scale and joint positions intact. Bind every vertex to its own hand, using up to four influences. Leave the end markers unweighted. Use one active UV layout within 0–1 and one shared color map. Stay below 24,000 split vertices and 17,000 triangles per hand.
+3. Export the armature and your meshes to `Cloud/Cloud.fbx` with **Add Leaf Bones**, **Only Deform Bones** and animation disabled. From Presets/Hands, run the following in PowerShell with Blender 4.3 on PATH.
+
+```powershell
+blender -b --factory-startup --python-exit-code 1 -P ExportHands.py -- Cloud/Cloud.fbx
+```
+
+4. The exporter validates the rig and writes Cloud.ovrh with full and reduced geometry. Copy Skeleton/Skeleton.json into Cloud as Cloud.json. Set name to Cloud, mesh to Cloud.ovrh and edit description and color. Optionally add `"texture": "Cloud.png"` with an opaque PNG up to 2048 × 2048 beside the JSON. White (#FFFFFF) preserves the texture colors.
+5. Restart and select Cloud. Check both hands open and curled. For sharing, distribute the folder with JSON, OVRH and optional PNG. Blender is only needed for authoring. For use across builds place the folder in Presets/Hands alongside Build. The copy beside the executable wins on duplicate folder names. Check Logs for rejected files.
+
+The [illustrated tutorial](https://rycia.github.io/OVR-Deck/#hand-skins) includes a JSON example. Adapted Skeleton anatomy is from BodyParts3D © 2008 The Database Center for Life Science, CC BY-SA 2.1 Japan. Include Presets/Hands/Skeleton/License.txt and credit changes when sharing derivatives under that license.
+
+### Facet and tracking
 
 The Facet model follows the tracked wrist and knuckles. The palm has beveled charcoal plates and emissive cyan seams. Slim, tapered blue finger segments articulate around individual joint sockets. Metal and roughness shading give the plates, trim and finger shells distinct reflections. The gold index marker remains the contact point.
 
@@ -237,7 +256,7 @@ Run `& .\Source\build.ps1` in PowerShell from the repository root. The build use
 
 * `--offline` checks head-turn projection for both eyes, stereo rendering, contact, grips, calibration, reset logic, gesture mapping and OSC parsing with simulated inputs.
 * `--offline --booth` renders the three modules to Booth.png. `--offline --ports` lists Windows MIDI endpoints without opening them.
-* `--offline --hands` renders open and curled synthetic hand poses to `Facet.png` beside the executable.
+* `--offline --hands` renders open and curled synthetic hand poses to `Skeleton.png`, `Facet.png` and installed build-local skin previews beside the executable.
 * `--offline --render-test` compares culling against a two-sided reference at both detail levels, checks module ranges and benchmarks AA at 1024 pixels per eye. The SMAA shader and lookup tables are from [iryoku/smaa](https://github.com/iryoku/smaa/tree/71c806a838bdd7d517df19192a20f0c61b3ca29d). The build uses the Windows SDK FXC compiler.
 * `--offline --materials` compares shadow levels. Add `--bench --large` to time 100 stereo frames at 3072 pixels per eye plus a final readback with synthetic hands. The measurement excludes SteamVR and VRChat.
 * `--panel-test` checks dashboard navigation, controls, autosave and log retention.

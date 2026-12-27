@@ -156,6 +156,7 @@ partial class Deck {
                     booth.anim[58]=new Vector4(PlayerA.Meter(),PlayerB.Meter(),0,0);
                 }
             }
+            if(appliedHand!=settings.handSkin)BindHands(settings.handSkin);
             ApplyFinish(0,settings.skinA);ApplyFinish(1,settings.skinMixer);ApplyFinish(2,settings.skinB);
             booth.anim[58].Z=count!=0&&(mask&7)!=0?GlowMode():0;
             Marshal.ThrowExceptionForHR(Draw(loaded?null:button,count,

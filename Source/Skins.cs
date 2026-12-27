@@ -162,6 +162,16 @@ partial class Deck {
             if(module==2){booth.anim[56].Z=current.style;booth.anim[57].Z=current.led;}
         }
         public void TestSkins(){
+            if(handStyles.Count<2||handStyles[0].id!=0||handStyles[1].id!=1)throw new Exception("Missing stock hands");
+            for(int h=0;h<handStyles.Count;h++){
+                BindHands(h);
+                if(appliedHand!=h)throw new InvalidDataException(handStyles[h].name);
+            }
+            var buffer=File.ReadAllBytes(handStyles[0].mesh);
+            if(SetHandSkin(buffer,buffer.Length-1,0,0)>=0)throw new Exception("Truncated hand mesh accepted");
+            BindHands(0);
+            if(appliedHand!=0)throw new Exception("Hand recovery failed");
+            Console.WriteLine("Hand presets, truncated mesh rejection and recovery passed.");
             for(int i=0;i<skins.Count;i++){
                 for(int module=0;module<3;module++){
                     ApplyFinish(module,i);

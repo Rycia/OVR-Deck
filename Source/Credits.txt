@@ -28,3 +28,10 @@ Creator kit artwork copyright 2025 and 2026 Furality, Inc.
 Somna sigils and patterns and Ultra sprays and halftones were adapted into
 OVR Deck panel and platter designs. The original creator kits are not included.
 Furality Asset License applies to this artwork. https://furality.org/asset-license
+
+Skeleton mesh and preview images
+BodyParts3D © 2008 The Database Center for Life Science
+Source https://github.com/Kevin-Mattheus-Moerman/BodyParts3D
+The hand bones were fitted, mirrored, simplified, UV mapped and weighted to the OVR Deck rig.
+Skeleton.fbx, Skeleton.ovrh and images of the adapted anatomy are licensed under CC BY-SA 2.1 Japan.
+https://creativecommons.org/licenses/by-sa/2.1/jp/

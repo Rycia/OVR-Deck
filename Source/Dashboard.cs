@@ -51,10 +51,10 @@ partial class Deck {
     class Options {
         public int resolution=0,aa=2,forward=54,height=-33,shadows=2,gestures=0,hand=100,pitch=0,yaw=0,roll=0;
         public int buttons=0,sliders=2,knobs=2,jogs=3,smooth=1,adaptive=255,focus=1,pointer=2,mesh=1,anchor=0,rotateText=1,resetDelayMs=250,jogGain=3;
-        public int skinA,skinMixer,skinB;
+        public int skinA,skinMixer,skinB,handSkin;
         public int memory,cap,filter,detail=1,reflections=1,glow=1,nearOnly,shiftX,shiftY,shiftZ;
         public Options Copy(){return (Options)MemberwiseClone();}
-        public override string ToString(){return resolution+" "+aa+" "+forward+" "+height+" "+shadows+" "+gestures+" "+hand+" "+pitch+" "+yaw+" "+roll+" "+buttons+" "+sliders+" "+knobs+" "+jogs+" "+smooth+" "+(adaptive==0?0:1)+" "+focus+" "+memory+" "+cap+" "+filter+" "+detail+" "+reflections+" "+nearOnly+" "+shiftX+" "+shiftY+" "+shiftZ+" "+adaptive+" "+pointer+" "+mesh+" "+anchor+" "+rotateText+" "+resetDelayMs+" "+jogGain+" "+glow+" "+skins[skinA].id+" "+skins[skinMixer].id+" "+skins[skinB].id;}
+        public override string ToString(){return resolution+" "+aa+" "+forward+" "+height+" "+shadows+" "+gestures+" "+hand+" "+pitch+" "+yaw+" "+roll+" "+buttons+" "+sliders+" "+knobs+" "+jogs+" "+smooth+" "+(adaptive==0?0:1)+" "+focus+" "+memory+" "+cap+" "+filter+" "+detail+" "+reflections+" "+nearOnly+" "+shiftX+" "+shiftY+" "+shiftZ+" "+adaptive+" "+pointer+" "+mesh+" "+anchor+" "+rotateText+" "+resetDelayMs+" "+jogGain+" "+glow+" "+skins[skinA].id+" "+skins[skinMixer].id+" "+skins[skinB].id+" "+handStyles[handSkin].id;}
     }
     static Options settings=new Options(),draft=new Options();
     static int[] sizes={0,1024,2048,3072,4096},samples={1,2,4,8};
@@ -74,7 +74,7 @@ partial class Deck {
                         glow=Choice(a,33,1,Choice(a,21,2,1)==0?0:1),pointer=Choice(a,27,2,2),mesh=Choice(a,28,1,1),anchor=Choice(a,29,1,0),rotateText=Choice(a,30,1,1),resetDelayMs=Choice(a,31,1000,250),jogGain=Choice(a,32,6,3),focus=Choice(a,16,1,1),
                         memory=Choice(a,17,4,0),cap=Choice(a,18,6,0),filter=Choice(a,19,2,0),
                         detail=Choice(a,20,1,1),reflections=Choice(a,21,2,1),nearOnly=Choice(a,22,1,0),shiftX=Angle(a,23),shiftY=Angle(a,24),shiftZ=Angle(a,25),
-                        skinA=SkinIndex(a,34),skinMixer=SkinIndex(a,35),skinB=SkinIndex(a,36)};
+                        handSkin=HandIndex(a),skinA=SkinIndex(a,34),skinMixer=SkinIndex(a,35),skinB=SkinIndex(a,36)};
             }
         }catch(Exception ex){Console.WriteLine(ex.Message);}
         return new Options();
@@ -150,6 +150,13 @@ partial class Deck {
         bool result=reposition;reposition=false;return result;
     }
     static void Click(int id){
+        if(id==186){handPage=2;handPageStart=draft.handSkin/6*6;return;}
+        if(id==187||id==188){
+            int total=(handStyles.Count+5)/6;
+            handPageStart=((handPageStart/6+total+(id==187?-1:1))%total)*6;return;
+        }
+        bool selectedHand=id>=1000000&&id-1000000<handStyles.Count;
+        if(selectedHand)draft.handSkin=id-1000000;
         if(id==185){graphicsPage=3;return;}
         if(id==404||id==405){
             int pages=(skins.Count+PageSize-1)/PageSize;
@@ -208,7 +215,7 @@ partial class Deck {
         if(id==197||id==198)draft.mesh=id-197;
         if(id==96){draft.cap=1;draft.filter=0;draft.glow=draft.detail=draft.reflections=draft.mesh=0;draft.resolution=1024;draft.aa=1;draft.shadows=0;draft.adaptive=0;}
         if(id==97)draft.focus=1-draft.focus;
-        if((id>=410&&id<410+skins.Count)||(id>=190&&id<=198)||(id>=200&&id<=210)||(id>=170&&id<=175)||(id>=140&&id<=167)||(id>=80&&id<=97)||(id>=60 && id<=66)||(id>=10 && id<=40)||id==45||(id>=50 && id<=53)){
+        if(selectedHand||(id>=410&&id<410+skins.Count)||(id>=190&&id<=198)||(id>=200&&id<=210)||(id>=170&&id<=175)||(id>=140&&id<=167)||(id>=80&&id<=97)||(id>=60 && id<=66)||(id>=10 && id<=40)||id==45||(id>=50 && id<=53)){
             bool graphics=id>=140&&id<=164||draft.resolution!=settings.resolution||draft.aa!=settings.aa||draft.adaptive!=settings.adaptive||draft.shadows!=settings.shadows;
             reposition=reposition||draft.forward!=settings.forward||draft.height!=settings.height;
             settings=draft.Copy();forceGestures=settings.gestures==1;status="";
@@ -309,7 +316,7 @@ partial class Deck {
         autoSize=2880;
         prefs=FileAt("test-settings.txt");
         var legacy=new Options{adaptive=158,resolution=3072};
-        File.WriteAllText(prefs,legacy.ToString().Substring(0,legacy.ToString().Length-6));
+        File.WriteAllText(prefs,legacy.ToString().Substring(0,legacy.ToString().Length-8));
         var restored=LoadSettings();
         if(restored.skinA!=0||restored.skinMixer!=0||restored.skinB!=0||restored.adaptive!=158||restored.glow!=1)
             throw new Exception("Legacy finish defaults");
@@ -362,6 +369,15 @@ partial class Deck {
         if(LoadSettings().pitch!=1||LoadSettings().yaw!=-1||LoadSettings().roll!=1)throw new Exception("Angles");
         if(LoadSettings().hand!=105 || LoadSettings().shadows!=3 || LoadSettings().height!=-34)throw new Exception("Autosave");
         if(!PreviewActive(true,true)||PreviewActive(false,true)||PreviewActive(true,false))throw new Exception("Hand preview visibility");
+        Click(Hit(525,155));
+        using(var b=Paint()){
+            if(handPage!=2||Hit(100,330)!=1000000)throw new Exception("Hand picker");
+            b.Save(FileAt("HandSkins.png"),ImageFormat.Png);
+        }
+        for(int h=handStyles.Count-1;h>=0;h--){
+            Click(1000000+h);
+            if(LoadSettings().handSkin!=h)throw new Exception("Hand skin persistence");
+        }
         Click(Hit(400,155));
         if(!PreviewActive(true,true))throw new Exception("Position preview");
         using(var b=Paint())b.Save(FileAt("Alignment.png"),ImageFormat.Png);

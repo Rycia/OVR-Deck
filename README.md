@@ -21,6 +21,7 @@ The app starts manually. Both players default to Internal. For a fresh install, 
 | Learn the hardware and fit the booth | [Controls](https://rycia.github.io/OVR-Deck/#controls) · [Hands and placement](https://rycia.github.io/OVR-Deck/#hands) |
 | Play my own music | [Library](https://rycia.github.io/OVR-Deck/#library) · [Cue points and beat grids](https://rycia.github.io/OVR-Deck/#cues) |
 | Control another app | [Mixxx](https://rycia.github.io/OVR-Deck/#mixxx) · [Ableton Live](https://rycia.github.io/OVR-Deck/#live) · [rekordbox](https://rycia.github.io/OVR-Deck/#rekordbox) · [djay Pro](https://rycia.github.io/OVR-Deck/#djay) · [Resolume](https://rycia.github.io/OVR-Deck/#resolume) |
+| Make hand skins | [Hand rig and export guide](https://rycia.github.io/OVR-Deck/#hand-skins) · [Skeleton example](Source/HandPresets/Skeleton) |
 | Paint a skin | [Painter template and JSON tutorial](https://rycia.github.io/OVR-Deck/#paint) |
 | Tune my setup | [Skins](https://rycia.github.io/OVR-Deck/#skins) · [Graphics](https://rycia.github.io/OVR-Deck/#graphics) · [Performance](https://rycia.github.io/OVR-Deck/#performance) |
 | Recover or move settings | [Troubleshooting](https://rycia.github.io/OVR-Deck/#help) · [Files and backups](https://rycia.github.io/OVR-Deck/#files) |
@@ -39,3 +40,5 @@ Install SteamVR, Visual Studio x64 C++ build tools, a Windows SDK with FXC, and 
 The build produces a numbered folder under `../Build`. Use `-NoMusic` to skip the optional album. Source includes the C# overlay, OpenVR bindings, Direct3D 11 renderer and playback code. The manual runs directly from [docs](docs) with no site dependencies. See [publishing instructions](AGENTS.md).
 
 [MIT license](LICENSE) · [Third-party credits](Source/Credits.txt) · [Practice track sources](Source/Album.manifest)
+
+Skeleton anatomy and previews are adapted from BodyParts3D © 2008 The Database Center for Life Science under [CC BY-SA 2.1 Japan](Source/HandPresets/Skeleton/License.txt).

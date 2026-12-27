@@ -12,3 +12,9 @@ foreach($item in Get-ChildItem -LiteralPath $source -Directory){
     Copy-Item -LiteralPath "$($item.FullName)\$($item.Name).json" -Destination $dir -Force
     Get-ChildItem -LiteralPath "$($item.FullName)\Textures" -File -Filter *.png | Copy-Item -Destination "$dir\Textures" -Force
 }
+
+$hands=Join-Path $Destination 'Presets\Hands'
+New-Item -ItemType Directory -Force -Path "$hands\Skeleton" | Out-Null
+foreach($file in 'Hand Rig.fbx','Rig.json','ExportHands.py','Skeleton\Skeleton.json','Skeleton\Skeleton.fbx','Skeleton\Skeleton.ovrh','Skeleton\License.txt'){
+    Copy-Item -LiteralPath "$PSScriptRoot\HandPresets\$file" -Destination "$hands\$file" -Force
+}

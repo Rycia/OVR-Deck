@@ -705,7 +705,7 @@ partial class Deck {
         if(!offline){var log=new Log();Console.SetOut(log);Console.SetError(log);}
         try {
             Console.WriteLine("OVR Deck "+FileVersionInfo.GetVersionInfo(typeof(Deck).Assembly.Location).FileVersion);
-            DiscoverSkins();
+            DiscoverSkins();DiscoverHands(offline);
             if(!Libraries(offline))return 1;
             int scanTest=Array.IndexOf(args,"--scan-test");
             if(offline&&scanTest>=0){LocalPlayer.ScanTest(args[scanTest+1]);return 0;}

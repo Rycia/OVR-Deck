@@ -37,6 +37,7 @@ ComPtr<ID3D11DepthStencilView> depth;
 ComPtr<ID3D11Buffer> vertices,constants,scene,indices,controlBuffer;
 std::vector<Vertex> data;
 #include "Facet.inl"
+#include "RiggedHands.inl"
 #include "Post.inl"
 ComPtr<ID3D11Buffer> sceneIndex;
 ComPtr<ID3D11VertexShader> sceneVS;
@@ -92,6 +93,7 @@ cbuffer Camera {
 };
 cbuffer Controls:register(b1) {float4 control[76];};
 cbuffer Lenses:register(b3) {float4 lensBox[128];};
+Texture2D handMap:register(t33);
 Texture2D silk:register(t2);
 Texture2D displayA:register(t8);
 Texture2D artworkA:register(t9);
@@ -221,6 +223,13 @@ float4 shade(Output i,int skin,float3 accent,int module){
         float rough=id==147?.20:id==149?.21:id==148?.33:.43;
         bool obsidian=id==145||id==151;
         float3 base=i.color.rgb*i.color.rgb;
+        if(id==163||id==164){
+            metal=.06;rough=.56;
+            if(id==164){
+                float3 tex=handMap.Sample(glass,i.paint).rgb;
+                base*=tex*tex;
+            }
+        }
         if(obsidian){
             rough=id==145?.21:.28;
             metal=.32;
@@ -850,7 +859,7 @@ API HRESULT Start(unsigned n,unsigned aa,unsigned filter,ID3D11Texture2D** outpu
 static ComPtr<ID3D11Texture2D> playerMaps[5];
 static ComPtr<ID3D11ShaderResourceView> playerViews[5];
 API void ClearSkinMap(int slot){
-    if(slot>=24&&slot<=32){ID3D11ShaderResourceView* empty=nullptr;ctx->PSSetShaderResources(slot,1,&empty);}
+    if(slot>=24&&slot<=33){ID3D11ShaderResourceView* empty=nullptr;ctx->PSSetShaderResources(slot,1,&empty);}
 }
 API HRESULT Wood(const void* bits,UINT width,UINT height,UINT stride,UINT slot){
     D3D11_TEXTURE2D_DESC d={width,height,0,1,DXGI_FORMAT_B8G8R8A8_UNORM,{1,0},D3D11_USAGE_DEFAULT,
@@ -937,8 +946,8 @@ API HRESULT Draw(const Vertex* button,int count,const V* left,const V* right,con
         CHECK(dev->CreateBuffer(&b,&init,&sceneIndex));
     }
     data.clear();elements.clear();cursor=0;
-    coarse=(lod&1)!=0;if(left)hand(left,frames->pad);
-    coarse=(lod&2)!=0;if(right)hand(right,frames->pad);
+    coarse=(lod&1)!=0;if(left&&!skinHand(left,0,frames->pad))hand(left,frames->pad);
+    coarse=(lod&2)!=0;if(right&&!skinHand(right,1,frames->pad))hand(right,frames->pad);
     if(count&&left)pointerBeam(*frames,controls,0);
     if(count&&right)pointerBeam(*frames,controls,1);
     sequential();

@@ -21,6 +21,7 @@
 <strong>Dashboard</strong>
 <a href="#controls">Controls & gestures</a>
 <a href="#hands">Hands & deck position</a>
+<a href="#hand-skins">Hand skins & FBX</a>
 <a href="#graphics">Graphics & lighting</a>
 <a href="#skins">Module skins</a>
 <a href="#paint">Make a skin</a>
@@ -255,8 +256,9 @@ Deck2.NUDGE = Off</pre>
 <p>SteamVR’s experimental overlay input overrides can give a grabbing hand priority over the current scene. Release grip and X/A to return control. System shortcuts can still fire. Check bindings before a live set.</p>
 </article>
 <article id="hands"><small>Dashboard &nbsp; / &nbsp; 16</small><h1 tabindex="-1">Hands & deck position</h1><p class="lead">Align the gold fingertips first. Then move the booth into comfortable reach.</p>
-<figure><a href="images/Facet.webp"><img src="images/Facet.webp" loading="lazy" alt="The wrist and finger joints follow SteamVR. The gold index tip is the contact point."></a><figcaption>The wrist and finger joints follow SteamVR. The gold index tip is the contact point.</figcaption></figure>
+<figure><a href="images/Skeleton.webp"><img src="images/Skeleton.webp" loading="lazy" alt="The wrist and finger joints follow SteamVR. The gold index tip is the contact point."></a><figcaption>The wrist and finger joints follow SteamVR. The gold index tip is the contact point.</figcaption></figure>
 <h2>Hands</h2>
+<p>Open <a href="#hand-skins">Hands → Skins</a> to switch between Skeleton, Facet and your own models. The selection applies to both hands.</p>
 <figure><a href="images/Hands.webp"><img src="images/Hands.webp" loading="lazy" alt="The dashboard shows tracked hands only on the Hands tab. An open fallback pose can appear if skeletal updates pause."></a><figcaption>The dashboard shows tracked hands only on the Hands tab. An open fallback pose can appear if skeletal updates pause.</figcaption></figure>
 <ol><li>Open <b>Hands → Size & angles</b>. Match the hand size to your reach from 75% to 125% in 5% steps. Adjust pitch, yaw and roll in 1° steps up to ±90°. Rotation pivots around the wrist.</li>
 <li>Choose <b>Position</b>. Adjust Outward, Up and Forward in 5 mm steps. Outward is mirrored. Both the model and touch points move. Try a pad with the dashboard closed. Use <b>Reset hands</b> to clear offsets, rotation and size.</li>
@@ -268,6 +270,37 @@ Deck2.NUDGE = Off</pre>
 <figure><a href="images/Other.webp"><img src="images/Other.webp" loading="lazy" alt="Forward and Height set the default spawn relative to the headset in 1 cm steps."></a><figcaption>Forward and Height set the default spawn relative to the headset in 1 cm steps.</figcaption></figure>
 <p>Use <b>Recenter deck</b> and close the dashboard to bring the booth back. The default is 54 cm forward and 33 cm below eye level. SteamVR origin resets can restore this position. Dial text can rotate with the knob or stay fixed. Reset all settings also resets graphics and calibration.</p>
 <p>For a temporary move, put both palms on one outside rail or one on each. Cyan means in reach, amber one grip and green both. Hold both grips and move up, down, closer or farther. Release either grip to place it. The slab stays level with sideways movement locked.</p>
+</article>
+<article id="hand-skins"><small>Dashboard &nbsp; / &nbsp; 16B</small><h1 tabindex="-1">Hand skins &amp; FBX</h1>
+<p class="lead">Open Hands → Skins in the SteamVR dashboard. Choose a pair and flex your fingers to preview it. Your selection saves automatically.</p>
+<figure><a href="images/HandSkins.webp"><img src="images/HandSkins.webp" alt="Hands tab with Skeleton selected and Facet available" loading="lazy"></a><figcaption>Skeleton is the default. Adding hand skins leaves the deck and mixer finishes alone.</figcaption></figure>
+<h2>Compare the fit</h2>
+<figure><a href="images/Skeleton.webp"><img src="images/Skeleton.webp" alt="Skeleton with the left hand open and the right hand curled" loading="lazy"></a><figcaption>Skeleton uses 27 anatomical bones per hand. The gold marker shows the tracked index contact point.</figcaption></figure>
+<figure><a href="images/Facet.webp"><img src="images/Facet.webp" alt="Mechanical Facet hands with blue finger plates" loading="lazy"></a><figcaption>Facet is the built-in mechanical pair. It stays available when a file is missing.</figcaption></figure>
+<p>Switching models keeps the same tracking, <a href="#hands">calibration</a> and touch targets. A long nail or bulky glove can cover the gold marker. Fit your index pad to the distal end marker and try a physical press with the dashboard closed.</p>
+<h2>Build your first pair</h2>
+<p>Open <code>Presets/Hands</code> beside OVR Deck.exe. The template, reference, exporter and example are included. You only need Blender to make a new mesh. To try a color first, copy the Skeleton folder to Cloud, rename Skeleton.json to Cloud.json and change its name and color. Keep the mesh filename unchanged for this shortcut.</p>
+<ol><li>In a fresh Blender 4.3 scene import either <a href="https://github.com/Rycia/OVR-Deck/raw/refs/heads/main/Source/HandPresets/Hand%20Rig.fbx">Hand Rig.fbx</a> for the bare rig or <a href="https://github.com/Rycia/OVR-Deck/raw/refs/heads/main/Source/HandPresets/Skeleton/Skeleton.fbx">Skeleton.fbx</a> to inspect the weights. Keep automatic bone orientation and Ignore Leaf Bones off.</li>
+<li><b>Use the identical 54-node rig.</b> Fit your mesh around it. Preserve names, parents, transforms, both wrists and all end markers. The exporter checks joint positions against Rig.json with a 0.5 mm tolerance. Leave Rig.json unchanged.</li>
+<li>Bind both hands to the armature. Weight each vertex to one side only. Use Hand.L or Hand.R for the palm and the matching finger groups for each digit. Leave end markers unweighted. The exporter keeps the four strongest valid weights and normalizes them.</li>
+<li>Unwrap both hands onto a single 0–1 UV sheet. Use an active UV layer even for a flat tint. Allow up to 17,000 triangles and 24,000 vertices per hand after UV seams and sharp edges split vertices.</li>
+<li>Export only the rig and your geometry to <code>Cloud/Cloud.fbx</code>. Disable Add Leaf Bones, Only Deform Bones and animation. Open PowerShell in Presets/Hands. With Blender on PATH, run the included exporter.</li></ol>
+<pre>blender -b --factory-startup --python-exit-code 1 -P ExportHands.py -- Cloud/Cloud.fbx</pre>
+<p>If Windows cannot find Blender, replace <code>blender</code> with <code>&amp; "C:\Program Files\Blender Foundation\Blender 4.3\blender.exe"</code> using your installation path. A successful export writes Cloud.ovrh beside the FBX with detailed and reduced meshes. Re-export whenever the mesh changes.</p>
+<h2>Tell OVR Deck what to load</h2>
+<p>Save <code>Cloud/Cloud.json</code> as UTF-8. Match the folder and JSON filename. Keep all referenced files directly inside Cloud.</p>
+<pre>{
+  "version": 1,
+  "name": "Cloud",
+  "description": "Pale blue gloves",
+  "mesh": "Cloud.ovrh",
+  "color": "#BCE4FF"
+}</pre>
+<p>Use up to 32 characters for name and 76 for description. To paint the pair, add a comma after the color value and a line with <code>"texture": "Cloud.png"</code>. Use an opaque PNG up to 2048 × 2048 and set color to #FFFFFF for the original hues.</p>
+<h2>Install, test and share</h2>
+<p>Restart OVR Deck, choose Cloud and check both hands open, curled and pointing. Toggle Detailed hands to check both versions. For future builds put Cloud in <code>Presets/Hands</code> alongside Build. A folder beside the executable wins if the same name exists twice.</p>
+<p>Share the folder with its JSON, OVRH and optional PNG. Players need no scripts or Blender. If the pair is absent check the folder name and Logs. A damaged mesh or texture falls back to Skeleton, then Facet if Skeleton is unavailable.</p>
+<p>Skeleton and its previews adapt <a href="https://github.com/Kevin-Mattheus-Moerman/BodyParts3D">BodyParts3D</a> © 2008 The Database Center for Life Science. The bones were mirrored, fitted, simplified, UV mapped and weighted. When sharing a derivative of this anatomy, include Skeleton/License.txt, credit your changes and retain <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p>
 </article>
 <article id="graphics"><small>Dashboard &nbsp; / &nbsp; 17</small><h1 tabindex="-1">Graphics & lighting</h1><p class="lead">Start with Balanced and compare one setting at a time. The Next frame readout shows the effective size, sampling and memory estimate.</p>
 <figure><a href="images/Dashboard.webp"><img src="images/Dashboard.webp" loading="lazy" alt="Presets apply several controls at once. Your per-module skin choices stay in place."></a><figcaption>Presets apply several controls at once. Your per-module skin choices stay in place.</figcaption></figure>
@@ -426,7 +459,7 @@ Deck2.NUDGE = Off</pre>
 <tr><td>Library.tags-v2 and Library.keys-v1</td><td>Disposable metadata and analysis caches. With the app closed, move them aside to force new analysis. Keep Library.xml.</td></tr>
 <tr><td>Logs/</td><td>Daily OVRDeck logs stay for seven calendar days. Frames CSV exports remain until you remove them. Check device names and file paths before sharing.</td></tr>
 </table></div><h2>Settings.txt field order</h2>
-<details><summary>Inspect all 37 fields</summary>
+<details><summary>Inspect all 38 fields</summary>
 <pre>01–05  resolution aa forward height shadows
 <p>06–10  gestures hand pitch yaw roll</p>
 <p>11–15  buttons sliders knobs jogs smooth</p>
@@ -434,8 +467,8 @@ Deck2.NUDGE = Off</pre>
 <p>21–25  detail reflections nearOnly shiftX shiftY</p>
 <p>26–30  shiftZ adaptive pointer mesh anchor</p>
 <p>31–35  rotateText resetDelayMs jogGain glow skinA</p>
-36–37  skinMixer skinB</pre>
-<p>Resolution stores pixels (0 for Auto). AA uses 1 for Off. Forward and height are cm, shifts mm, angles degrees. Several choices such as cap, memory and jog gain are list indices. Adaptive adds flags for resolution 1, MSAA 2, post AA 4, shadows 8, reflections 16, deck mesh 32, hands 64 and glow 128. Studio is always 0. Custom IDs follow the folder name, so adding another skin preserves your selection. Prefer restoring the whole file to hand-editing positions.</p></details>
+36–38  skinMixer skinB handSkin</pre>
+<p>Resolution stores pixels (0 for Auto). AA uses 1 for Off. Forward and height are cm, shifts mm, angles degrees. Several choices such as cap, memory and jog gain are list indices. Adaptive adds flags for resolution 1, MSAA 2, post AA 4, shadows 8, reflections 16, deck mesh 32, hands 64 and glow 128. Studio is always 0. For handSkin, 0 selects Skeleton and 1 selects Facet. Custom IDs follow the folder name, so adding another skin preserves your selection. Prefer restoring the whole file to hand-editing positions.</p></details>
 <h2>Installed files</h2>
 <ul><li><b>Presets/Midi</b> holds five factory INIs, your own files and Template.ini.txt. Missing factory files are created on startup. See <a href="#custom">Make a MIDI preset</a>.</li>
 

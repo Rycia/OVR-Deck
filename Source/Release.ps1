@@ -13,7 +13,7 @@ $items = Get-ChildItem -LiteralPath $folder.FullName -Recurse -Force
 if($items | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }){throw 'Unexpected link in package'}
 $files = foreach($f in $items | Where-Object { !$_.PSIsContainer }){
     $path = $f.FullName.Substring($folder.FullName.Length+1).Replace('\','/')
-    if($path -notmatch '^(Presets/Skins/(OVR Deck Substance\.fbx|OVR Deck\.spp|[^/]+/([^/]+\.json|Textures/[^/]+\.png))|OVR Deck\.exe|Low Graphics\.cmd|Assets/.+\.(pbr|mesh|ttf|jpg|png)|Config/[^/]+\.json|Config/Mixxx/(OVRDeckTiming\.js|OVR Deck\.midi\.xml)|Documentation/(Guides|Licensing|Credits)/[^/]+|Library/(DeckRenderer|TagLibSharp|openvr_api)\.dll|Music/We Drove All Night/[^/]+\.mp3)$'){
+    if($path -notmatch '^(Presets/Hands/(Hand Rig\.fbx|Rig\.json|ExportHands\.py|Skeleton/(Skeleton\.(json|ovrh|fbx)|License\.txt))|Presets/Skins/(OVR Deck Substance\.fbx|OVR Deck\.spp|[^/]+/([^/]+\.json|Textures/[^/]+\.png))|OVR Deck\.exe|Low Graphics\.cmd|Assets/.+\.(pbr|mesh|ttf|jpg|png)|Config/[^/]+\.json|Config/Mixxx/(OVRDeckTiming\.js|OVR Deck\.midi\.xml)|Documentation/(Guides|Licensing|Credits)/[^/]+|Library/(DeckRenderer|TagLibSharp|openvr_api)\.dll|Music/We Drove All Night/[^/]+\.mp3)$'){
         throw "Unexpected release file $path"
     }
     if($path.StartsWith('Music/')){

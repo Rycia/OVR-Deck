@@ -134,11 +134,12 @@ partial class Deck {
         }
     }
     static void HandPanel(Graphics g){
-        Button(g,183,40,124,246,"Size & angles",handPage==0);
-        Button(g,184,298,124,246,"Position",handPage==1);
-        using(var brush=new SolidBrush(mint))g.FillEllipse(brush,596,149,12,12);
+        Button(g,183,40,124,210,"Size & angles",handPage==0);
+        Button(g,184,260,124,180,"Position",handPage==1);
+        Button(g,186,450,124,150,"Skins",handPage==2);
         Text(g,openPreview?"Open pose fallback":"Live hand preview",622,136,24,mint,true);
         Button(g,66,980,120,255,"Reset hands");
+        if(handPage==2){HandPicker(g);return;}
         if(handPage==0){
             StepRow(g,205,"Hand size","Scale from wrist",34,draft.hand+"%");
             StepRow(g,316,"Pitch","Tilt up or down",60,draft.pitch+"°");
