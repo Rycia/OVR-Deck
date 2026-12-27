@@ -11,6 +11,8 @@ partial class Deck {
         partial class Song {
             public long bytes,stamp,precision;
             public bool cached,lossless,keyChecked;
+            // Session-only. A rescan rechecks access, even for cached metadata.
+            public string unavailable;
             public int tagKey,estimateKey,sortIndex;
             public string album="",credits="",tagTitle="";
             public double seconds;

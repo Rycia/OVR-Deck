@@ -300,7 +300,11 @@ partial class Deck {
             Button(g,315,41,514,100,"−10");Button(g,310,154,514,96,"<");
             Button(g,311,1027,514,96,">");Button(g,316,1136,514,100,"+10");
             Song selected=Selected!=null&&catalog.ContainsKey(Selected)?catalog[Selected]:null;
-            if(selected!=null){
+            bool blocked=selected!=null&&selected.unavailable!=null;
+            if(blocked){
+                Marquee(g,(selection+1)+" / "+matches.Count+"    "+(selected.trackName??selected.title),265,504,740,46,22,mutedTrack,true);
+                Fit(g,selected.unavailable+"  /  Fix file and rescan",265,548,740,36,20,mutedTrack);
+            }else if(selected!=null){
                 Marquee(g,(selection+1)+" / "+matches.Count+"    "+(selected.trackName??selected.title),265,504,592,46,22,Color.White,true);
                 Fit(g,BpmLabel(selected)+" BPM",870,504,151,46,21,mint);
                 Fit(g,Artist(selected)+"   /   "+Genre(selected),265,548,555,36,19,dim);
@@ -308,7 +312,8 @@ partial class Deck {
             }else Fit(g,"No matching tracks",265,514,748,66,24,Color.White);
             Marquee(g,(query==""?"":"Search   "+query+"    /    ")+(Selected??"Choose a local music folder."),44,580,1190,45,19,dim,true);
             {
-                Button(g,312,41,639,279,loading?"Loading...":"Load "+letter);
+                if(blocked)Fit(g,"Unavailable",41,639,279,66,24,mutedTrack);
+                else Button(g,312,41,639,279,loading?"Loading...":"Load "+letter);
                 Fit(g,playing?"Playing":"Paused",356,639,184,66,24,playing?mint:dim);
                 Button(g,314,550,639,160,"Cue");
                 Marquee(g,Title,726,637,375,68,21,mint,true);

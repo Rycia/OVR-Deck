@@ -12,8 +12,8 @@ function Invoke-ScanFixture([string]$folder,[int]$code,[string[]]$expected){
     foreach($pattern in $expected){if($output -notmatch $pattern){throw "Missing $pattern in $output"}}
     Write-Host ($output -split "\r?\n" | Where-Object {$_ -match 'Library scan:|DLL load failed'} | Out-String)
 }
-# Empty files exercise enumeration and indexing only, never playback.
-foreach($i in 1..94){[IO.File]::WriteAllBytes("$music\$i.mp3",[byte[]]@())}
+# One-byte files exercise enumeration and indexing only, never playback.
+foreach($i in 1..94){[IO.File]::WriteAllBytes("$music\$i.mp3",[byte[]]@(0))}
 Invoke-ScanFixture $music.FullName 1 @('DLL load failed .*openvr_api.dll','DLL load failed .*DeckRenderer.dll','DLL load failed .*TagLibSharp.dll')
 foreach($file in 'DeckRenderer.dll','openvr_api.dll'){Copy-Item -LiteralPath "$Build\Library\$file" -Destination $test.FullName}
 Invoke-ScanFixture $music.FullName 0 @('DLL load failed .*TagLibSharp.dll','94 tracks')
@@ -23,5 +23,7 @@ Invoke-ScanFixture $music.FullName 0 @('DLL load failed .*TagLibSharp.dll','94 t
 Invoke-ScanFixture $music.FullName 0 @('DLL load failed .*TagLibSharp.dll','95 tracks / 1 filenames only / 1 unsupported')
 Copy-Item -LiteralPath "$Build\Library\TagLibSharp.dll" -Destination $test.FullName -Force
 Invoke-ScanFixture $music.FullName 0 @('Library metadata unavailable: .*bad.flac','95 tracks / 1 filenames only / 1 unsupported')
+[IO.File]::WriteAllBytes("$music\empty.wav",[byte[]]@())
+Invoke-ScanFixture $music.FullName 0 @('96 tracks / 1 unavailable / 1 filenames only / 1 unsupported')
 Invoke-ScanFixture "$root\absent" 1 @('Library folder: .*absent','(Directory|File)NotFoundException','1 folder errors')
 Write-Host "Library fixtures passed in $root"

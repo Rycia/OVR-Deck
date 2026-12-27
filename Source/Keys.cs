@@ -54,7 +54,7 @@ partial class Deck {
             Filter(query);
         }
         static bool NeedsAnalysis(Song t){
-            return t.tagKey==0&&!t.keyChecked||!t.analyzed&&Tempo(t)<=0;
+            return t.unavailable==null&&(t.tagKey==0&&!t.keyChecked||!t.analyzed&&Tempo(t)<=0);
         }
         static int backgroundIndex;
         static long nextBackground;
@@ -72,7 +72,7 @@ partial class Deck {
             int end=Math.Min(tracks.Count,backgroundIndex+256);
             while(backgroundIndex<end){
                 t=catalog[tracks[backgroundIndex++]];
-                if(t.tagKey==0&&!t.keyChecked)return t;
+                if(t.unavailable==null&&t.tagKey==0&&!t.keyChecked)return t;
             }
             return null;
         }

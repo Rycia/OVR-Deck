@@ -87,9 +87,10 @@ partial class Deck {
             analyzing=selected;
             if(selected.path==lastPath)Change();
             ThreadPool.QueueUserWorkItem(delegate{
-                double bpm=-1;int code=0;
+                double bpm=-1;int code=0;string issue="No access";
                 try{
                     if(!Skip(selected.path)){
+                        issue="Decode error";
                         bpm=AnalyzeLocal(IntPtr.Zero,selected.path,out code);
                         if(bpm<0&&decoder!=null)using(var sample=new Song{path=selected.path,peaks=new float[1]})
                             if(Fallback(sample,true)>=0)bpm=AnalyzeLocal(sample.clip,null,out code);
@@ -100,6 +101,10 @@ partial class Deck {
                     analyzing=null;
                     Song active;
                     if(!catalog.TryGetValue(selected.path,out active)||active!=selected)return;
+                    if(bpm<0&&!selected.keyChecked&&!players.Exists(p=>p.song!=null&&cmp.Equals(p.song.path,selected.path))){
+                        selected.unavailable=issue;
+                        Console.WriteLine("Library preview: "+issue+" / "+selected.path);
+                    }
                     selected.analyzed=selected.keyChecked=true;
                     if(bpm>0)selected.detected=bpm;
                     if(code>0)selected.estimateKey=code;
@@ -129,6 +134,7 @@ partial class Deck {
                 g.Restore(state);
             }
         }
+        static readonly Color mutedTrack=Color.FromArgb(162,166,172);
         void Browser(Graphics g){
             Key(g,2,12,6,201,58,query==""?"Search":query,false,23);
             Key(g,15,220,6,163,58,GenreLabel(),genreIndex!=0,21);
@@ -147,6 +153,12 @@ partial class Deck {
                 Song t=catalog[matches[n]];
                 bool active=n==selection;
                 var box=new Rectangle(12,y,777,49);keys[70+i]=box;
+                if(t.unavailable!=null){
+                    Tile(g,box,active?Color.FromArgb(56,58,62):Color.FromArgb(24,26,29),3);
+                    Marquee(g,t.trackName??t.title,20,y,442,49,22,mutedTrack);
+                    Fit(g,t.unavailable,480,y,292,49,21,mutedTrack);
+                    continue;
+                }
                 Tile(g,box,active?Accent:panelColor,3);
                 Color fg=active?ink:Color.White;
                 Marquee(g,t.trackName??t.title,20,y,288,49,22,fg);
@@ -159,6 +171,11 @@ partial class Deck {
             Key(g,7,14,367,95,70,"<");Key(g,8,117,367,95,70,">");
             Fit(g,letter+"   "+(matches.Count==0?0:selection+1)+" / "+matches.Count,223,362,198,78,22,dim);
             Key(g,1,419,367,123,70,"Player",false,23);
+            Song item;
+            if(Selected!=null&&catalog.TryGetValue(Selected,out item)&&item.unavailable!=null){
+                Fit(g,"Unavailable",552,367,235,70,25,mutedTrack);
+                return;
+            }
             Key(g,9,552,367,235,70,loading?"Loading...":playing?"Locked":loadHand>=0?"Holding...":"Hold Load "+letter,!playing&&!loading,26);
         }
     }

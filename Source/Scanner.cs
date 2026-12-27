@@ -83,18 +83,23 @@ partial class Deck {
             }
             readonly List<Song> batch=new List<Song>();
             readonly Stopwatch timer=Stopwatch.StartNew();
-            int skipped,hits,metadata,unsupported,folders;
+            int skipped,hits,metadata,unsupported,folders,unavailable;
             void Issue(ref int count,string kind,string path,Exception error){
                 // Bound log writes on corrupt libraries. Totals are always reported.
                 if(Interlocked.Increment(ref count)<=5)
                     Console.WriteLine("Library "+kind+": "+path+Environment.NewLine+error);
             }
             Song Fallback(Song row,Exception e){
+                if(e is UnauthorizedAccessException||e is FileNotFoundException||e is DirectoryNotFoundException||
+                    e is IOException&&((e.HResult&65535)==32||(e.HResult&65535)==33)){
+                    Issue(ref unavailable,"cannot read",row.path,e);
+                    return new Song{path=row.path,title=Path.GetFileNameWithoutExtension(row.path),unavailable="No access"};
+                }
                 Issue(ref metadata,"metadata unavailable",row.path,e);
                 return new Song{path=row.path,title=Path.GetFileNameWithoutExtension(row.path),bytes=row.bytes,stamp=row.stamp};
             }
             void Index(Song[] rows,int i){
-                if(Cancel||rows[i].cached)return;
+                if(Cancel||rows[i].cached||rows[i].unavailable!=null)return;
                 try{
                     rows[i].cached=rows[i].IndexTags();
                     if(!rows[i].cached)Interlocked.Increment(ref metadata);
@@ -181,7 +186,14 @@ partial class Deck {
                         foreach(var item in dir.EnumerateFileSystemInfos()){
                             if(Cancel)return;
                             try{
-                                if(Unavailable(item.Attributes)){skipped++;continue;}
+                                if(Unavailable(item.Attributes)){
+                                    if(item is FileInfo&&extensions.Contains(item.Extension)){
+                                        batch.Add(new Song{path=item.FullName,title=Path.GetFileNameWithoutExtension(item.Name),unavailable="Offline"});
+                                        unavailable++;
+                                        if(batch.Count>=32)Flush();
+                                    }else skipped++;
+                                    continue;
+                                }
                                 var child=item as DirectoryInfo;
                                 if(child!=null){
                                     if(!blocked.Contains(child.FullName))dirs.Push(child);
@@ -191,11 +203,20 @@ partial class Deck {
                                 var file=(FileInfo)item;
                                 long length=file.Length,stamp=file.LastWriteTimeUtc.Ticks;
                                 Song row;
-                                if(cached.TryGetValue(file.FullName,out row)&&row.bytes==length&&row.stamp==stamp)hits++;
+                                if(length==0){
+                                    row=new Song{path=file.FullName,title=Path.GetFileNameWithoutExtension(file.Name),unavailable="Empty file"};
+                                    unavailable++;
+                                }else if(cached.TryGetValue(file.FullName,out row)&&row.bytes==length&&row.stamp==stamp)hits++;
                                 else row=new Song{path=file.FullName,title=Path.GetFileNameWithoutExtension(file.Name),bytes=length,stamp=stamp};
                                 batch.Add(row);
                                 if(batch.Count>=(all.Count==0?4:all.Count<128?32:256)||timer.ElapsedMilliseconds>=100)Flush();
-                            }catch(Exception ex){Issue(ref skipped,"entry",item.FullName,ex);}
+                            }catch(Exception ex){
+                                if(item is FileInfo&&extensions.Contains(item.Extension)&&(ex is IOException||ex is UnauthorizedAccessException)){
+                                    Issue(ref unavailable,"cannot inspect",item.FullName,ex);
+                                    batch.Add(new Song{path=item.FullName,title=Path.GetFileNameWithoutExtension(item.Name),unavailable="No access"});
+                                    if(batch.Count>=32)Flush();
+                                }else Issue(ref skipped,"entry",item.FullName,ex);
+                            }
                         }
                     }catch(Exception ex){Issue(ref folders,"folder",dir.FullName,ex);}
                 }
@@ -279,7 +300,7 @@ partial class Deck {
                                 if(p.keepAfterSort!=null)p.selection=Math.Max(0,p.matches.IndexOf(p.keepAfterSort));
                                 p.keepAfterSort=null;
                             }
-                            notice=tracks.Count+" tracks"+(folders>0?" / "+folders+" folder errors":"")+
+                            notice=tracks.Count+" tracks"+(unavailable>0?" / "+unavailable+" unavailable":"")+(folders>0?" / "+folders+" folder errors":"")+
                                 (metadata>0?" / "+metadata+" filenames only":"")+(skipped>0?" / "+skipped+" skipped":"")+
                                 (unsupported>0?" / "+unsupported+" unsupported":"")+(aliases.Count>0?" / "+aliases.Count+" duplicates":"");
                             Console.WriteLine("Library scan: "+notice);

@@ -208,6 +208,7 @@ partial class Deck {
             if(path==null){browsing=true;Tell("Choose music in Library.");return;}
             Song record;
             catalog.TryGetValue(path,out record);
+            if(record!=null&&record.unavailable!=null){Tell(record.unavailable+". Fix file and rescan Library.");return;}
             string cache=config==null?null:Path.ChangeExtension(config,"keys-v1");
             bool cacheResult=record!=null&&!record.keyChecked&&record!=analyzing;
             loading=true;Tell("Loading "+Path.GetFileName(path));
@@ -237,10 +238,18 @@ partial class Deck {
                 }catch(Exception e){error="Cannot open track. Check file and drive.";Console.WriteLine(e.Message);}
                 Post(delegate{
                     loading=false;
-                    if(error!=null||playing||!enabled){next.Dispose();Tell(error??"Load cancelled.");return;}
+                    if(error!=null||playing||!enabled){
+                        if(error!=null){
+                            Console.WriteLine("Library playback failed: "+path+" / "+error);
+                            if(record!=null)record.unavailable=error.StartsWith("Track exceeds")?"Too large":
+                                error.StartsWith("Cannot decode")?"Decode error":"No access";
+                        }
+                        next.Dispose();Tell(error??"Load cancelled.");return;
+                    }
                     Detach();if(song!=null)song.Dispose();
                     Song info;
                     if(catalog.TryGetValue(path,out info)){
+                        info.unavailable=null;
                         if(Tagged(next)>0)info.bpm=next.bpm;
                         if(next.tagKey!=0)info.tagKey=next.tagKey;
                         else next.tagKey=info.tagKey;
@@ -489,9 +498,21 @@ partial class Deck {
                 Console.WriteLine("MP3 decode, artist/title, BPM and embedded artwork passed.");
             }
             var loaded=song;
-            Filter("level check");matches=new List<string>{Path.Combine(sub,"missing.wav")};selection=0;
+            Filter("level check");
+            string missing=Path.Combine(sub,"missing.wav");
+            catalog[missing]=new Song{path=missing,title="Missing file"};
+            matches=new List<string>{missing,wav};selection=0;
             Load();WaitForPlayer();
-            if(song!=loaded)throw new Exception("Failed load discarded the previous song");
+            if(song!=loaded||catalog[missing].unavailable==null)throw new Exception("Failed load did not isolate missing file");
+            browsing=true;message="";DrawDisplay(display);
+            if(keys.ContainsKey(9))throw new Exception("Unavailable track has a load target");
+            display.Save(FileAt("Unavailable.png"),ImageFormat.Png);
+            using(var screen=Paint()){
+                if(targets.ContainsKey(312))throw new Exception("Unavailable dashboard load target");
+            }
+            Load();if(loading)throw new Exception("Unavailable item retried");
+            catalog.Remove(missing);browsing=false;
+            Console.WriteLine("Unavailable track dimmed, reload blocked and previous song retained.");
             Filter("");selection=Math.Max(0,matches.IndexOf(song.path));message="";notice="Ready   /   "+Title;volume=.2f;Save();
             Seek(song.frames/3,false);cue=frame/2;
             if(XElement.Load(config).Elements("folder").Count()!=2)throw new Exception("Roots not saved");
