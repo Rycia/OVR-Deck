@@ -150,6 +150,51 @@ partial class Deck {
             try{Marshal.ThrowExceptionForHR(Wood(bits.Scan0,b.Width,b.Height,bits.Stride,slot));}
             finally{b.UnlockBits(bits);}
         }
+        [DllImport(DLL)] static extern int EnvironmentBC6(byte[] bytes,int length);
+        [DllImport(DLL)] static extern IntPtr ProbeDevice();
+        [DllImport(DLL)] static extern int SampleWorld(IntPtr view);
+        [DllImport(DLL)] static extern int TestWorld();
+        long nextProbe;
+        bool tinted,reported;
+        public void SceneTint(bool active){
+            if(!active){tinted=false;nextProbe=0;return;}
+            long now=handClock.ElapsedMilliseconds;
+            if(now<nextProbe)return;
+            IntPtr mirror=IntPtr.Zero;
+            try{
+                var result=OpenVR.Compositor.GetMirrorTextureD3D11(EVREye.Eye_Left,ProbeDevice(),ref mirror);
+                if((int)result!=0||mirror==IntPtr.Zero)throw new Exception(result.ToString());
+                Marshal.ThrowExceptionForHR(SampleWorld(mirror));
+                tinted=true;reported=false;
+            }catch(Exception e){
+                tinted=false;
+                if(!reported)Console.WriteLine("Scene tint unavailable. "+e.Message);
+                reported=true;
+            }finally{
+                if(mirror!=IntPtr.Zero)OpenVR.Compositor.ReleaseMirrorTextureD3D11(mirror);
+                nextProbe=now+(tinted?200:5000);
+            }
+        }
+        public void RedFixture(){Marshal.ThrowExceptionForHR(TestWorld());tinted=true;}
+        int environment=-1,envMips;
+        static readonly Vector3[] tints={Vector3.One,new Vector3(1.25f,.84f,.60f),new Vector3(.34f,.48f,.84f),new Vector3(.87f,1.03f,1.15f),Vector3.One};
+        void Lighting(Frame frame){
+            int choice=settings.environment;
+            if(environment!=choice||moduleRevision!=moduleGeneration){
+                if(envMips>0)EnvironmentBC6(null,0);
+                environment=choice;envMips=0;
+                if(choice==4)try{
+                    string path=FileAt(@"Presets\Studio.dds");
+                    if(new System.IO.FileInfo(path).Length>34000000)throw new Exception("Oversized cubemap");
+                    byte[] file=System.IO.File.ReadAllBytes(path);
+                    Marshal.ThrowExceptionForHR(EnvironmentBC6(file,file.Length));envMips=BitConverter.ToInt32(file,28);
+                }catch(Exception ex){Console.WriteLine("Custom environment unavailable, using Studio. "+ex.Message);}
+            }
+            var tone=tints[choice]*(float)Math.Pow(2,(settings.exposure-4)*.25);
+            bool layers=settings.advanced!=0&&!Reduce(ReflectionBit);
+            booth.anim[75]=new Vector4(tone,envMips>0&&frame.travel<=0?(layers?envMips:-envMips):layers?1:0);
+            booth.anim[58].W=settings.contacts;
+        }
         int handRevision,moduleRevision;
         public double? fixtureTime;
         static readonly System.Diagnostics.Stopwatch handClock=System.Diagnostics.Stopwatch.StartNew();
@@ -163,6 +208,7 @@ partial class Deck {
                     booth.anim[58]=new Vector4(PlayerA.Meter(),PlayerB.Meter(),0,0);
                 }
             }
+            Lighting(frames[0]);
             if(handRevision!=handGeneration){appliedHand=-1;handRevision=handGeneration;}
             if(moduleRevision!=moduleGeneration){
                 for(int j=0;j<applied.Length;j++)applied[j]=-1;
@@ -171,6 +217,9 @@ partial class Deck {
             if(appliedHand!=settings.handSkin)BindHands(settings.handSkin);
             // The fourth vector of the first module block is reserved for hands.
             booth.anim[67]=handStyles[appliedHand].Material(fixtureTime??handClock.Elapsed.TotalSeconds);
+            booth.anim[67].W=tinted?1:0;
+            booth.anim[57].W=count==0||settings.rhythm==0?0:settings.rhythm==1?
+                Math.Max(PlayerA.Meter(),PlayerB.Meter()):Math.Max(PlayerA.BeatLight(),PlayerB.BeatLight());
             ApplyFinish(0,settings.skinA);ApplyFinish(1,settings.skinMixer);ApplyFinish(2,settings.skinB);
             booth.anim[58].Z=count!=0&&(mask&7)!=0?GlowMode():0;
             Marshal.ThrowExceptionForHR(Draw(loaded?null:button,count,

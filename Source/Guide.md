@@ -60,9 +60,21 @@ The two internal players use teal and amber highlights. The four pad colors matc
 
 The platter has a recessed grip ring, a brushed playing surface and a rotating center label for album artwork. Circular CUE and PLAY buttons have round contact areas. The white position stripe follows the knob even when dial text rotation is off.
 
-**Graphics → Rendering → Reflections** offers Studio for neutral lighting and Club for pink and blue light strips. Off skips the reflected lights, coated glass glints and fine normal detail. Dynamic can temporarily disable those effects under load. A small mipmapped studio cubemap provides reflected light. The lights follow the viewing direction without capturing game frames. Low deck detail simplifies wheel grips, omits the molded knob ribs and front grille, and keeps all controls, labels and meters. The player, library browser and mixer displays use [JetBrains Mono Bold](https://www.jetbrains.com/lp/mono/). Printed hardware legends use [IBM Plex Mono Bold](https://fonts.google.com/specimen/IBM+Plex+Mono). Both fonts are bundled with their SIL Open Font License 1.1 texts and need no installation.
+**Graphics → Rendering → Reflections** offers Studio for neutral lighting and Club for pink and blue light strips. Off skips the reflected lights, coated glass glints and fine normal detail. Dynamic can temporarily disable those effects under load. A small mipmapped studio cubemap provides reflected light. Reflections follow the viewing direction. Scene tint is optional. Low deck detail simplifies wheel grips, omits the molded knob ribs and front grille, and keeps all controls, labels and meters. The player, library browser and mixer displays use [JetBrains Mono Bold](https://www.jetbrains.com/lp/mono/). Printed hardware legends use [IBM Plex Mono Bold](https://fonts.google.com/specimen/IBM+Plex+Mono). Both fonts are bundled with their SIL Open Font License 1.1 texts and need no installation.
 
 The base [CC0 materials from ambientCG](https://docs.ambientcg.com/license/) supply [brushed steel](https://ambientcg.com/a/Metal009), [smooth metal](https://ambientcg.com/a/Metal032) and [black plastic](https://ambientcg.com/a/Plastic001). Assets/Materials stores shared 512 × 512 BGRA8 maps. The shader reads DirectX normal XY from red and green, roughness from blue and metalness from alpha (height on the kraft map). Catscratch, Luxury, Cyber and Edge also use [cardboard](https://ambientcg.com/a/Cardboard001), [gold](https://ambientcg.com/a/Metal048A) and [scratched paint](https://ambientcg.com/a/PaintedMetal001).
+
+## Graphics → Lighting
+
+Start with Studio and 0 EV. Warm, Night and Hall tint the lighting. Exposure adjusts it in quarter stops from −1 to +1 EV. For a custom environment, put a square power-of-two DX10 DDS cubemap (BC6H unsigned float, full prefiltered mip chain, up to 2048 per face) at `Presets/Studio.dds` beside the Skins folder. Enable reflections and select Custom. Use Graphics → Skins → Refresh after replacing the file. Missing or invalid files fall back to Studio.
+
+Hand shadows follow the palm and fingertips near the panel with Medium or High shadows. High also follows the inner fingers. The shared light map adds soft surface halos and screen spill. A PNG hand emission map can tint nearby surfaces at full glow.
+
+Music response brightens lit pads and spill. Level follows the louder internal channel before the fader, including cueing. Beat follows the strongest pulse from playing decks with a beat grid. Both modes leave audio unchanged. Scene tint (beta) samples the upper and side regions of the SteamVR left mirror up to five times per second on the GPU. Only a smoothed color is retained. It can include other overlays. Disabled or reduced reflections pause sampling. Both options default to Off.
+
+Material layers enables optional highlights. On a hand preset or inside each module texture set, use `packedExtra` (linear RGBA for AO, clearcoat, sheen and anisotropy), `detailNormal` (tiled +Y normal at 8×), `matcap` (additive view-aligned color) and `emissive` (RGB glow). A separate ao overrides packedExtra red, which overrides ORM red. Material maps can also use single-image DX10 BC7 DDS with a complete mip chain. Keep decals and thumbnails as PNG. Dynamic reflections can suspend extra highlights.
+
+Run `"OVR Deck.exe" --offline --lighting-bench` for four stereo scenes with 80 warm-up frames and 121 samples per scene. Compare GPU medians and p95 across repeated runs. SteamVR composition and scene tint are excluded.
 
 ## Internal transport and EQ
 
@@ -254,7 +266,7 @@ The eight gesture IDs select neutral, fist, open hand, point, victory, rock, fin
 
 ## Rendering and tracking
 
-The Direct3D 11 renderer draws both players, mixer, slab and hands into a shared depth buffer for each eye. Generated normals smooth within a material and preserve creases over 32°. Shadows under the deck, knobs and jog wheels are approximate. Hands do not cast shadows. The wood color and roughness maps are [Wood Table 001 from Poly Haven](https://polyhaven.com/a/wood_table_001) (CC0).
+The Direct3D 11 renderer draws both players, mixer, slab and hands into a shared depth buffer for each eye. Generated normals smooth within a material and preserve creases over 32°. Shadows under the deck, knobs and jog wheels are approximate. Hands cast soft contact shadows near the booth on Medium and High when enabled. The wood color and roughness maps are [Wood Table 001 from Poly Haven](https://polyhaven.com/a/wood_table_001) (CC0).
 
 To reduce jitter during head turns, the overlay keeps its projection surface stationary while the headset rotates and updates the view from each eye. It checks both eyes against the slab and rail bounds, widening coverage as you approach an edge. When you lean over the booth, the plane can follow the headset to cover visible corners. The renderer uses SteamVR's overlay frame timing and predicts poses when the runtime supplies valid display timing. If SteamVR repeatedly misses frame sync, a high-resolution timer paces the overlay at the headset refresh rate. Without reliable vsync timing, it uses a bounded prediction from display properties or falls back to the current pose.
 

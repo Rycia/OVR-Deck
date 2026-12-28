@@ -179,6 +179,41 @@ partial class Deck {
         Vector3 wrist=r.joints[1];
         for(int j=2;j<=25;j++)r.joints[j]=wrist+Vector3.Transform(r.joints[j]-wrist,q)*(settings.hand*.01f);
     }
+    // Offline only. Synchronize each sample to the GPU event, letting the
+    // previous frame timestamp resolve before the next Draw polls it.
+    static void LightingBench(){
+        var head=new HmdMatrix34_t{m0=1,m5=1,m10=1};
+        Place(head);
+        var view=new Stereo();
+        settings.adaptive=0;
+        var hands=new[]{Fixture(0,center-x*.19f-y*.08f+z*.05f,x,y,.15f),
+            Fixture(1,center+x*.19f-y*.08f+z*.05f,x,y,.2f)};
+        using(surface=new Surface(1024,1)){
+            for(int pass=0;pass<4;pass++){
+                int size=pass==0?1024:2048,aa=pass==0?1:4;
+                bool moving=pass>=2;
+                settings.skinA=settings.skinB=pass==3?SkinIndex(new[]{5},0):0;
+                settings.skinMixer=pass==3?SkinIndex(new[]{3},0):0;
+                view.lod=pass==0?7:0;
+                settings.shadows=pass==0?1:2;
+                surface.Resize(size,aa);view.Reanchor();
+                float[] samples=new float[121];
+                var clock=Stopwatch.StartNew();
+                for(int k=-80;k<samples.Length;k++){
+                    if(moving)hands[0].joints[10]+=x*((k&1)==0?.004f:-.004f);
+                    view.Render(head,eyes,hands,pass==0?1:0,false);
+                    if(k>=0)samples[k]=stats.gpu;
+                    while(!surface.Ready()){
+                        if(clock.ElapsedMilliseconds>30000)throw new TimeoutException("GPU benchmark");
+                        System.Threading.Thread.Yield();
+                    }
+                }
+                Array.Sort(samples);
+                if(samples[60]<=0)throw new Exception("Missing GPU timestamps");
+                Console.WriteLine("Lighting {0} {1}px {2}x median {3:F3} p95 {4:F3} ms draws {5}",pass,size,aa,samples[60],samples[114],stats.draws);
+            }
+        }
+    }
     static void VerifyStereo(){
         var head=new HmdMatrix34_t{m0=1,m5=1,m10=1};
         var check=new Rig(0);
@@ -223,6 +258,25 @@ partial class Deck {
                 center=Pos(head)-z*.55f;
                 var empty=new Rig[0];
                 foreach(var part in booth.all)if(part.kind==Motion.Dial)part.value=part.ch==1?.32f:.68f;
+                view.Reanchor();view.Render(head,eyes,empty,0,false);
+                var neutral=surface.Capture();
+                surface.RedFixture();
+                view.Render(head,eyes,empty,0,false);
+                var tinted=surface.Capture();int shifted=0;
+                for(int j=0;j<tinted.Length;j++)if(tinted[j]!=neutral[j])shifted++;
+                if(shifted<500)throw new Exception("Missing scene tint");
+                Console.WriteLine("Synthetic scene tint shifted "+shifted+" pixels");
+                surface.SceneTint(false);
+                int prior=activeShadows;activeShadows=3;
+                var resting=new[]{Fixture(0,center-x*.19f-y*.08f+z*.05f,x,y,.15f)};
+                settings.contacts=0;view.Render(head,eyes,resting,0,false);
+                var bare=surface.Capture();
+                settings.contacts=1;view.Render(head,eyes,resting,0,false);
+                var shaded=surface.Capture();int contacts=0;
+                for(int j=0;j<bare.Length;j++)if(bare[j]!=shaded[j])contacts++;
+                if(contacts<100)throw new Exception("Missing contact shadows");
+                Console.WriteLine("Contact shadows changed "+contacts+" pixels");
+                activeShadows=prior;
                 int[] fixedCaps=null;
                 for(int rotate=0;rotate<2;rotate++){
                     settings.rotateText=rotate;
@@ -583,6 +637,7 @@ partial class Deck {
             long drawWait;
             if(!pace.DrawSlot(out drawWait))continue;
             begin+=drawWait;
+            surface.SceneTint(!preview&&settings.world!=0&&settings.reflections!=0&&!Reduce(ReflectionBit));
             var plane=view.Render(head,eyes,rigs,settings.reflections==0||Reduce(ReflectionBit)?1:settings.reflections==2?-1:0,false,preview);
             long waited;
             if(!pace.SubmitSlot(out waited))continue;
@@ -711,6 +766,7 @@ partial class Deck {
             if(offline&&scanTest>=0){LocalPlayer.ScanTest(args[scanTest+1]);return 0;}
             if(offline&&!tagReaderReady)return 1;
             if(Array.IndexOf(args,"--panel-test")>=0){TestPanel();return 0;}
+            if(offline&&Array.IndexOf(args,"--lighting-bench")>=0){LightingBench();return 0;}
             if(offline&&Array.IndexOf(args,"--skin-test")>=0){using(var gpu=new Surface(1024))gpu.TestSkins();return 0;}
             if(offline&&Array.IndexOf(args,"--package-test")>=0){LocalPlayer.PackageTest();return 0;}
             if(offline&&Array.IndexOf(args,"--models")>=0){new Stereo().ExportModels();return 0;}

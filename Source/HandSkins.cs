@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 partial class Deck {
     sealed class HandStyle {
         public string name,description,mesh;
-        public static readonly string[] channels={"texture","normal","orm","emissive","ao"};
+        public static readonly string[] channels={"texture","normal","orm","emissive","ao","packedExtra","detailNormal","matcap"};
         public string[] maps=new string[channels.Length];
         public float normalStrength,emissionStrength,pulseHz,pulseDepth;
         public int flags;
@@ -46,7 +46,8 @@ partial class Deck {
             skin.color=Convert.ToInt32(rgb.Substring(1),16);
             Func<string,string,string> local=(field,ext)=>{
                 string file=(string)map[field];
-                if(String.IsNullOrWhiteSpace(file)||file.IndexOfAny(Path.GetInvalidFileNameChars())>=0||!file.EndsWith(ext,StringComparison.OrdinalIgnoreCase))
+                if(String.IsNullOrWhiteSpace(file)||file.IndexOfAny(Path.GetInvalidFileNameChars())>=0||
+                   (!file.EndsWith(ext,StringComparison.OrdinalIgnoreCase)&&!(ext==".png"&&file.EndsWith(".dds",StringComparison.OrdinalIgnoreCase))))
                     throw new InvalidDataException("Invalid hand asset "+field);
                 string asset=Path.Combine(folder,file);
                 if((File.GetAttributes(asset)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Linked asset");
@@ -55,7 +56,7 @@ partial class Deck {
             skin.mesh=local("mesh",".ovrh");
             for(int j=0;j<channels.Length;j++)if(map.ContainsKey(channels[j])){
                 skin.maps[j]=local(channels[j],".png");
-                skin.flags|=1<<j;
+                skin.flags|=1<<(j<5?j:j+1);
             }
             if(map.ContainsKey("packed")){
                 if(map.ContainsKey("orm"))throw new InvalidDataException("Choose packed or orm");
@@ -121,9 +122,10 @@ partial class Deck {
     partial class Surface {
         [DllImport(DLL)] static extern int SetHandSkin(byte[] bytes,int size,int color,int textured);
         int appliedHand=-1;
-        static int HandSlot(int j){return j==4?43:33+j;}
+        static int HandSlot(int j){return j>=5?51+j:j==4?43:33+j;}
         void BindHands(int index){
             var h=handStyles[index];
+            booth.anim[71]=Vector4.Zero;
             try{
                 byte[] bytes=null;
                 if(h.mesh!=null){
@@ -133,7 +135,19 @@ partial class Deck {
                 }
                 for(int j=0;j<h.maps.Length;j++){
                     if(h.maps[j]==null)ClearSkinMap(HandSlot(j));
-                    else using(var b=Finish.Read(h.maps[j],2048,j==2&&(h.flags&32)!=0))UploadMap(b,HandSlot(j));
+                    else if(j==3&&h.maps[j].EndsWith(".png",StringComparison.OrdinalIgnoreCase)){
+                        using(var b=Finish.Read(h.maps[j])){
+                            UploadMap(b,HandSlot(j));
+                            Vector3 sum=Vector3.Zero;int lit=0;
+                            for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+                                var c=b.GetPixel(x*b.Width/32,y*b.Height/32);
+                                if(c.R+c.G+c.B<48)continue;
+                                sum+=new Vector3(c.R*c.R,c.G*c.G,c.B*c.B);lit++;
+                            }
+                            if(lit>0)booth.anim[71]=new Vector4(sum/(65025f*lit),1);
+                        }
+                    }
+                    else LoadSkinTexture(h.maps[j],HandSlot(j),j==5||j==2&&(h.flags&32)!=0);
                 }
                 Marshal.ThrowExceptionForHR(SetHandSkin(bytes,bytes==null?0:bytes.Length,h.color,h.flags&1));
                 appliedHand=index;
@@ -141,7 +155,7 @@ partial class Deck {
                 Console.WriteLine("Failed to load hand skin "+h.name+" / "+e.Message);
                 if(index!=0){settings.handSkin=draft.handSkin=0;BindHands(0);return;}
                 for(int j=0;j<h.maps.Length;j++)ClearSkinMap(HandSlot(j));
-                SetHandSkin(null,0,0,0);appliedHand=settings.handSkin=draft.handSkin=handStyles.FindIndex(s=>s.id==1);
+                booth.anim[71]=Vector4.Zero;SetHandSkin(null,0,0,0);appliedHand=settings.handSkin=draft.handSkin=handStyles.FindIndex(s=>s.id==1);
             }
         }
     }

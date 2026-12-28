@@ -24,7 +24,7 @@ partial class Deck {
         public Bitmap icon;
         public Vector4 tint=new Vector4(-1),pads=new Vector4(-1);
         public int labels=-1;
-        public string[,] paths=new string[2,5];
+        public string[,] paths=new string[2,9];
         public int targets;
         public bool[] packed=new bool[2];
         public bool Supports(int target){
@@ -58,8 +58,9 @@ partial class Deck {
         string Asset(Map m,string key){
             string value=Field(m,key,140).Replace('\\','/');
             if(!value.StartsWith("Textures/",StringComparison.OrdinalIgnoreCase)||value.IndexOf('/',9)>=0||
-                value.Substring(9).IndexOfAny(Path.GetInvalidFileNameChars())>=0||!value.EndsWith(".png",StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Expected Textures/filename.png for "+key);
+                value.Substring(9).IndexOfAny(Path.GetInvalidFileNameChars())>=0||!(value.EndsWith(".png",StringComparison.OrdinalIgnoreCase)||
+                    key!="thumbnail"&&key!="decals"&&value.EndsWith(".dds",StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("Expected a supported texture in Textures for "+key);
             return Path.Combine(folder,value);
         }
         // Alpha in a packed map is independent specular data. Drawing through
@@ -151,7 +152,9 @@ partial class Deck {
                 string keyName=j==0?"Deck":"Mixer";
                 if(!maps.ContainsKey(keyName))continue;
                 f.targets|=1<<j;
-                var spec=ObjectAt(maps,keyName,"baseColor","orm","normal","ao","packed");
+                var spec=ObjectAt(maps,keyName,"baseColor","orm","normal","ao","packed","packedExtra","emissive","detailNormal","matcap");
+                string[] layers={"packedExtra","emissive","detailNormal","matcap"};
+                for(int k=0;k<layers.Length;k++)if(spec.ContainsKey(layers[k]))f.paths[j,5+k]=f.Asset(spec,layers[k]);
                 if(spec.ContainsKey("packed")){
                     if(spec.ContainsKey("orm"))throw new InvalidDataException("Choose packed or orm");
                     f.paths[j,1]=f.Asset(spec,"packed");f.packed[j]=true;
@@ -219,7 +222,19 @@ partial class Deck {
         readonly int[] applied={-1,-1,-1};
         readonly int[] effective=new int[3];
         // Slots 33–36 hold hand maps. Module normal and AO follow them.
-        static int ModuleSlot(int module,int j){return (j<3?24:28)+3*j+module;}
+        static int ModuleSlot(int module,int j){return (j<3?24:j<5?28:29)+3*j+module;}
+        [DllImport(DLL)] static extern int SkinBC7(byte[] file,int size,int slot);
+        static void LoadSkinTexture(string path,int slot,bool packed,bool decal=false){
+            if(path.EndsWith(".dds",StringComparison.OrdinalIgnoreCase)){
+                if(decal||new FileInfo(path).Length>320L*1024*1024)throw new InvalidDataException("Invalid DDS");
+                var bytes=File.ReadAllBytes(path);
+                Marshal.ThrowExceptionForHR(SkinBC7(bytes,bytes.Length,slot));return;
+            }
+            using(var map=Finish.Read(path,decal?792:2048,packed)){
+                if(decal&&(map.Width!=336||map.Height!=792))throw new InvalidDataException("Expected a 336 x 792 decal sheet");
+                UploadMap(map,slot);
+            }
+        }
         void ApplyFinish(int module,int index){
             if(!skins[index].Supports(module))index=0;
             if(applied[module]!=index){
@@ -231,11 +246,8 @@ partial class Deck {
                     for(int j=0;j<f.paths.GetLength(1);j++){
                         var path=f.paths[target,j];
                         if(path==null)continue;
-                        using(var map=Finish.Read(path,j==2?792:2048,j==1&&f.packed[target])){
-                            if(j==2&&(map.Width!=336||map.Height!=792))throw new InvalidDataException("Expected a 336 x 792 decal sheet");
-                            UploadMap(map,ModuleSlot(module,j));
-                        }
-                        flags|=1<<j;
+                        LoadSkinTexture(path,ModuleSlot(module,j),j==5||j==1&&f.packed[target],j==2);
+                        flags|=1<<(j<5?j:j+1);
                     }
                 }catch(Exception ex){
                     Console.WriteLine("Skin "+f.name+" failed on module "+module+", using Studio. "+ex.Message);
@@ -244,9 +256,9 @@ partial class Deck {
                     if(module==1)settings.skinMixer=draft.skinMixer=0;
                     if(module==2)settings.skinB=draft.skinB=0;
                 }
-                for(int j=0;j<f.paths.GetLength(1);j++)if((flags&(1<<j))==0)ClearSkinMap(ModuleSlot(module,j));
+                for(int j=0;j<f.paths.GetLength(1);j++)if((flags&(1<<(j<5?j:j+1)))==0)ClearSkinMap(ModuleSlot(module,j));
                 effective[module]=index;
-                booth.anim[at]=f.tint;booth.anim[at+1]=new Vector4(flags,f.labels,0,0);booth.anim[at+2]=f.pads;
+                booth.anim[at]=f.tint;booth.anim[at+1]=new Vector4(flags,f.labels,1,0);booth.anim[at+2]=f.pads;
             }
             var current=skins[effective[module]];
             if(module==0){booth.anim[56].X=current.style;booth.anim[57].X=current.led;}
@@ -288,11 +300,11 @@ partial class Deck {
     }
     static void SkinPanel(Graphics g){
         int pages=SkinPages();
-        Button(g,406,848,121,148,"Refresh");
+        Button(g,406,1007,121,120,"Refresh");
         if(pages>1){
-            Button(g,404,1007,121,62,"<");Button(g,405,1178,121,62,">");
-            Text(g,(skinPage+1)+" / "+pages,1082,140,21,mint,true);
-        }else Text(g,skins.Count(f=>f.Supports(skinTarget))+" finishes",1020,140,22,mint,true);
+            Button(g,404,1134,121,49,"<");Button(g,405,1190,121,49,">");
+            Text(g,(skinPage+1)+" / "+pages,1156,186,15,mint,true);
+        }else Text(g,skins.Count(f=>f.Supports(skinTarget))+" finishes",1137,143,17,mint,true);
         int[] current={draft.skinA,draft.skinMixer,draft.skinB};
         for(int j=0;j<4;j++){
             string label=new[]{"Deck A","Mixer","Deck B","All modules"}[j];

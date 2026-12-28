@@ -17,6 +17,13 @@ partial class Deck {
         bool Looping {get{return loopEnd>loopStart;}}
         LocalPlayer Other {get{return this==PlayerA?PlayerB:PlayerA;}}
         float Ratio {get{return Math.Max(.25f,Math.Min(2f,speed+bend+correction));}}
+        public float BeatLight(){
+            if(!enabled||!playing||song==null||!foundGrid||BaseTempo()<=0)return 0;
+            return BeatEnvelope((frame-grid)/Beat);
+        }
+        static float BeatEnvelope(double phase){
+            return (float)Math.Exp(-5*(phase-Math.Floor(phase)));
+        }
         double Beat {get{return 60.0*song.rate/BaseTempo();}}
         void SetDial(int index,int value){
             strip[index]=value;

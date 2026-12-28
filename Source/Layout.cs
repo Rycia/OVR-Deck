@@ -60,7 +60,7 @@ partial class Deck {
         Button(g,index==7?167:190+index,1050,y,168,"Dynamic",(draft.adaptive&(1<<index))!=0);
     }
     static void OptionsRow(Graphics g,int y,string name,string hint,int id,int active,params string[] labels){
-        bool compact=tab==DashboardTab.Graphics&&graphicsPage==1;
+        bool compact=tab==DashboardTab.Graphics&&(graphicsPage==1||graphicsPage==4);
         if(compact){
             Tile(g,new Rectangle(38,y,1204,89),card,12);
             Text(g,name,60,y+9,25,Color.White,true);
@@ -85,9 +85,19 @@ partial class Deck {
         Button(g,181,255,124,205,"Rendering",graphicsPage==1);
         Button(g,182,470,124,205,"Performance",graphicsPage==2);
         Button(g,185,685,124,149,"Skins",graphicsPage==3);
+        Button(g,220,848,124,150,"Lighting",graphicsPage==4);
         if(graphicsPage==3){SkinPanel(g);return;}
-        Text(g,"NEXT FRAME",858,120,17,dim,true);
-        Text(g,DesiredSize()+" px   /   "+DesiredAA()+"x   /   "+filters[DesiredFilter()]+"   /   ~"+Estimate(DesiredSize(),DesiredAA(),DesiredFilter())+" MiB",856,148,20,mint,true);
+        if(graphicsPage==4){
+            OptionsRow(g,204,"Environment","Custom uses Studio.dds",221,draft.environment,"Studio","Warm","Night","Hall","Custom");
+            StepRow(g,300,"Exposure","Quarter-stop increments",228,((draft.exposure-4)*.25).ToString("+0.00;-0.00;0.00")+" EV");
+            OptionsRow(g,412,"Material layers","Follow Dynamic reflections",226,draft.advanced,"Off","On");
+            OptionsRow(g,508,"Hand shadows","Medium or High shadows",230,draft.contacts,"Off","On");
+            OptionsRow(g,604,"Music response","Internal decks",232,draft.rhythm,"Off","Level","Beat");
+            OptionsRow(g,700,"Scene tint (beta)","SteamVR mirror  /  5 Hz",235,draft.world,"Off","On");
+            return;
+        }
+        Text(g,"NEXT FRAME",1010,120,17,dim,true);
+        Text(g,DesiredSize()+" px   /   "+DesiredAA()+"x   /   "+filters[DesiredFilter()],1008,148,16,mint,true);
         if(graphicsPage==0){
             string[] titles={"Potato","Performance","Balanced","Ultra"};
             string[] hints={"1K    /    30 FPS    /    No AA","2K    /    60 FPS    /    FXAA","Auto    /    Native    /    2x MSAA","4K    /    Native    /    4x MSAA"};

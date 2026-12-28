@@ -272,7 +272,7 @@ Deck2.NUDGE = Off</pre>
 <p>Use <b>Recenter deck</b> and close the dashboard to bring the booth back. The default is 54 cm forward and 33 cm below eye level. SteamVR origin resets can restore this position. Dial text can rotate with the knob or stay fixed. Reset all settings also resets graphics and calibration.</p>
 <p>For a temporary move, put both palms on one outside rail or one on each. Cyan means in reach, amber one grip and green both. Hold both grips and move up, down, closer or farther. Release either grip to place it. The slab stays level with sideways movement locked.</p>
 </article>
-<article id="graphics"><small>Dashboard &nbsp; / &nbsp; 17</small><h1 tabindex="-1">Graphics & lighting</h1><p class="lead">Start with Balanced and compare one setting at a time. The Next frame readout shows the effective size, sampling and memory estimate.</p>
+<article id="graphics"><small>Dashboard &nbsp; / &nbsp; 17</small><h1 tabindex="-1">Graphics & lighting</h1><p class="lead">Start with Balanced and compare one setting at a time. Select Lighting to adjust the look of the whole booth independently of each skin.</p>
 <figure><a href="images/Dashboard.webp"><img src="images/Dashboard.webp" loading="lazy" alt="Presets apply several controls at once. Your per-module skin choices stay in place."></a><figcaption>Presets apply several controls at once. Your per-module skin choices stay in place.</figcaption></figure>
 <div class="overflow"><table><tr><th>Preset</th><th>Resolution ceiling</th><th>Overlay rate</th><th>AA</th></tr>
 <tr><td>Potato</td><td>1K</td><td>30</td><td>Off</td></tr>
@@ -283,12 +283,19 @@ Deck2.NUDGE = Off</pre>
 <figure><a href="images/Rendering.webp"><img src="images/Rendering.webp" loading="lazy" alt="Dynamic works separately on each row. Leave it off for any setting you want to hold steady within the VRAM budget."></a><figcaption>Dynamic works separately on each row. Leave it off for any setting you want to hold steady within the VRAM budget.</figcaption></figure>
 <ul><li><b>Resolution per eye</b> sets the square overlay texture from 1024 to 4096. Auto follows the larger recommended eye dimension. This leaves VRChat’s render settings alone.</li>
 <li><b>Multisampling</b> softens geometry edges at 2×, 4× or 8×. Start at 2× if rails shimmer. <b>Post AA</b> runs after MSAA. FXAA is lightweight and can soften print. Compare SMAA for fine lettering. The hybrid shortcut selects 2× MSAA plus SMAA.</li>
-<li><b>Shadows</b> selects Off, Low, Medium or High for baked contact shading. Hands do not cast live shadows.</li>
-<li><b>Reflections</b> chooses neutral Studio, colored Club or Off. Metal responds to a studio cubemap and virtual light strips. There’s no game image capture.</li>
+<li><b>Shadows</b> selects Off, Low, Medium or High for baked contact shading. Medium and High also support moving hand shadows.</li>
+<li><b>Reflections</b> chooses neutral Studio, colored Club or Off. Metal responds to a studio cubemap and virtual light strips. Scene tint is optional and off by default.</li>
 <li><b>Emissive glow</b> spreads colored light onto nearby surfaces and hands. Off leaves the LEDs visible. Full glow adds reflected spill on metal with reflections active. Dynamic reduces the bounce under pressure and pauses spill beyond 1.65 m until you return inside 1.35 m.</li>
 </ul><div class="compare"><label><input type="checkbox" id="light" checked> Show nearby light spill</label><img src="images/Studio.webp" id="lighting" loading="lazy" alt="Studio booth for comparing glow"></div>
 <p>The light map is shared by both eyes. The app reuses it when only your head moves. For a clear comparison set Studio reflections, turn off Dynamic for reflections and glow, and move a fader close to a lit button.</p>
 <figure><a href="images/Club.webp"><img src="images/Club.webp" loading="lazy" alt="Club uses blue and pink strip lighting. It is independent of your selected skin."></a><figcaption>Club uses blue and pink strip lighting. It is independent of your selected skin.</figcaption></figure>
+<h2>Lighting</h2>
+<figure><a href="images/Lighting.webp"><img src="images/Lighting.webp" loading="lazy" alt="Six Lighting controls with Studio selected and music response and scene tint off"></a><figcaption>For a neutral reference, choose Studio, set exposure to 0 EV and leave both bottom rows off.</figcaption></figure>
+<ol><li>In <b>Rendering</b>, enable Studio reflections and Medium shadows. Open <b>Lighting</b>. Try Warm for amber highlights, Night for a darker blue booth or Hall for a cooler neutral. Exposure adjusts the light in quarter stops from −1 to +1 EV.</li>
+<li>Hover a hand just above a pad. <b>Hand shadows</b> projects a soft palm and fingertip shadow. High adds the inner fingers. Screen colors and lit pads spill onto nearby surfaces with glow enabled. At full glow a PNG emission map on your hands can also tint the booth.</li>
+<li>Try <b>Music response → Level</b> for lit pads and spill that brighten with the louder internal deck, even when cueing before the fader. Choose <b>Beat</b> for a short pulse on each grid beat. If the grid is missing, set the tempo and beat anchor. The strongest pulse wins when both decks play. Neither option changes the sound.</li>
+<li><b>Scene tint (beta)</b> uses the SteamVR left-eye mirror. It samples 36 points near the top and sides up to five times per second. Only a smoothed color is kept on the GPU. Other overlays may influence the tint. It pauses during dashboard preview or when reflections are disabled or dynamically reduced. If the mirror is unavailable your selected environment remains active.</li></ol>
+<details><summary>Custom HDR environment</summary><p>Place <code>Studio.dds</code> directly inside the build’s <code>Presets</code> folder. Use a DX10 BC6H unsigned float cubemap with six square power-of-two faces up to 2048 pixels each and a complete mip chain down to 1×1. Prefilter the smaller levels for rougher reflections. Choose Custom with reflections enabled. After replacing the file choose Graphics → Skins → Refresh. Check Logs if you see Studio instead.</p></details>
 </article>
 <article id="performance"><small>Dashboard &nbsp; / &nbsp; 18</small><h1 tabindex="-1">Performance & Stats</h1><p class="lead">Set a frame budget, then measure the overlay in a scene you actually play. Graphics changes affect the booth. The game and compositor still share your GPU.</p>
 <figure><a href="images/Quality.webp"><img src="images/Quality.webp" loading="lazy" alt="Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue."></a><figcaption>Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue.</figcaption></figure>
@@ -297,16 +304,13 @@ Deck2.NUDGE = Off</pre>
 <output id="budget" aria-live="polite"></output>
 <p>That percentage compares durations. GPU scheduling, reprojection, CPU load and other apps affect dropped frames. You cannot subtract it directly from the game’s FPS.</p>
 <h2>Measured rendering costs</h2>
-<p>An offline Direct3D 11 run on a PC with a GeForce RTX 4070 SUPER used synthetic hands, the internal player fixture and 1024 pixels per eye. These are median GPU times over nine samples per AA setting. SteamVR composition and VRChat are excluded.</p>
-<div class="overflow"><table><tr><th>AA</th><th>GPU time</th><th>Draws</th></tr>
-<tr><td>Off</td><td>0.243 ms</td><td>4</td></tr>
-<tr><td>FXAA</td><td>0.226 ms</td><td>6</td></tr>
-<tr><td>SMAA</td><td>0.243 ms</td><td>10</td></tr>
-<tr><td>2× MSAA</td><td>0.278 ms</td><td>4</td></tr>
-<tr><td>2× MSAA + SMAA</td><td>0.289 ms</td><td>10</td></tr>
-<tr><td>4× MSAA</td><td>0.303 ms</td><td>4</td></tr>
-<tr><td>8× MSAA</td><td>0.332 ms</td><td>4</td></tr>
-</table></div><p>Here 4× MSAA added roughly 0.06 ms over Off. Small differences can fall within run-to-run variation. A separate 25-sample glow test at 2K, 4× MSAA measured 2.196–2.450 ms with spill off, 2.345 ms cached and 2.278 ms with a moving fader. The ranges overlap. Moving the fader required one extra draw. These measurements do not isolate the cost of resolution.</p>
+<p>Run <code>"OVR Deck.exe" --offline --lighting-bench</code> from the build folder. Each stereo scene warms up for 80 frames and samples 121. These are the middle results from three runs on one Windows PC. They exclude SteamVR composition, scene tint and VRChat.</p>
+<div class="overflow"><table><tr><th>Scene</th><th>Median GPU</th><th>95th percentile</th><th>Draws</th></tr>
+<tr><td>1K, AA off, low detail</td><td>0.145 ms</td><td>0.155 ms</td><td>4</td></tr>
+<tr><td>2K, 4× MSAA, still hands</td><td>1.581 ms</td><td>2.319 ms</td><td>4</td></tr>
+<tr><td>2K, 4× MSAA, moving finger</td><td>4.023 ms</td><td>5.435 ms</td><td>5</td></tr>
+<tr><td>Same motion, Luxury decks and Catscratch mixer</td><td>5.625 ms</td><td>8.510 ms</td><td>5</td></tr></table></div>
+<p>The light map refresh adds one draw when contact shadows change. Load varied during testing. The still 2K medians ranged from 1.253 to 1.668 ms. These scenes change several things at once, so their differences do not measure the cost of a single feature. Test your own scene with Stats.</p>
 <h2>Make room for a busy world</h2>
 <ol><li>Start with <b>Performance</b>. Lowering 4K to 2K cuts the number of pixels by 75% per eye. FPS gains depend on which work is limiting the PC. Try a 60 or 45 FPS overlay cap before changing game settings.</li>
 <li>Use <b>Graphics → Performance</b> to choose Auto VRAM or 128, 256, 512 or 1024 MiB. Auto follows the GPU budget. The estimate reserves 102 MiB plus render targets. For example 2K with 2× MSAA and no post AA is about 214 MiB. Driver, game and compositor use additional memory. A tight budget can reduce quality even at fixed settings.</li>
@@ -370,6 +374,12 @@ Deck2.NUDGE = Off</pre>
 <h3>Exporting a packed material</h3>
 <p>In Painter, create an RGBA output named <code>$textureSet_Packed</code>. Drag Metallic into R and Roughness into G as grayscale values. Put a reflection mask in B and a specular mask in A. White allows full strength and black suppresses that effect. Use white for unused masks. Export raw linear data and preserve the RGB values where alpha is zero. A smoothness map needs inversion before it goes in G.</p>
 <p>Choose <code>packed</code> or <code>orm</code> per material. Use <code>normal</code> for a tangent-space Normal OpenGL (+Y) PNG and <code>ao</code> for grayscale baked ambient occlusion. AO uses red, with white for unoccluded areas. A separate AO map takes priority over ORM red. These conventions also apply to <a href="#hand-skins">hand skins</a>.</p>
+<h3>Optional material layers</h3>
+<p>Put these keys beside <code>baseColor</code> in a Deck or Mixer texture set, or beside <code>texture</code> in a hand JSON. Use the same UVs. For example, add <code>"packedExtra": "Textures/Coat.png"</code> to Deck. For a hand, use a filename beside the JSON. Choose Refresh and compare Graphics → Lighting → Material layers on and off.</p>
+<ul><li><code>packedExtra</code> uses linear RGBA for ambient occlusion, clearcoat, sheen and directional highlights. Start with red at 255 and the other channels at zero. A separate AO map overrides red, which overrides ORM occlusion.</li>
+<li><code>detailNormal</code> tiles a fine +Y normal eight times per UV axis. <code>matcap</code> adds view-aligned color. Dynamic reflections can suspend these layers and the extra highlights.</li>
+<li><code>emissive</code> uses RGB for self-lit areas. Black contributes nothing. Emission and AO remain active when Material layers is off.</li></ul>
+<p>Material maps can also use a single 2D DX10 BC7 DDS with a complete mip chain. Use sRGB colors for albedo and lights and linear values for masks and normals. Keep thumbnails and decals as PNG. DDS skips oversized levels.</p>
 <p>OVR Deck scales larger textures to 2048 pixels on the longest side during loading and keeps the aspect ratio. For example, 4096 × 2048 becomes 2048 × 1024. Original files stay unchanged. A square 2K RGBA map uses about 21.3 MiB with mipmaps. Export at 2K or below to reduce loading time and temporary memory. Input PNGs are limited to 320 MiB, 32,767 pixels per side and 268,435,456 pixels total.</p>
 <h2>4. Set the colors and paths</h2>
 <p>Here is a complete <code>Midnight.json</code>. All image paths start at this JSON file’s folder and point directly inside <code>Textures</code>. Keep the key names and case. Use a short name (32 characters maximum) and description (96 maximum). The dashboard truncates long text.</p>
@@ -450,7 +460,7 @@ Deck2.NUDGE = Off</pre>
 }</pre>
 <p>Use up to 32 characters for name and 76 for description. To paint the pair, add a comma after the color value and a line with <code>"texture": "Cloud.png"</code>. Use an opaque color PNG and set color to #FFFFFF for the original hues. The loader scales images larger than 2048 pixels on either side to fit while preserving aspect ratio.</p>
 <h2>Surface detail and pulsing light</h2>
-<p>Use the same active UVs for all maps. Save the PNGs beside Cloud.json. This example uses a four-second light cycle. Remove any optional map entries you do not supply.</p>
+<p>See <a href="#paint">Make a skin</a> for packedExtra, detailNormal, matcap and BC7. Use the same active UVs for all maps. Save the PNGs beside Cloud.json. This example uses a four-second light cycle. Remove any optional map entries you do not supply.</p>
 <pre>{
   "version": 1,
   "name": "Cloud",
@@ -473,7 +483,7 @@ Deck2.NUDGE = Off</pre>
 <li><b>Pulse</b> varies the light smoothly. Set pulseHz from 0 to 2 cycles per second, default 0 for steady light. Depth ranges from 0 to 1, default 0.5. A depth of 0.6 fades to 40% and back. Set either control to zero to stop pulsing.</li></ul>
 <h2>Install, test and share</h2>
 <p>Use <strong>Hands → Skins → Refresh</strong> after adding, editing or removing folders. The active pair reloads in the preview. Removing it selects Skeleton, with Facet as the backup. Choose Cloud and check both hands open, curled and pointing. Toggle Detailed hands to check both versions. For future builds put Cloud in <code>Presets/Hands</code> alongside Build. A folder beside the executable wins if the same name exists twice.</p>
-<p>Share the folder with its JSON, OVRH and all referenced PNGs. Players need no scripts or Blender. If the pair is absent check the folder name and Logs. A damaged mesh or texture falls back to Skeleton, then Facet if Skeleton is unavailable.</p>
+<p>Share the folder with its JSON, OVRH and all referenced textures. Players need no scripts or Blender. If the pair is absent check the folder name and Logs. A damaged mesh or texture falls back to Skeleton, then Facet if Skeleton is unavailable.</p>
 <p>Skeleton and its previews adapt <a href="https://github.com/Kevin-Mattheus-Moerman/BodyParts3D">BodyParts3D</a> © 2008 The Database Center for Life Science. The bones were mirrored, fitted, simplified, UV mapped and weighted. When sharing a derivative of this anatomy, include Skeleton/License.txt, credit your changes and retain <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p>
 </article>
 <article id="files"><small>Reference &nbsp; / &nbsp; 22</small><h1 tabindex="-1">Configuration files</h1><p class="lead">Keep the numbered app folders together under Build. Shared preferences and MIDI presets live two levels above the executable. Close OVR Deck before backing them up.</p>
@@ -497,7 +507,7 @@ Deck2.NUDGE = Off</pre>
 <tr><td>Library.tags-v2 and Library.keys-v1</td><td>Disposable metadata and analysis caches. With the app closed, move them aside to force new analysis. Keep Library.xml.</td></tr>
 <tr><td>Logs/</td><td>Daily OVRDeck logs stay for seven calendar days. Frames CSV exports remain until you remove them. Check device names and file paths before sharing.</td></tr>
 </table></div><h2>Settings.txt field order</h2>
-<details><summary>Inspect all 38 fields</summary>
+<details><summary>Inspect all 44 fields</summary>
 <pre>01–05  resolution aa forward height shadows
 <p>06–10  gestures hand pitch yaw roll</p>
 <p>11–15  buttons sliders knobs jogs smooth</p>
@@ -505,7 +515,9 @@ Deck2.NUDGE = Off</pre>
 <p>21–25  detail reflections nearOnly shiftX shiftY</p>
 <p>26–30  shiftZ adaptive pointer mesh anchor</p>
 <p>31–35  rotateText resetDelayMs jogGain glow skinA</p>
-36–38  skinMixer skinB handSkin</pre>
+36–38  skinMixer skinB handSkin
+39–44  environment advanced exposure contacts rhythm world</pre>
+<p>Environment uses 0–4 in button order. Advanced layers and contacts default to 1. Exposure 4 means 0 EV, with values 0–8. Rhythm uses 0 for Off, 1 for Level and 2 for Beat. World enables scene tint at 1. Both default to 0.</p>
 <p>Resolution stores pixels (0 for Auto). AA uses 1 for Off. Forward and height are cm, shifts mm, angles degrees. Several choices such as cap, memory and jog gain are list indices. Adaptive adds flags for resolution 1, MSAA 2, post AA 4, shadows 8, reflections 16, deck mesh 32, hands 64 and glow 128. Studio is always 0. For handSkin, 0 selects Skeleton and 1 selects Facet. Custom IDs follow the folder name, so adding another skin preserves your selection. Prefer restoring the whole file to hand-editing positions.</p></details>
 <h2>Installed files</h2>
 <ul><li><b>Presets/Midi</b> holds five factory INIs, your own files and Template.ini.txt. Missing factory files are created on startup. See <a href="#custom">Make a MIDI preset</a>.</li>

@@ -635,6 +635,8 @@ partial class Deck {
             if(Math.Abs(other.frame-other.song.rate*2.2)>1)throw new Exception("Jog seek");
             other.Seek(other.song.rate*2,false);
             if(other.BaseTempo()!=120||frame!=savedFrame||!XElement.Load(config).Elements("tempo").Any())throw new Exception("Tempo recall");
+            if(other.BeatLight()!=0||BeatEnvelope(1)!=1||BeatEnvelope(.5)>.1f||
+                BeatEnvelope(-.25)!=BeatEnvelope(.75))throw new Exception("Beat response");
             VerifyControls(other);
             if(ids.Count>1){
                 other.SwitchOutput(1);
