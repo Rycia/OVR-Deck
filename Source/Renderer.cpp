@@ -93,7 +93,7 @@ cbuffer Camera {
 };
 cbuffer Controls:register(b1) {float4 control[76];};
 cbuffer Lenses:register(b3) {float4 lensBox[128];};
-Texture2D handMap:register(t33);
+Texture2D handMap:register(t33), handNormal:register(t34), handORM:register(t35), handEmission:register(t36);
 Texture2D silk:register(t2);
 Texture2D displayA:register(t8);
 Texture2D artworkA:register(t9);
@@ -109,6 +109,8 @@ Texture2D polymer:register(t15);
 Texture2D irradiance:register(t16);
 Texture2D paintA:register(t24), paintM:register(t25), paintB:register(t26);
 Texture2D ormA:register(t27), ormM:register(t28), ormB:register(t29);
+Texture2D normalA:register(t37), normalM:register(t38), normalB:register(t39);
+Texture2D aoA:register(t40), aoM:register(t41), aoB:register(t42), handAO:register(t43);
 Texture2D artA:register(t30), artM:register(t31), artB:register(t32);
 TextureCube studioCube:register(t18);
 Texture2D kraft:register(t19);
@@ -188,6 +190,20 @@ float3 palette(float packed){
     uint c=(uint)packed;
     return float3(c>>16,(c>>8)&255,c&255)/255.;
 }
+float3 mappedNormal(Output i,float3 n,float3 sampled,float strength){
+    // Reconstruct the tangent frame from the deformed mesh, including mirrored UVs.
+    float3 dx=ddx(i.local),dy=ddy(i.local);
+    float2 u=ddx(i.paint),w=ddy(i.paint);
+    float det=u.x*w.y-u.y*w.x;
+    float3 t=(dx*w.y-dy*u.y)*sign(det);
+    t-=n*dot(t,n);
+    float3 b=cross(n,t);
+    float handed=sign(dot(b,(dy*u.x-dx*w.x)*sign(det)));
+    float3 detail=sampled*2-1;
+    // Both exporters flip V, so +Y in a Blender normal points against the bitangent.
+    float3 perturb=(detail.x*t-detail.y*handed*b)*rsqrt(max(dot(t,t),1e-30));
+    return normalize(n*max(.08,detail.z)+strength*perturb);
+}
 float4 shade(Output i,int skin,float3 accent,int module){
     int baseIndex=64+module*4;
     float4 dyes=control[baseIndex], options=control[baseIndex+1];
@@ -223,11 +239,30 @@ float4 shade(Output i,int skin,float3 accent,int module){
         float rough=id==147?.20:id==149?.21:id==148?.33:.43;
         bool obsidian=id==145||id==151;
         float3 base=i.color.rgb*i.color.rgb;
+        float occlusion=1,handReflection=1,handSpecular=1;
+        float3 emitted=0;
         if(id==163||id==164){
             metal=.06;rough=.56;
             if(id==164){
                 float3 tex=handMap.Sample(glass,i.paint).rgb;
                 base*=tex*tex;
+            }
+            float4 hand=control[67];
+            int flags=int(hand.x);
+            [branch] if((flags&2)!=0 && hand.y>0){
+                n=mappedNormal(i,n,handNormal.Sample(glass,i.paint).rgb,hand.y);
+                r=reflect(-v,n);
+            }
+            [branch] if((flags&4)!=0){
+                float4 mat=handORM.Sample(glass,i.paint);
+                rough=max(.045,mat.g);
+                if(flags&32){metal=mat.r;handReflection=mat.b;handSpecular=mat.a;}
+                else{occlusion=mat.r;metal=mat.b;}
+            }
+            [branch] if((flags&16)!=0)occlusion=handAO.Sample(glass,i.paint).r;
+            [branch] if((flags&8)!=0){
+                float3 light=handEmission.Sample(glass,i.paint).rgb;
+                emitted=light*light*hand.z;
             }
         }
         if(obsidian){
@@ -247,7 +282,13 @@ float4 shade(Output i,int skin,float3 accent,int module){
         }
         float key=saturate(dot(n,l));
         float3 diffuse=base*(.45+1.45*key)*(1-metal*.76);
-        float3 lit=diffuse+environment*F+float3(.07,.18,.21)*pow(1-saturate(dot(v,n)),4);
+        if((id==163||id==164)&&travel<=0&&metal>.1)
+            environment+=studioCube.SampleLevel(glass,r,rough*4.5).rgb*.65;
+        if((id==163||id==164)&&(int(control[67].x)&32)){
+            float highlight=pow(saturate(dot(n,normalize(l+v))),lerp(128,6,rough));
+            diffuse+=handSpecular*highlight*F*(1-rough)*2;
+        }
+        float3 lit=emitted+(diffuse+environment*F*handReflection)*occlusion+float3(.07,.18,.21)*pow(1-saturate(dot(v,n)),4);
         if(id==148||id==149){
             float spec=pow(saturate(dot(n,normalize(l+v))),36);
             lit+=base*.075+spec*float3(.43,.58,.66);
@@ -463,6 +504,7 @@ float4 shade(Output i,int skin,float3 accent,int module){
         metal=lerp(metal,map.a,.26);
         albedo*=clamp(1+grainValue*1.75,.68,1.36);
     }
+    float reflectionMask=1,specularMask=1;
     [branch] if(skin!=0){
         float dye=plate?dyes.x:trim?dyes.y:m==20||m==21?dyes.w:dyes.z;
         if(dye>=0){float3 c=palette(dye);albedo=c*c;}
@@ -471,8 +513,17 @@ float4 shade(Output i,int skin,float3 accent,int module){
             albedo=c*c*(dye<0?float3(1,1,1):albedo);
         }
         [branch] if(flags&2){
-            float3 orm=module==0?ormA.Sample(glass,i.paint).rgb:module==1?ormM.Sample(glass,i.paint).rgb:ormB.Sample(glass,i.paint).rgb;
-            shadow*=orm.r;rough=max(.12,orm.g);metal=orm.b;
+            float4 mat=module==0?ormA.Sample(glass,i.paint):module==1?ormM.Sample(glass,i.paint):ormB.Sample(glass,i.paint);
+            rough=max(.12,mat.g);
+            if(flags&32){metal=mat.r;reflectionMask=mat.b;specularMask=mat.a;}
+            else{metal=mat.b;if((flags&16)==0)shadow*=mat.r;}
+        }
+        [branch] if(flags&8){
+            float3 detail=module==0?normalA.Sample(glass,i.paint).rgb:module==1?normalM.Sample(glass,i.paint).rgb:normalB.Sample(glass,i.paint).rgb;
+            n=mappedNormal(i,normalize(i.norm),detail,1);
+        }
+        [branch] if(flags&16){
+            shadow*=module==0?aoA.Sample(glass,i.paint).r:module==1?aoM.Sample(glass,i.paint).r:aoB.Sample(glass,i.paint).r;
         }
     }
     float nl=saturate(dot(n,l)),nv=max(.01,saturate(dot(n,v))),nh=saturate(dot(n,h));
@@ -494,8 +545,8 @@ float4 shade(Output i,int skin,float3 accent,int module){
     }
     [branch] if(travel<=0&&metal>.48&&m!=5)
         environment+=studioCube.SampleLevel(glass,r,rough*4.5).rgb*.83;
-    float3 lit=((1-F)*(1-metal)*albedo*.31831+F*D*G)*nl*3.4*float3(1,.93,.82)*shadow;
-    lit+=(albedo*.21*(1-metal)+environment*f0)*(.32+.68*shadow);
+    float3 lit=((1-F)*(1-metal)*albedo*.31831+F*D*G*specularMask)*nl*3.4*float3(1,.93,.82)*shadow;
+    lit+=(albedo*.21*(1-metal)+environment*f0*reflectionMask)*(.32+.68*shadow);
     // A narrow satin lip, with twenty-four countersunk circular pockets.
     if(m==22&&travel<=0&&p.z>.002&&p.z<.021&&abs(p.x)<.135){
         lit+=float3(.032,.056,.095)*pow(saturate(dot(n,normalize(float3(-.7,-.6,.15)))),8);
@@ -604,7 +655,7 @@ float4 shade(Output i,int skin,float3 accent,int module){
         float3 bounce=lerp(float3(.1,.19,.58),float3(.56,.038,.32),saturate(.5+p.x+p.y));
         float strength=m==5?.048:m==20?.115:m==6?.013:m==16?.018:.035;
         if(skin!=1&&skin!=3&&skin!=6&&skin!=7)lit*=float3(.72,.61,.82);
-        lit+=(tint+bounce*.23)*(strength+f0*(.72-rough)*.48)*(.22+.78*shadow);
+        lit+=reflectionMask*(tint+bounce*.23)*(strength+f0*(.72-rough)*.48)*(.22+.78*shadow);
     }
     [branch] if(control[58].z>0&&p.z>-.005&&p.z<.054){
         // Keep backlit pads, cap faces and their legends readable. The
@@ -618,7 +669,7 @@ float4 shade(Output i,int skin,float3 accent,int module){
             float dist=clamp(abs(p.z-.009),.005,.019);
             float3 rayHit=float3(p.xy+r.xy*dist/(.48+abs(r.z)),.008);
             float3 bounce=spill(rayHit);
-            lit+=lerp(bounce,localLight,rough)*(.12+.41*(1-nv))*(1-rough)*metal;
+            lit+=reflectionMask*lerp(bounce,localLight,rough)*(.12+.41*(1-nv))*(1-rough)*metal;
         }
     }
     float3 color=sqrt(saturate(lit/(1+lit*.55)));
@@ -859,9 +910,10 @@ API HRESULT Start(unsigned n,unsigned aa,unsigned filter,ID3D11Texture2D** outpu
 static ComPtr<ID3D11Texture2D> playerMaps[5];
 static ComPtr<ID3D11ShaderResourceView> playerViews[5];
 API void ClearSkinMap(int slot){
-    if(slot>=24&&slot<=33){ID3D11ShaderResourceView* empty=nullptr;ctx->PSSetShaderResources(slot,1,&empty);}
+    if(slot>=24&&slot<=43){ID3D11ShaderResourceView* empty=nullptr;ctx->PSSetShaderResources(slot,1,&empty);}
 }
 API HRESULT Wood(const void* bits,UINT width,UINT height,UINT stride,UINT slot){
+    if(width>2048||height>2048)return E_INVALIDARG;
     D3D11_TEXTURE2D_DESC d={width,height,0,1,DXGI_FORMAT_B8G8R8A8_UNORM,{1,0},D3D11_USAGE_DEFAULT,
         D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_RENDER_TARGET,0,D3D11_RESOURCE_MISC_GENERATE_MIPS};
     ComPtr<ID3D11Texture2D> tex;
@@ -878,7 +930,7 @@ API HRESULT Wood(const void* bits,UINT width,UINT height,UINT stride,UINT slot){
         ctx->GenerateMips(view.Get());ctx->PSSetShaderResources(slot,1,view.GetAddressOf());
         return S_OK;
     }
-    if(slot!=0&&slot<13){
+    if((slot!=0&&slot<13)||(slot>=40&&slot<=43)){
         red.resize(width*height);
         for(UINT y=0;y<height;y++)for(UINT x=0;x<width;x++)
             red[y*width+x]=static_cast<const unsigned char*>(bits)[y*stride+x*4+2];

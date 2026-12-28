@@ -321,6 +321,7 @@ Deck2.NUDGE = Off</pre>
 </ol><aside>If you cannot reach the panel, run <b>Low Graphics.cmd</b> from the build folder. It requests 1K at 30 FPS with reduced detail, no shadows and no AA. The equivalent flag is <code>--safe</code>. Then choose a preset to keep.</aside>
 </article>
 <article id="skins"><small>Customization &nbsp; / &nbsp; 19</small><h1 tabindex="-1">Module skins</h1><p class="lead">In Graphics → Skins choose Deck A, Mixer, Deck B or All modules first. Then choose a finish. Your wood slab and rails remain shared.</p>
+<p>Choose <strong>Refresh</strong> here after you install, edit or remove a module skin. Selections follow folder names. Removing a selected finish returns that module to Studio. Deck A and B list deck-compatible finishes, Mixer lists mixer finishes and All modules shows only finishes with both sets.</p>
 <figure><a href="images/Skins.webp"><img src="images/Skins.webp" loading="lazy" alt="The top row shows the current assignments. Use All modules → Studio to return to the default look."></a><figcaption>The top row shows the current assignments. Use All modules → Studio to return to the default look.</figcaption></figure>
 <p><a href="#paint">Make your own skin in Substance 3D Painter →</a></p>
 <h2>Try a finish</h2>
@@ -348,7 +349,7 @@ Deck2.NUDGE = Off</pre>
       Deck_ORM.png
       Mixer_BaseColor.png
       Mixer_ORM.png</pre>
-<p>For a quick test, change <code>led</code> to <code>#50E5FF</code>. Save as UTF-8, restart the overlay, then choose <strong>Graphics → Skins → Deck A → Midnight</strong>. The transport rings should turn cyan. The arrows above the grid appear when you have more than twelve choices.</p>
+<p>For a quick test, change <code>led</code> to <code>#50E5FF</code>. Save as UTF-8, then choose <strong>Graphics → Skins → Refresh → Deck A → Midnight</strong>. The transport rings should turn cyan. The arrows above the grid appear when you have more than twelve choices.</p>
 <h2>2. Paint either copy</h2>
 <p>Open <a href="https://github.com/Rycia/OVR-Deck/raw/refs/heads/main/Source/SkinPresets/OVR%20Deck.spp"><strong>OVR Deck.spp</strong></a> from <code>Presets/Skins</code> beside the executable. Choose <strong>File → Save As</strong> to keep the original available for your next design.</p>
 <p>If Painter asks you to locate the source mesh, select <a href="https://github.com/Rycia/OVR-Deck/raw/refs/heads/main/Source/SkinPresets/OVR%20Deck%20Substance.fbx"><strong>OVR Deck Substance.fbx</strong></a> in the same folder. You can also use this FBX to start a fresh project in an older version of Painter. Keep the original UVs and turn off automatic unwrapping. To use the teal example, import each BaseColor PNG as a texture and assign it to a fill layer in its matching set.</p>
@@ -361,12 +362,15 @@ Deck2.NUDGE = Off</pre>
 <p>Under <a href="https://experienceleague.adobe.com/en/docs/substance-3d-painter/using/baking/mesh-map-settings">Ambient Occlusion</a>, enable <strong>Relative to bounding box</strong> and start with <strong>Max occluder distance</strong> at <strong>0.05</strong>. Leave Ground plane off. Import the Deck and Mixer AO maps into your painting project. Check the rear mounting points before exporting ORM.</p>
 <p>For fully isolated pieces, export just the two loose objects named Deck and Mixer instead. Keep the combined project for painting and checking placement.</p>
 <h2>3. Export textures</h2>
-<p>In File → Export Textures, select both sets and choose your new <code>Textures</code> folder. Export 8-bit RGB PNGs. Start at 2048 × 2048 with a few pixels of dilation. For a first pass, export only the base colors and keep the included ORM files.</p>
+<p>In File → Export Textures, select the sets your skin supports and choose your new <code>Textures</code> folder. Export 8-bit RGB PNGs. Start at 2048 × 2048 with a few pixels of dilation. For a first pass, export only the base colors and keep the included ORM files.</p>
 <div class="overflow"><table><thead><tr><th>Output name</th><th>Painter channels</th></tr></thead><tbody>
 <tr><td><code>$textureSet_BaseColor</code></td><td>Base Color RGB in sRGB, without lighting or baked lettering.</td></tr>
-<tr><td><code>$textureSet_ORM</code></td><td>Raw linear data. Red carries ambient occlusion (white when unused), green roughness (white is matte), blue metallic (white is metal). Remove the orm property in both sets to keep the renderer’s material response.</td></tr>
-<tr><td><code>Preview.png</code></td><td>Square dashboard image. Try 224 × 224. Maximum 1024 on each side.</td></tr></tbody></table></div>
-<p>Texture limits are 4096 pixels per side and 80 MiB per PNG. A pair of 4K maps uses about 171 MiB of GPU memory per module including mipmaps. Choose 1K or 2K for smaller headsets or tight memory budgets. Normal and emissive image inputs are not supported in this format.</p>
+<tr><td><code>$textureSet_ORM</code></td><td>Raw linear data. Red carries ambient occlusion (white when unused), green roughness (white is matte), blue metallic (white is metal). Use this layout when your source already packs AO with roughness and metallic.</td></tr>
+<tr><td><code>Preview.png</code></td><td>Square dashboard image. Try 224 × 224. Larger thumbnails are scaled down.</td></tr></tbody></table></div>
+<h3>Exporting a packed material</h3>
+<p>In Painter, create an RGBA output named <code>$textureSet_Packed</code>. Drag Metallic into R and Roughness into G as grayscale values. Put a reflection mask in B and a specular mask in A. White allows full strength and black suppresses that effect. Use white for unused masks. Export raw linear data and preserve the RGB values where alpha is zero. A smoothness map needs inversion before it goes in G.</p>
+<p>Choose <code>packed</code> or <code>orm</code> per material. Use <code>normal</code> for a tangent-space Normal OpenGL (+Y) PNG and <code>ao</code> for grayscale baked ambient occlusion. AO uses red, with white for unoccluded areas. A separate AO map takes priority over ORM red. These conventions also apply to <a href="#hand-skins">hand skins</a>.</p>
+<p>OVR Deck scales larger textures to 2048 pixels on the longest side during loading and keeps the aspect ratio. For example, 4096 × 2048 becomes 2048 × 1024. Original files stay unchanged. A square 2K RGBA map uses about 21.3 MiB with mipmaps. Export at 2K or below to reduce loading time and temporary memory. Input PNGs are limited to 320 MiB, 32,767 pixels per side and 268,435,456 pixels total.</p>
 <h2>4. Set the colors and paths</h2>
 <p>Here is a complete <code>Midnight.json</code>. All image paths start at this JSON file’s folder and point directly inside <code>Textures</code>. Keep the key names and case. Use a short name (32 characters maximum) and description (96 maximum). The dashboard truncates long text.</p>
 <pre>{
@@ -401,11 +405,22 @@ Deck2.NUDGE = Off</pre>
   }
 }
 </pre>
+<h3>Limit a finish to one module type</h3>
+<p>The keys inside <code>textures</code> determine where the finish appears. For a deck-only version, replace the entire textures object above with the following. Use <code>Mixer</code> instead of <code>Deck</code> with the mixer UVs for a mixer-only finish. Leave out the unused key entirely. An empty object still declares support and Paint requires a base color for every declared target.</p>
+<pre>{
+  "Deck": {
+    "baseColor": "Textures/Deck_BaseColor.png",
+    "packed": "Textures/Deck_Packed.png",
+    "normal": "Textures/Deck_Normal.png",
+    "ao": "Textures/Deck_AO.png"
+  }
+}</pre>
+<p>Choose <strong>Graphics → Skins → Refresh</strong>. Check Deck A and Deck B for this example. It should be absent from Mixer and All modules. Changing the supported targets resets any incompatible assignments to Studio.</p>
 <p><strong>Paint</strong> uses your module UVs. The optional panel, trim, controls and jog colors multiply the base image. White preserves the paint. The led color sets accent lights, labels sets print, and pads runs from hot cue 1 to 4. Use six-digit hex colors. A loaded track can cover the center of the jog, so keep important art on the outer band.</p>
 <p>Specialty finishes select a built-in material treatment by name. Their <code>decals</code> entry, when present, uses a 336 × 792 transparent PNG with the panel in the top 456 rows and the platter in the bottom 336. Keep it when copying that treatment. Use the Paint starter for full-surface art.</p>
 <h2>5. Test and share</h2>
 <figure><a href="images/Skins.webp"><img src="images/Skins.webp" loading="lazy" alt="Dashboard skin selector with Deck A, Mixer, Deck B and All modules"></a><figcaption>Choose the target first. Check buttons, moving faders and the jog in both high and low deck detail.</figcaption></figure>
-<p>Restart after editing. Share only <code>Midnight</code> with its JSON and textures. Use artwork you have permission to redistribute. To keep custom folders across numbered builds, put them in <code>Presets/Skins</code> beside the top-level Build folder. The copy beside the executable wins when names match. Keep the folder name stable to preserve assignments.</p>
+<p>Choose <strong>Refresh</strong> after editing. The active finish reloads even if its folder name is unchanged. Share only <code>Midnight</code> with its JSON and textures. Use artwork you have permission to redistribute. To keep custom folders across numbered builds, put them in <code>Presets/Skins</code> beside the top-level Build folder. The copy beside the executable wins when names match. Keep the folder name stable to preserve assignments.</p>
 <p><strong>Seeing Studio?</strong> Check Logs for the failing file. Match the folder and JSON names, check PNGs and remove unknown fields, links, absolute paths and nested paths. Invalid manifests are skipped. A texture decode failure restores Studio on the affected module. The Studio folder is informational. Its settings cannot override the built-in fallback.</p>
 </article>
 <article id="hand-skins"><small>Customization &nbsp; / &nbsp; 21</small><h1 tabindex="-1">Hand skins &amp; FBX</h1>
@@ -433,10 +448,32 @@ Deck2.NUDGE = Off</pre>
   "mesh": "Cloud.ovrh",
   "color": "#BCE4FF"
 }</pre>
-<p>Use up to 32 characters for name and 76 for description. To paint the pair, add a comma after the color value and a line with <code>"texture": "Cloud.png"</code>. Use an opaque PNG up to 2048 × 2048 and set color to #FFFFFF for the original hues.</p>
+<p>Use up to 32 characters for name and 76 for description. To paint the pair, add a comma after the color value and a line with <code>"texture": "Cloud.png"</code>. Use an opaque color PNG and set color to #FFFFFF for the original hues. The loader scales images larger than 2048 pixels on either side to fit while preserving aspect ratio.</p>
+<h2>Surface detail and pulsing light</h2>
+<p>Use the same active UVs for all maps. Save the PNGs beside Cloud.json. This example uses a four-second light cycle. Remove any optional map entries you do not supply.</p>
+<pre>{
+  "version": 1,
+  "name": "Cloud",
+  "description": "Brushed metal with blue seams",
+  "mesh": "Cloud.ovrh",
+  "color": "#FFFFFF",
+  "texture": "Cloud.png",
+  "normal": "Normal.png",
+  "normalStrength": 1,
+  "packed": "Packed.png",
+  "ao": "AO.png",
+  "emissive": "Seams.png",
+  "emissionStrength": 1.2,
+  "pulseHz": 0.25,
+  "pulseDepth": 0.6
+}</pre>
+<ul><li><b>Normal</b> uses tangent-space OpenGL (+Y). Strength ranges from 0 to 2, default 1. Use raw linear data for normal, packed and AO maps.</li>
+<li><b>Packed</b> uses red for metallic, green for roughness, blue for reflections and alpha for specular highlights. White in either mask allows full strength. A separate grayscale AO uses red with white for visible areas. For a conventional ORM map, replace packed with <code>"orm": "ORM.png"</code>. See <a href="#paint">Painter export instructions</a>.</li>
+<li><b>Emissive</b> is a color map. Black stays dark. Strength ranges from 0 to 4, default 1. Light is visible on the mesh and does not cast a new light onto the deck.</li>
+<li><b>Pulse</b> varies the light smoothly. Set pulseHz from 0 to 2 cycles per second, default 0 for steady light. Depth ranges from 0 to 1, default 0.5. A depth of 0.6 fades to 40% and back. Set either control to zero to stop pulsing.</li></ul>
 <h2>Install, test and share</h2>
-<p>Restart OVR Deck, choose Cloud and check both hands open, curled and pointing. Toggle Detailed hands to check both versions. For future builds put Cloud in <code>Presets/Hands</code> alongside Build. A folder beside the executable wins if the same name exists twice.</p>
-<p>Share the folder with its JSON, OVRH and optional PNG. Players need no scripts or Blender. If the pair is absent check the folder name and Logs. A damaged mesh or texture falls back to Skeleton, then Facet if Skeleton is unavailable.</p>
+<p>Use <strong>Hands → Skins → Refresh</strong> after adding, editing or removing folders. The active pair reloads in the preview. Removing it selects Skeleton, with Facet as the backup. Choose Cloud and check both hands open, curled and pointing. Toggle Detailed hands to check both versions. For future builds put Cloud in <code>Presets/Hands</code> alongside Build. A folder beside the executable wins if the same name exists twice.</p>
+<p>Share the folder with its JSON, OVRH and all referenced PNGs. Players need no scripts or Blender. If the pair is absent check the folder name and Logs. A damaged mesh or texture falls back to Skeleton, then Facet if Skeleton is unavailable.</p>
 <p>Skeleton and its previews adapt <a href="https://github.com/Kevin-Mattheus-Moerman/BodyParts3D">BodyParts3D</a> © 2008 The Database Center for Life Science. The bones were mirrored, fitted, simplified, UV mapped and weighted. When sharing a derivative of this anatomy, include Skeleton/License.txt, credit your changes and retain <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p>
 </article>
 <article id="files"><small>Reference &nbsp; / &nbsp; 22</small><h1 tabindex="-1">Configuration files</h1><p class="lead">Keep the numbered app folders together under Build. Shared preferences and MIDI presets live two levels above the executable. Close OVR Deck before backing them up.</p>

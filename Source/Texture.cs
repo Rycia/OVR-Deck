@@ -119,9 +119,7 @@ partial class Deck {
             IntPtr handle;
             Marshal.ThrowExceptionForHR(Start(n,aa,filter,out handle));
             for(int i=0;i<3;i++)using(var b=i==2?Stereo.LabelMap():new System.Drawing.Bitmap(FileAt((System.IO.Directory.Exists(FileAt("Assets"))?@"Assets\Table\":"")+(i==0?"WoodDiffuse.jpg":"WoodRough.jpg")))){
-                var bits=b.LockBits(new System.Drawing.Rectangle(0,0,b.Width,b.Height),System.Drawing.Imaging.ImageLockMode.ReadOnly,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-                try { Marshal.ThrowExceptionForHR(Wood(bits.Scan0,b.Width,b.Height,bits.Stride,i)); }
-                finally { b.UnlockBits(bits); }
+                UploadMap(b,i);
             }
             // Shared mip chains for both players and the mixer. BGRA8, no per-frame uploads.
             string root=System.IO.Directory.Exists(FileAt("Assets"))?@"Assets\Materials\":"";
@@ -142,10 +140,19 @@ partial class Deck {
             texture=new Texture_t{handle=handle,eType=ETextureType.DirectX,eColorSpace=EColorSpace.Gamma};
         }
         public static void UploadMap(System.Drawing.Bitmap b,int slot){
+            int longest=Math.Max(b.Width,b.Height);
+            if(longest>2048){
+                using(var scaled=new System.Drawing.Bitmap(b,Math.Max(1,b.Width*2048/longest),Math.Max(1,b.Height*2048/longest)))
+                    UploadMap(scaled,slot);
+                return;
+            }
             var bits=b.LockBits(new System.Drawing.Rectangle(0,0,b.Width,b.Height),System.Drawing.Imaging.ImageLockMode.ReadOnly,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             try{Marshal.ThrowExceptionForHR(Wood(bits.Scan0,b.Width,b.Height,bits.Stride,slot));}
             finally{b.UnlockBits(bits);}
         }
+        int handRevision,moduleRevision;
+        public double? fixtureTime;
+        static readonly System.Diagnostics.Stopwatch handClock=System.Diagnostics.Stopwatch.StartNew();
         public void Render(Vertex[] button,int count,Rig[] rigs,Frame[] frames,int[] ends,int mask,int[] rects,int lod) {
             if(count!=0){
                 booth.Animate();
@@ -156,7 +163,14 @@ partial class Deck {
                     booth.anim[58]=new Vector4(PlayerA.Meter(),PlayerB.Meter(),0,0);
                 }
             }
+            if(handRevision!=handGeneration){appliedHand=-1;handRevision=handGeneration;}
+            if(moduleRevision!=moduleGeneration){
+                for(int j=0;j<applied.Length;j++)applied[j]=-1;
+                moduleRevision=moduleGeneration;
+            }
             if(appliedHand!=settings.handSkin)BindHands(settings.handSkin);
+            // The fourth vector of the first module block is reserved for hands.
+            booth.anim[67]=handStyles[appliedHand].Material(fixtureTime??handClock.Elapsed.TotalSeconds);
             ApplyFinish(0,settings.skinA);ApplyFinish(1,settings.skinMixer);ApplyFinish(2,settings.skinB);
             booth.anim[58].Z=count!=0&&(mask&7)!=0?GlowMode():0;
             Marshal.ThrowExceptionForHR(Draw(loaded?null:button,count,

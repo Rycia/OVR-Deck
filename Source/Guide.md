@@ -37,13 +37,15 @@ In the SteamVR dashboard open **Graphics → Skins**, choose **Deck A**, **Mixer
 
 Noir and Edge also convert the module's display and album art to monochrome. All skins retain numbered hot cues. Album artwork replaces the center label when available. Catscratch takes inspiration from [SUCK UK's Cat Scratch Turntable](https://www.suck.uk.com/products/catscratch/?category=music). The decal masks are adapted from [Game-icons.net](https://game-icons.net/) by Lorc, Delapouite and Sbed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). See Credits.txt for individual authors and modifications.
 
+Choose **Refresh** in Graphics → Skins after adding, editing or removing a folder. OVR Deck reloads the active maps and thumbnails. Each entry in `textures` defines a supported module. Keep only Deck for Deck A and B, only Mixer for the mixer, or both to include All modules. Omit unused entries entirely. Missing assignments revert to Studio.
+
 ### Paint a skin
 
 1. Open Presets/Skins beside OVR Deck.exe. Copy Preset to a folder named Midnight. Rename Preset.json to Midnight.json, set name to Midnight and edit description. Keep the Textures folder. Studio is built in and ignores file edits.
 2. Open **Presets/Skins/OVR Deck.spp** and use Save As to make your working copy. If Painter asks for the mesh or you prefer a fresh project, select **Presets/Skins/OVR Deck Substance.fbx**. Keep the original UVs and the Deck and Mixer texture sets. The exploded and assembled copies share UVs. To bake ambient occlusion, export only Deck Body, Deck Screen, Mixer Body and Mixer Screen from the FBX to a temporary mesh. Keep the raised screens and bake on that mesh in a separate project. See the [illustrated skin tutorial](https://rycia.github.io/OVR-Deck/#paint).
-3. Export 8-bit PNGs to Midnight/Textures. Use Deck_BaseColor.png and Mixer_BaseColor.png for sRGB color. Pack ambient occlusion, roughness and metallic into red, green and blue respectively in Deck_ORM.png and Mixer_ORM.png as linear data. Keep the example maps or remove the orm entries if unused. Use white for full occlusion visibility. 2048 square is a good starting point, 4096 per side is the maximum.
+3. Export 8-bit PNGs to Midnight/Textures. Use Deck_BaseColor.png and Mixer_BaseColor.png for sRGB color. Pack ambient occlusion, roughness and metallic into red, green and blue respectively in Deck_ORM.png and Mixer_ORM.png as linear data. Keep the example maps or remove the orm entries if unused. Use white for full occlusion visibility. The loader fits oversized textures inside 2048 × 2048 without stretching or rewriting the originals.
 4. Edit colors in #RRGGBB. White panel, trim, controls and jog leave the base color unchanged. Set led, labels and the four pads independently. Keep live screens, meter lights and control lettering clear. Replace Preview.png with a square thumbnail up to 1024 pixels.
-5. Restart, open Graphics → Skins and try Midnight on Deck A. Compare with Studio on Deck B. Share only the Midnight folder. Missing or invalid skins fall back to Studio. Check Logs for the file and reason. See the manual chapter Make a skin for the full JSON example.
+5. Open Graphics → Skins → Refresh and try Midnight on Deck A. Compare with Studio on Deck B. Share only the Midnight folder. Missing or invalid skins fall back to Studio. Check Logs for the file and reason. See the manual chapter Make a skin for the full JSON example.
 
 
 ## Studio hardware
@@ -213,6 +215,12 @@ Bring both palms to the straight sections of the handles on the outside edges of
 
 SteamVR seated and standing reset events, universe changes and completed room setup restore the default placement. Returning the raw tracking origin to its launch position and orientation after a space drag also triggers a reset. If your runtime keeps a reset private, use **Deck → Recenter deck**.
 
+## Materials for modules and hands
+
+Use `packed` for linear RGBA material data. Red is metallic, green is roughness, blue masks environmental reflections and alpha masks specular highlights. White in either mask allows full strength. Preserve RGB at zero alpha. Alternatively use `orm` with AO in red, roughness in green and metallic in blue. Choose one layout per material.
+
+Use `normal` for an OpenGL (+Y) tangent-space normal and `ao` for grayscale ambient occlusion. AO reads red, white is unoccluded and a separate map overrides ORM red. Place each map reference inside its Deck or Mixer object with a Textures/ prefix, or at the top level of a hand JSON next to its mesh. All maps are PNG. Larger inputs scale to 2K on load.
+
 ## Hand skins and calibration
 
 Open **Hands → Skins** to switch both hands. Skeleton is the default. Facet remains available if the Skeleton assets are missing or broken. Each pair uses the same tracking and calibration. A long nail or glove can hide the gold contact point without moving the touch target.
@@ -228,7 +236,9 @@ blender -b --factory-startup --python-exit-code 1 -P ExportHands.py -- Cloud/Clo
 ```
 
 4. The exporter validates the rig and writes Cloud.ovrh with full and reduced geometry. Copy Skeleton/Skeleton.json into Cloud as Cloud.json. Set name to Cloud, mesh to Cloud.ovrh and edit description and color. Optionally add `"texture": "Cloud.png"` with an opaque PNG up to 2048 × 2048 beside the JSON. White (#FFFFFF) preserves the texture colors.
-5. Restart and select Cloud. Check both hands open and curled. For sharing, distribute the folder with JSON, OVRH and optional PNG. Blender is only needed for authoring. For use across builds place the folder in Presets/Hands alongside Build. The copy beside the executable wins on duplicate folder names. Check Logs for rejected files.
+5. Choose **Hands → Skins → Refresh** after adding, changing or removing a pair. Select Cloud. Check both hands open and curled. For sharing, distribute the folder with JSON, OVRH and all referenced PNGs. Blender is only needed for authoring. For use across builds place the folder in Presets/Hands alongside Build. The copy beside the executable wins on duplicate folder names. Check Logs for rejected files.
+
+Use `emissive` for a hand RGB light map. Black stays dark. Set `emissionStrength` from 0 to 4, `pulseHz` from 0 to 2 cycles per second and `pulseDepth` from 0 to 1. For example, 0.25 Hz and depth 0.6 fade from full to 40% and back every four seconds. Set pulseHz to 0 for steady light. Use `normalStrength` from 0 to 2 to adjust surface detail.
 
 The [illustrated tutorial](https://rycia.github.io/OVR-Deck/#hand-skins) includes a JSON example. Adapted Skeleton anatomy is from BodyParts3D © 2008 The Database Center for Life Science, CC BY-SA 2.1 Japan. Include Presets/Hands/Skeleton/License.txt and credit changes when sharing derivatives under that license.
 

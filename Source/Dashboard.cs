@@ -74,7 +74,7 @@ partial class Deck {
                         glow=Choice(a,33,1,Choice(a,21,2,1)==0?0:1),pointer=Choice(a,27,2,2),mesh=Choice(a,28,1,1),anchor=Choice(a,29,1,0),rotateText=Choice(a,30,1,1),resetDelayMs=Choice(a,31,1000,250),jogGain=Choice(a,32,6,3),focus=Choice(a,16,1,1),
                         memory=Choice(a,17,4,0),cap=Choice(a,18,6,0),filter=Choice(a,19,2,0),
                         detail=Choice(a,20,1,1),reflections=Choice(a,21,2,1),nearOnly=Choice(a,22,1,0),shiftX=Angle(a,23),shiftY=Angle(a,24),shiftZ=Angle(a,25),
-                        handSkin=HandIndex(a),skinA=SkinIndex(a,34),skinMixer=SkinIndex(a,35),skinB=SkinIndex(a,36)};
+                        handSkin=HandIndex(a),skinA=SkinIndex(a,34),skinMixer=SkinIndex(a,35,1),skinB=SkinIndex(a,36,2)};
             }
         }catch(Exception ex){Console.WriteLine(ex.Message);}
         return new Options();
@@ -150,6 +150,8 @@ partial class Deck {
         bool result=reposition;reposition=false;return result;
     }
     static void Click(int id){
+        bool refreshed=id==189||id==406;
+        if(refreshed)RefreshPresets(id==189);
         if(id==186){handPage=2;handPageStart=draft.handSkin/6*6;return;}
         if(id==187||id==188){
             int total=(handStyles.Count+5)/6;
@@ -159,11 +161,12 @@ partial class Deck {
         if(selectedHand)draft.handSkin=id-1000000;
         if(id==185){graphicsPage=3;return;}
         if(id==404||id==405){
-            int pages=(skins.Count+PageSize-1)/PageSize;
+            int pages=SkinPages();
             skinPage=(skinPage+pages+(id==404?-1:1))%pages;return;
         }
-        if(id>=400&&id<=403){skinTarget=id-400;return;}
+        if(id>=400&&id<=403){skinTarget=id-400;skinPage=0;return;}
         if(id>=410&&id<410+skins.Count){
+            if(!skins[id-410].Supports(skinTarget))return;
             if(skinTarget==0||skinTarget==3)draft.skinA=id-410;
             if(skinTarget==1||skinTarget==3)draft.skinMixer=id-410;
             if(skinTarget==2||skinTarget==3)draft.skinB=id-410;
@@ -215,7 +218,7 @@ partial class Deck {
         if(id==197||id==198)draft.mesh=id-197;
         if(id==96){draft.cap=1;draft.filter=0;draft.glow=draft.detail=draft.reflections=draft.mesh=0;draft.resolution=1024;draft.aa=1;draft.shadows=0;draft.adaptive=0;}
         if(id==97)draft.focus=1-draft.focus;
-        if(selectedHand||(id>=410&&id<410+skins.Count)||(id>=190&&id<=198)||(id>=200&&id<=210)||(id>=170&&id<=175)||(id>=140&&id<=167)||(id>=80&&id<=97)||(id>=60 && id<=66)||(id>=10 && id<=40)||id==45||(id>=50 && id<=53)){
+        if(refreshed||selectedHand||(id>=410&&id<410+skins.Count)||(id>=190&&id<=198)||(id>=200&&id<=210)||(id>=170&&id<=175)||(id>=140&&id<=167)||(id>=80&&id<=97)||(id>=60 && id<=66)||(id>=10 && id<=40)||id==45||(id>=50 && id<=53)){
             bool graphics=id>=140&&id<=164||draft.resolution!=settings.resolution||draft.aa!=settings.aa||draft.adaptive!=settings.adaptive||draft.shadows!=settings.shadows;
             reposition=reposition||draft.forward!=settings.forward||draft.height!=settings.height;
             settings=draft.Copy();forceGestures=settings.gestures==1;status="";
@@ -343,10 +346,14 @@ partial class Deck {
         using(var b=Paint())if(graphicsPage!=3||Hit(180,390)!=410)throw new Exception("Skin page");
         Click(403);
         for(int k=0;k<skins.Count;k++){
+            if(!skins[k].Supports(3))continue;
             Click(410+k);var all=LoadSettings();
             if(all.skinA!=k||all.skinMixer!=k||all.skinB!=k)throw new Exception("Skin preset");
         }
         Click(400);Click(410+Math.Min(3,skins.Count-1));Click(401);Click(410+Math.Min(5,skins.Count-1));Click(402);Click(410+Math.Min(7,skins.Count-1));
+        string selectedModules=draft.ToString();
+        Click(Hit(910,148));
+        if(moduleGeneration==0||draft.ToString()!=selectedModules)throw new Exception("Module refresh");
         var savedSkins=LoadSettings();
         if(savedSkins.skinA!=Math.Min(3,Deck.skins.Count-1)||savedSkins.skinMixer!=Math.Min(5,Deck.skins.Count-1)||savedSkins.skinB!=Math.Min(7,Deck.skins.Count-1))throw new Exception("Independent skins");
         using(var b=Paint())b.Save(FileAt("Skins.png"),ImageFormat.Png);
@@ -376,7 +383,8 @@ partial class Deck {
         }
         for(int h=handStyles.Count-1;h>=0;h--){
             Click(1000000+h);
-            if(LoadSettings().handSkin!=h)throw new Exception("Hand skin persistence");
+            Click(Hit(900,236));
+            if(handGeneration==0||LoadSettings().handSkin!=h)throw new Exception("Hand skin persistence");
         }
         Click(Hit(400,155));
         if(!PreviewActive(true,true))throw new Exception("Position preview");

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Numerics;
 using System.Linq;
 using System.Drawing;
 using System.Collections.Generic;
@@ -8,7 +9,24 @@ using System.Web.Script.Serialization;
 
 partial class Deck {
     sealed class HandStyle {
-        public string name,description,mesh,texture;
+        public string name,description,mesh;
+        public static readonly string[] channels={"texture","normal","orm","emissive","ao"};
+        public string[] maps=new string[channels.Length];
+        public float normalStrength,emissionStrength,pulseHz,pulseDepth;
+        public int flags;
+        static float Number(Dictionary<string,object> map,string key,float fallback,float max){
+            object value;
+            if(!map.TryGetValue(key,out value))return fallback;
+            if(value is int||value is decimal||value is double){
+                float f=Convert.ToSingle(value);
+                if(f>=0&&f<=max)return f;
+            }
+            throw new InvalidDataException("Invalid hand parameter "+key);
+        }
+        public Vector4 Material(double seconds){
+            double wave=(flags&8)==0||pulseHz==0?1:1-.5*pulseDepth*(1-Math.Cos(2*Math.PI*pulseHz*seconds));
+            return new Vector4(flags,normalStrength,emissionStrength*(float)wave,0);
+        }
         public int id,color;
         public static HandStyle Read(string folder){
             string key=Path.GetFileName(folder);
@@ -18,7 +36,7 @@ partial class Deck {
                 (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0||new FileInfo(path).Length>8192)
                 throw new InvalidDataException("Invalid hand folder or manifest");
             var map=new JavaScriptSerializer{MaxJsonLength=8192,RecursionLimit=5}.DeserializeObject(File.ReadAllText(path)) as Dictionary<string,object>;
-            if(map==null||!Object.Equals(map["version"],1)||map.Keys.Except(new[]{"version","name","description","mesh","color","texture"}).Any())
+            if(map==null||!Object.Equals(map["version"],1)||map.Keys.Except(new[]{"version","name","description","mesh","color","packed","normalStrength","emissionStrength","pulseHz","pulseDepth"}.Concat(channels)).Any())
                 throw new InvalidDataException("Expected hand preset version 1");
             skin.name=(string)map["name"];skin.description=(string)map["description"];
             if(String.IsNullOrWhiteSpace(skin.name)||skin.name.Length>32||skin.description.Length>76||
@@ -35,7 +53,18 @@ partial class Deck {
                 return asset;
             };
             skin.mesh=local("mesh",".ovrh");
-            if(map.ContainsKey("texture"))skin.texture=local("texture",".png");
+            for(int j=0;j<channels.Length;j++)if(map.ContainsKey(channels[j])){
+                skin.maps[j]=local(channels[j],".png");
+                skin.flags|=1<<j;
+            }
+            if(map.ContainsKey("packed")){
+                if(map.ContainsKey("orm"))throw new InvalidDataException("Choose packed or orm");
+                skin.maps[2]=local("packed",".png");skin.flags|=4|32;
+            }
+            skin.normalStrength=Number(map,"normalStrength",1,2);
+            skin.emissionStrength=Number(map,"emissionStrength",1,4);
+            skin.pulseHz=Number(map,"pulseHz",0,2);
+            skin.pulseDepth=Number(map,"pulseDepth",.5f,1);
             uint hash=2166136261;
             foreach(char c in key.ToUpperInvariant())hash=unchecked((hash^c)*16777619);
             skin.id=(int)(hash&0x3fffffff)+2;
@@ -44,7 +73,10 @@ partial class Deck {
     }
     static readonly List<HandStyle> handStyles=new List<HandStyle>();
     static int handPageStart;
+    static bool offlineHands;
     static void DiscoverHands(bool offline){
+        offlineHands=offline;
+        handStyles.Clear();
         handStyles.Add(new HandStyle{name="Facet",description="Original mechanical hands",id=1});
         string local=FileAt(@"Presets\Hands");
         try{
@@ -67,6 +99,7 @@ partial class Deck {
     }
     static int HandIndex(int[] a){return a.Length<38?0:Math.Max(0,handStyles.FindIndex(h=>h.id==a[37]));}
     static void HandPicker(Graphics g){
+        Button(g,189,815,206,193,"Refresh");
         Text(g,"HAND SKINS",48,210,18,dim,true);
         Text(g,"Choose a pair to preview it here.",48,239,25,mint,true);
         if(handStyles.Count>6){
@@ -83,11 +116,12 @@ partial class Deck {
             using(var font=new Font("Segoe UI",18,GraphicsUnit.Pixel))
             using(var brush=new SolidBrush(dim))g.DrawString(style.description,font,brush,new RectangleF(x+22,y+57,548,60));
         }
-        Text(g,"Add folders to Presets/Hands and restart to load them.",48,726,21,dim);
+        Text(g,"Edit Presets/Hands, then choose Refresh.",48,726,21,dim);
     }
     partial class Surface {
         [DllImport(DLL)] static extern int SetHandSkin(byte[] bytes,int size,int color,int textured);
         int appliedHand=-1;
+        static int HandSlot(int j){return j==4?43:33+j;}
         void BindHands(int index){
             var h=handStyles[index];
             try{
@@ -97,13 +131,16 @@ partial class Deck {
                     bytes=File.ReadAllBytes(h.mesh);
                     if(bytes.Length<8)throw new InvalidDataException("Empty mesh");
                 }
-                if(h.texture!=null)using(var b=Finish.Read(h.texture,2048))UploadMap(b,33);
-                else ClearSkinMap(33);
-                Marshal.ThrowExceptionForHR(SetHandSkin(bytes,bytes==null?0:bytes.Length,h.color,h.texture==null?0:1));
+                for(int j=0;j<h.maps.Length;j++){
+                    if(h.maps[j]==null)ClearSkinMap(HandSlot(j));
+                    else using(var b=Finish.Read(h.maps[j],2048,j==2&&(h.flags&32)!=0))UploadMap(b,HandSlot(j));
+                }
+                Marshal.ThrowExceptionForHR(SetHandSkin(bytes,bytes==null?0:bytes.Length,h.color,h.flags&1));
                 appliedHand=index;
             }catch(Exception e){
                 Console.WriteLine("Failed to load hand skin "+h.name+" / "+e.Message);
                 if(index!=0){settings.handSkin=draft.handSkin=0;BindHands(0);return;}
+                for(int j=0;j<h.maps.Length;j++)ClearSkinMap(HandSlot(j));
                 SetHandSkin(null,0,0,0);appliedHand=settings.handSkin=draft.handSkin=handStyles.FindIndex(s=>s.id==1);
             }
         }

@@ -39,27 +39,46 @@ partial class Deck {
             var right=Fixture(1,wrist+Vector3.UnitX*.077f,Vector3.Normalize(new Vector3(.8f,0,-.6f)),Vector3.UnitY,.68f);
             int shadow=settings.shadows;
             bool clay=Array.IndexOf(Environment.GetCommandLineArgs(),"--clay")>=0;
-            if(clay)settings.shadows=-1;
+            bool compare=Array.IndexOf(Environment.GetCommandLineArgs(),"--hand-material-test")>=0;
             for(int h=0;h<handStyles.Count;h++){
-            settings.handSkin=h;
-            view.Render(head,eyes,new[]{left,right},0,false,true);
-            if(settings.handSkin!=h)throw new Exception("Hand fallback during fixture");
-            settings.shadows=shadow;
-            int[] rgba=surface.Capture();
-            using(var image=new Bitmap(1320,960)){
-                int cyan=0,amber=0,coverage=0;
-                for(int j=0;j<image.Height;j++)for(int i=0;i<image.Width;i++){
-                    int c=rgba[(j+n/2-480)*n*2+n/2-660+48+i];
-                    int r=c&255,g=c>>8&255,b=c>>16&255;
-                    if(c!=0)coverage++;
-                    if(g>230 && b>243 && r<90)cyan++;
-                    if(r==255 && g>=190 && b<140)amber++;
-                    int bg=22+8*j/960;
-                    image.SetPixel(i,j,c==0?Color.FromArgb(bg,bg+4,bg+11):Color.FromArgb(r,g,b));
+                settings.handSkin=h;
+                if(clay)settings.shadows=-1;
+                surface.fixtureTime=0;
+                view.Render(head,eyes,new[]{left,right},0,false,true);
+                if(settings.handSkin!=h)throw new Exception("Hand fallback during fixture");
+                settings.shadows=shadow;
+                int[] rgba=surface.Capture();
+                var style=handStyles[h];
+                if(compare && !clay && (style.flags&15)==15){
+                    int original=style.flags;
+                    foreach(int channel in new[]{2,4,8,16,0}){
+                        if(channel==16&&(original&16)==0)continue;
+                        if(channel==0&&(style.pulseHz==0||style.pulseDepth==0))continue;
+                        style.flags=original&~channel;
+                        surface.fixtureTime=channel==0?.5/style.pulseHz:0;
+                        view.Render(head,eyes,new[]{left,right},0,false,true);
+                        int[] other=surface.Capture();
+                        int changed=0;
+                        for(int j=0;j<rgba.Length;j++)if(rgba[j]!=other[j])changed++;
+                        Console.WriteLine("Hand "+style.id+" "+(channel==0?"pulse":channel==2?"normal":channel==4?"ORM":channel==16?"AO":"emissive")+" changed "+changed+" stereo pixels");
+                        if(changed<10)throw new Exception("Hand material comparison had no visible effect");
+                    }
+                    style.flags=original;
                 }
-                image.Save(FileAt((handStyles[h].id==0?"Skeleton":handStyles[h].id==1?"Facet":"Hand-"+handStyles[h].id)+(clay?"-clay.png":".png")),ImageFormat.Png);
-                if(!clay && (coverage<500||handStyles[h].id<=1&&amber==0||handStyles[h].id==1&&cyan<80))throw new Exception("Missing hand materials.");
-            }
+                using(var image=new Bitmap(1320,960)){
+                    int cyan=0,amber=0,coverage=0;
+                    for(int j=0;j<image.Height;j++)for(int i=0;i<image.Width;i++){
+                        int c=rgba[(j+n/2-480)*n*2+n/2-660+48+i];
+                        int r=c&255,g=c>>8&255,b=c>>16&255;
+                        if(c!=0)coverage++;
+                        if(g>230 && b>243 && r<90)cyan++;
+                        if(r==255 && g>=190 && b<140)amber++;
+                        int bg=22+8*j/960;
+                        image.SetPixel(i,j,c==0?Color.FromArgb(bg,bg+4,bg+11):Color.FromArgb(r,g,b));
+                    }
+                    image.Save(FileAt((handStyles[h].id==0?"Skeleton":handStyles[h].id==1?"Facet":"Hand-"+handStyles[h].id)+(clay?"-clay.png":".png")),ImageFormat.Png);
+                    if(!clay && (coverage<500||handStyles[h].id<=1&&amber==0||handStyles[h].id==1&&cyan<80))throw new Exception("Missing hand materials.");
+                }
             }
         }
     }

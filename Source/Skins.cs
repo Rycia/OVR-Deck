@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using System.Linq;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -22,7 +24,13 @@ partial class Deck {
         public Bitmap icon;
         public Vector4 tint=new Vector4(-1),pads=new Vector4(-1);
         public int labels=-1;
-        public string[,] paths=new string[2,3];
+        public string[,] paths=new string[2,5];
+        public int targets;
+        public bool[] packed=new bool[2];
+        public bool Supports(int target){
+            int required=target==3?3:target==1?2:1;
+            return (targets&required)==required;
+        }
         static int Identity(string key){
             for(int j=1;j<=10;j++)if(String.Equals(key,styles[j],StringComparison.OrdinalIgnoreCase))return j;
             uint n=2166136261;
@@ -54,18 +62,68 @@ partial class Deck {
                 throw new InvalidDataException("Expected Textures/filename.png for "+key);
             return Path.Combine(folder,value);
         }
-        public static Bitmap Read(string path,int limit){
+        // Alpha in a packed map is independent specular data. Drawing through
+        // GDI+ would premultiply RGB and destroy the other masks at alpha zero.
+        static Bitmap ResizeChannels(Bitmap image,int w,int h){
+            int width=image.Width,height=image.Height;
+            var result=new Bitmap(w,h,PixelFormat.Format32bppArgb);
+            try{
+                var src=image.LockBits(new Rectangle(0,0,width,height),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
+                try{
+                    var dst=result.LockBits(new Rectangle(0,0,w,h),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);
+                    try{
+                        var row=new byte[width*4];var output=new byte[w*4];var sums=new int[w*4];
+                        for(int y=0;y<h;y++){
+                            int start=y*height/h,end=(y+1)*height/h;
+                            Array.Clear(sums,0,sums.Length);
+                            for(int sy=start;sy<end;sy++){
+                                Marshal.Copy(IntPtr.Add(src.Scan0,sy*src.Stride),row,0,row.Length);
+                                for(int x=0;x<w;x++){
+                                    int stop=(x+1)*width/w;
+                                    for(int sx=x*width/w;sx<stop;sx++)
+                                        for(int c=0;c<4;c++)sums[x*4+c]+=row[sx*4+c];
+                                }
+                            }
+                            for(int x=0;x<w;x++){
+                                int n=(end-start)*((x+1)*width/w-x*width/w);
+                                for(int c=0;c<4;c++)output[x*4+c]=(byte)((sums[x*4+c]+n/2)/n);
+                            }
+                            Marshal.Copy(output,0,IntPtr.Add(dst.Scan0,y*dst.Stride),output.Length);
+                        }
+                    }finally{result.UnlockBits(dst);}
+                }finally{image.UnlockBits(src);}
+                return result;
+            }catch{result.Dispose();throw;}
+        }
+        public static Bitmap Read(string path,int limit=2048,bool packed=false){
             Regular(Path.GetDirectoryName(path));Regular(path);
             using(var file=File.OpenRead(path)){
                 var header=new byte[24];
-                if(file.Length>80*1024*1024||file.Read(header,0,24)!=24||BitConverter.ToUInt64(header,0)!=0x0a1a0a0d474e5089UL)
+                if(file.Length>320L*1024*1024||file.Read(header,0,24)!=24||BitConverter.ToUInt64(header,0)!=0x0a1a0a0d474e5089UL)
                     throw new InvalidDataException("Invalid PNG "+path);
-                for(int j=16;j<=20;j+=4){
-                    uint size=(uint)System.Net.IPAddress.NetworkToHostOrder(BitConverter.ToInt32(header,j));
-                    if(size<1||size>limit)throw new InvalidDataException("Invalid PNG dimensions "+path);
-                }
+                int width=System.Net.IPAddress.NetworkToHostOrder(BitConverter.ToInt32(header,16));
+                int height=System.Net.IPAddress.NetworkToHostOrder(BitConverter.ToInt32(header,20));
+                // Bound untrusted decoded inputs independently of the GPU texture budget.
+                if(width<1||height<1||Math.Max(width,height)>32767||(long)width*height>268435456)
+                    throw new InvalidDataException("Invalid PNG dimensions "+path);
                 file.Position=0;
-                using(var image=Image.FromStream(file,false,true))return new Bitmap(image);
+                using(var image=Image.FromStream(file,false,true)){
+                    double scale=Math.Min(1.0,(double)Math.Min(2048,limit)/Math.Max(width,height));
+                    if(packed)return ResizeChannels((Bitmap)image,Math.Max(1,(int)Math.Round(width*scale)),Math.Max(1,(int)Math.Round(height*scale)));
+                    if(scale==1)return new Bitmap(image);
+                    var result=new Bitmap(Math.Max(1,(int)Math.Round(width*scale)),Math.Max(1,(int)Math.Round(height*scale)));
+                    try{
+                        using(var g=Graphics.FromImage(result))
+                        using(var a=new System.Drawing.Imaging.ImageAttributes()){
+                            a.SetWrapMode(WrapMode.TileFlipXY);
+                            g.CompositingMode=CompositingMode.SourceCopy;
+                            g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                            g.PixelOffsetMode=PixelOffsetMode.HighQuality;
+                            g.DrawImage(image,new Rectangle(0,0,result.Width,result.Height),0,0,width,height,GraphicsUnit.Pixel,a);
+                        }
+                        return result;
+                    }catch{result.Dispose();throw;}
+                }
             }
         }
         public static Finish Load(string dir){
@@ -90,21 +148,50 @@ partial class Deck {
             }
             var maps=ObjectAt(m,"textures","Deck","Mixer");
             for(int j=0;j<2;j++){
-                var spec=ObjectAt(maps,j==0?"Deck":"Mixer","baseColor","orm");
+                string keyName=j==0?"Deck":"Mixer";
+                if(!maps.ContainsKey(keyName))continue;
+                f.targets|=1<<j;
+                var spec=ObjectAt(maps,keyName,"baseColor","orm","normal","ao","packed");
+                if(spec.ContainsKey("packed")){
+                    if(spec.ContainsKey("orm"))throw new InvalidDataException("Choose packed or orm");
+                    f.paths[j,1]=f.Asset(spec,"packed");f.packed[j]=true;
+                }
+                if(spec.ContainsKey("normal"))f.paths[j,3]=f.Asset(spec,"normal");
+                if(spec.ContainsKey("ao"))f.paths[j,4]=f.Asset(spec,"ao");
                 if(spec.ContainsKey("baseColor"))f.paths[j,0]=f.Asset(spec,"baseColor");
                 if(spec.ContainsKey("orm"))f.paths[j,1]=f.Asset(spec,"orm");
                 if(m.ContainsKey("decals"))f.paths[j,2]=f.Asset(m,"decals");
                 if(f.style==11&&f.paths[j,0]==null)throw new InvalidDataException("Missing baseColor");
                 if(f.style>=3&&f.style<=10&&f.paths[j,2]==null)throw new InvalidDataException("Missing decals");
             }
+            if(f.targets==0)throw new InvalidDataException("Declare Deck or Mixer in textures");
             // Validate references now. Decode large textures only for selected modules.
             foreach(string file in f.paths)if(file!=null){Regular(Path.GetDirectoryName(file));Regular(file);}
             using(var b=Read(f.Asset(m,"thumbnail"),1024))f.icon=new Bitmap(b,144,144);
             return f;
         }
     }
+    static int moduleGeneration,handGeneration;
+    static void RefreshPresets(bool hands){
+        if(hands){
+            int id=handStyles[draft.handSkin].id;
+            DiscoverHands(offlineHands);
+            draft.handSkin=Math.Max(0,handStyles.FindIndex(h=>h.id==id));
+            handPageStart=draft.handSkin/6*6;
+            handGeneration++;
+        }else{
+            int[] ids={skins[draft.skinA].id,skins[draft.skinMixer].id,skins[draft.skinB].id};
+            DiscoverSkins();
+            draft.skinA=SkinIndex(ids,0);draft.skinMixer=SkinIndex(ids,1,1);draft.skinB=SkinIndex(ids,2,2);
+            skinPage=Math.Min(skinPage,SkinPages()-1);
+            moduleGeneration++;
+        }
+        Console.WriteLine("Refreshed "+(hands?handStyles.Count+" hand pairs":skins.Count+" module finishes"));
+    }
     static void DiscoverSkins(){
-        skins.Add(new Finish{name="Studio",description="Graphite & steel",folder="Studio"});
+        foreach(var old in skins)if(old.icon!=null)old.icon.Dispose();
+        skins.Clear();
+        skins.Add(new Finish{name="Studio",description="Graphite & steel",folder="Studio",targets=3});
         string root=FileAt(@"Presets\Skins");
         // A portable install may also have shared, user-authored packs next to Build.
         var shared=Path.GetFullPath(FileAt(@"..\..\Presets\Skins"));
@@ -126,22 +213,27 @@ partial class Deck {
             skins.Sort((a,b)=>a.id<=10||b.id<=10?a.id.CompareTo(b.id):StringComparer.OrdinalIgnoreCase.Compare(a.folder,b.folder));
         }catch(Exception ex){Console.WriteLine("Skin directory unavailable. "+ex.Message);}
     }
-    static int SkinIndex(int[] a,int j){return j<a.Length?Math.Max(0,skins.FindIndex(s=>s.id==a[j])):0;}
+    static int SkinIndex(int[] a,int j,int target=0){return j<a.Length?Math.Max(0,skins.FindIndex(s=>s.id==a[j]&&s.Supports(target))):0;}
+    static int SkinPages(){return (skins.Count(f=>f.Supports(skinTarget))+PageSize-1)/PageSize;}
     partial class Surface {
         readonly int[] applied={-1,-1,-1};
         readonly int[] effective=new int[3];
+        // Slots 33–36 hold hand maps. Module normal and AO follow them.
+        static int ModuleSlot(int module,int j){return (j<3?24:28)+3*j+module;}
         void ApplyFinish(int module,int index){
+            if(!skins[index].Supports(module))index=0;
             if(applied[module]!=index){
                 applied[module]=index;
                 var f=skins[index];
-                int flags=0,at=64+module*4;
+                int target=module==1?1:0;
+                int flags=f.packed[target]?32:0,at=64+module*4;
                 try{
-                    for(int j=0;j<3;j++){
-                        var path=f.paths[module==1?1:0,j];
+                    for(int j=0;j<f.paths.GetLength(1);j++){
+                        var path=f.paths[target,j];
                         if(path==null)continue;
-                        using(var map=Finish.Read(path,4096)){
+                        using(var map=Finish.Read(path,j==2?792:2048,j==1&&f.packed[target])){
                             if(j==2&&(map.Width!=336||map.Height!=792))throw new InvalidDataException("Expected a 336 x 792 decal sheet");
-                            UploadMap(map,24+3*j+module);
+                            UploadMap(map,ModuleSlot(module,j));
                         }
                         flags|=1<<j;
                     }
@@ -152,7 +244,7 @@ partial class Deck {
                     if(module==1)settings.skinMixer=draft.skinMixer=0;
                     if(module==2)settings.skinB=draft.skinB=0;
                 }
-                for(int j=0;j<3;j++)if((flags&(1<<j))==0)ClearSkinMap(24+3*j+module);
+                for(int j=0;j<f.paths.GetLength(1);j++)if((flags&(1<<j))==0)ClearSkinMap(ModuleSlot(module,j));
                 effective[module]=index;
                 booth.anim[at]=f.tint;booth.anim[at+1]=new Vector4(flags,f.labels,0,0);booth.anim[at+2]=f.pads;
             }
@@ -175,10 +267,10 @@ partial class Deck {
             for(int i=0;i<skins.Count;i++){
                 for(int module=0;module<3;module++){
                     ApplyFinish(module,i);
-                    if(effective[module]!=i)throw new InvalidDataException(skins[i].name);
+                    if(effective[module]!=(skins[i].Supports(module)?i:0))throw new InvalidDataException(skins[i].name);
                 }
             }
-            int custom=skins.FindIndex(f=>f.style==11);
+            int custom=skins.FindIndex(f=>f.style==11&&f.Supports(3));
             if(custom<1)throw new Exception("Missing Painter preset");
             var preset=skins[custom];
             string original=preset.paths[0,0];
@@ -195,14 +287,12 @@ partial class Deck {
         [System.Runtime.InteropServices.DllImport(DLL)] static extern void ClearSkinMap(int slot);
     }
     static void SkinPanel(Graphics g){
-        int pages=(skins.Count+PageSize-1)/PageSize;
+        int pages=SkinPages();
+        Button(g,406,848,121,148,"Refresh");
         if(pages>1){
-            Button(g,404,865,121,80,"<");Button(g,405,1150,121,80,">");
-            Text(g,"Page "+(skinPage+1)+" / "+pages,976,138,21,mint,true);
-        }else{
-            Text(g,"MODULE FINISH",866,122,17,dim,true);
-            Text(g,"Choose a module, then a skin.",865,147,22,mint,true);
-        }
+            Button(g,404,1007,121,62,"<");Button(g,405,1178,121,62,">");
+            Text(g,(skinPage+1)+" / "+pages,1082,140,21,mint,true);
+        }else Text(g,skins.Count(f=>f.Supports(skinTarget))+" finishes",1020,140,22,mint,true);
         int[] current={draft.skinA,draft.skinMixer,draft.skinB};
         for(int j=0;j<4;j++){
             string label=new[]{"Deck A","Mixer","Deck B","All modules"}[j];
@@ -210,8 +300,13 @@ partial class Deck {
             Button(g,400+j,40+j*303,212,292,label,skinTarget==j);
         }
         int selected=skinTarget==3?(current[0]==current[1]&&current[1]==current[2]?current[0]:-1):current[skinTarget];
-        for(int i=skinPage*PageSize;i<Math.Min(skins.Count,(skinPage+1)*PageSize);i++){
-            int x=40+303*(i%4),y=305+155*((i%PageSize)/4);
+        int visible=0;
+        for(int i=0;i<skins.Count;i++){
+            if(!skins[i].Supports(skinTarget))continue;
+            int tile=visible++-skinPage*PageSize;
+            if(tile<0)continue;
+            if(tile>=PageSize)break;
+            int x=40+303*(tile%4),y=305+155*(tile/4);
             var area=new Rectangle(x,y,292,140);targets.Add(410+i,area);
             bool active=i==selected;var f=skins[i];
             Tile(g,area,active?Color.FromArgb(24,57,58):card,10,hover==410+i);
