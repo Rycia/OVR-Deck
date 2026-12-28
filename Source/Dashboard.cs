@@ -52,7 +52,7 @@ partial class Deck {
         public int resolution=0,aa=2,forward=54,height=-33,shadows=2,gestures=0,hand=100,pitch=0,yaw=0,roll=0;
         public int buttons=0,sliders=2,knobs=2,jogs=3,smooth=1,adaptive=511,focus=1,pointer=2,mesh=1,anchor=0,rotateText=1,resetDelayMs=250,jogGain=3;
         public int skinA,skinMixer,skinB,handSkin,environment,advanced=1,exposure=4,contacts=1,rhythm,world,texture=3;
-        public int memory,cap,filter,detail=1,reflections=1,glow=1,nearOnly,shiftX,shiftY,shiftZ;
+        public int memory=3,cap,filter,detail=1,reflections=1,glow=1,nearOnly,shiftX,shiftY,shiftZ;
         public Options Copy(){return (Options)MemberwiseClone();}
         public override string ToString(){return resolution+" "+aa+" "+forward+" "+height+" "+shadows+" "+gestures+" "+hand+" "+pitch+" "+yaw+" "+roll+" "+buttons+" "+sliders+" "+knobs+" "+jogs+" "+smooth+" "+(adaptive==0?0:1)+" "+focus+" "+memory+" "+cap+" "+filter+" "+detail+" "+reflections+" "+nearOnly+" "+shiftX+" "+shiftY+" "+shiftZ+" "+adaptive+" "+pointer+" "+mesh+" "+anchor+" "+rotateText+" "+resetDelayMs+" "+jogGain+" "+glow+" "+skins[skinA].id+" "+skins[skinMixer].id+" "+skins[skinB].id+" "+handStyles[handSkin].id+" "+environment+" "+advanced+" "+exposure+" "+contacts+" "+rhythm+" "+world+" "+texture;}
     }
@@ -72,7 +72,7 @@ partial class Deck {
                         buttons=Choice(a,10,2,0),sliders=Choice(a,11,2,2),knobs=Choice(a,12,3,2),
                         jogs=Choice(a,13,3,3),smooth=Choice(a,14,1,1),adaptive=Choice(a,26,511,Choice(a,15,1,1)*127)|(a.Length<34&&Choice(a,15,1,1)!=0?GlowBit:0),
                         glow=Choice(a,33,1,Choice(a,21,2,1)==0?0:1),pointer=Choice(a,27,2,2),mesh=Choice(a,28,1,1),anchor=Choice(a,29,1,0),rotateText=Choice(a,30,1,1),resetDelayMs=Choice(a,31,1000,250),jogGain=Choice(a,32,6,3),focus=Choice(a,16,1,1),
-                        memory=Choice(a,17,4,0),cap=Choice(a,18,6,0),filter=Choice(a,19,2,0),
+                        memory=Choice(a,17,4,3),cap=Choice(a,18,6,0),filter=Choice(a,19,2,0),
                         detail=Choice(a,20,1,1),reflections=Choice(a,21,2,1),nearOnly=Choice(a,22,1,0),shiftX=Angle(a,23),shiftY=Angle(a,24),shiftZ=Angle(a,25),
                         environment=Choice(a,38,4,0),advanced=Choice(a,39,1,1),exposure=Choice(a,40,8,4),contacts=Choice(a,41,1,1),rhythm=Choice(a,42,2,0),world=Choice(a,43,1,0),texture=Choice(a,44,3,3),
                         handSkin=HandIndex(a),skinA=SkinIndex(a,34),skinMixer=SkinIndex(a,35,1),skinB=SkinIndex(a,36,2)};
@@ -231,7 +231,7 @@ partial class Deck {
         if((id>=221&&id<=241)||refreshed||selectedHand||(id>=410&&id<410+skins.Count)||(id>=190&&id<=198)||(id>=200&&id<=210)||(id>=170&&id<=175)||(id>=140&&id<=167)||(id>=80&&id<=97)||(id>=60 && id<=66)||(id>=10 && id<=40)||id==45||(id>=50 && id<=53)){
             bool graphics=id>=140&&id<=164||draft.resolution!=settings.resolution||draft.aa!=settings.aa||draft.adaptive!=settings.adaptive||draft.shadows!=settings.shadows;
             reposition=reposition||draft.forward!=settings.forward||draft.height!=settings.height;
-            if(draft.texture!=settings.texture||((draft.adaptive^settings.adaptive)&TextureBit)!=0){
+            if(draft.memory!=settings.memory||draft.texture!=settings.texture||((draft.adaptive^settings.adaptive)&TextureBit)!=0){
                 textureLimit=256<<draft.texture;quietSamples=0;
             }
             settings=draft.Copy();forceGestures=settings.gestures==1;status="";
@@ -446,6 +446,9 @@ partial class Deck {
             Click(237+k);
             if(LoadSettings().texture!=k||TextureTarget>(256<<k))throw new Exception("Texture ceiling");
         }
+        Click(142);if(LoadSettings().memory!=3||Budget!=512)throw new Exception("Balanced budget");
+        Click(144);if(LoadSettings().memory!=0)throw new Exception("Auto budget");
+        Click(148);if(LoadSettings().memory!=4||Budget!=1024)throw new Exception("1024 budget");
         Click(141);if(LoadSettings().glow!=0)throw new Exception("Performance glow");
         Click(143);if(LoadSettings().glow!=1||!Dynamic(GlowBit))throw new Exception("Ultra glow");
         Click(159);Click(145);Click(152);

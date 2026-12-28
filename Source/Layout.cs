@@ -109,7 +109,7 @@ partial class Deck {
                 Text(g,hints[k],x+24,y+94,22,dim);
                 bool selected=draft.resolution==new[]{1024,2048,0,4096}[k]&&draft.aa==new[]{1,1,2,4}[k]&&
                     draft.shadows==k&&draft.filter==(k==1?1:0)&&draft.cap==new[]{1,3,0,0}[k]&&
-                    draft.memory==new[]{1,2,0,4}[k]&&draft.texture==(k==0?0:k==1?2:3)&&draft.adaptive==(k==0?0:511)&&draft.glow==draft.detail&&draft.mesh==draft.detail&&draft.detail==(k<2?0:1)&&draft.reflections==draft.detail;
+                    draft.memory==new[]{1,2,3,4}[k]&&draft.texture==(k==0?0:k==1?2:3)&&draft.adaptive==(k==0?0:511)&&draft.glow==draft.detail&&draft.mesh==draft.detail&&draft.detail==(k<2?0:1)&&draft.reflections==draft.detail;
                 Button(g,140+k,x+355,y+18,220,titles[k],selected);
             }
             Text(g,"Presets update the settings under Rendering and Performance.",48,571,23,dim);

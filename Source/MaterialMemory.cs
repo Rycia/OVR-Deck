@@ -7,11 +7,16 @@ using System.Threading.Tasks;
 partial class Deck {
     const int TextureBit=256;
     static int TextureCeiling {get{return 256<<settings.texture;}}
-    static int TextureTarget {get{return Dynamic(TextureBit)?Math.Min(textureLimit,TextureCeiling):TextureCeiling;}}
+    static int TextureTarget {get{
+        // At 128 MiB only 34 MiB remain for materials and both eyes.
+        if(!Dynamic(TextureBit))return TextureCeiling;
+        return Budget==128?256:Math.Min(textureLimit,TextureCeiling);
+    }}
     static int textureLimit=2048,quietSamples;
     static int materialBytes,skinBytes;
     static void TexturePressure(int available,int estimate,int allowance,int growth){
         int current=TextureTarget;
+        if(allowance==128){quietSamples=0;return;}
         textureLimit=current;
         if(!Dynamic(TextureBit)){quietSamples=0;return;}
         if(available<192||estimate>allowance){

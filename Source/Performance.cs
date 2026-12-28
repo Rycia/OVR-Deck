@@ -31,20 +31,42 @@ partial class Deck {
     static int Tier {get{return settings.adaptive!=0?quality.level:0;}}
     static int Level(int bit){return Dynamic(bit)?quality.level:0;}
     static bool Reduce(int bit){return Dynamic(bit)&&(distant||quality.level>=3);}
+    static double ResolutionFraction(double usage){
+        if(usage<=.50)return 1;
+        if(usage<=.75)return 1-2*(usage-.50);
+        return Math.Max(0,(.90-usage)/.30);
+    }
+    static int BudgetResolution(int ceiling,int bytes,int scene,int budget,bool dynamicSize,int tier){
+        const int floor=1024;
+        ceiling=Math.Max(floor,Math.Min(4096,ceiling));
+        int fit=(int)Math.Sqrt(Math.Max(0,budget-scene)*1048576.0/bytes)/16*16;
+        int highest=Math.Max(floor,Math.Min(ceiling,fit));
+        if(!dynamicSize||highest==floor)return highest;
+        // Solve against candidate allocations, never the previous render size.
+        // This monotone search cannot alternate between high and low targets.
+        int fixedCost=budget==128?FixedMiB:0;
+        int low=floor,high=highest;
+        while(low<high){
+            int n=(low+high+1)/2;
+            double use=(scene-fixedCost+n*(double)n*bytes/1048576)/(budget-fixedCost);
+            double fraction=Math.Min(ResolutionFraction(use),1-.05*tier);
+            if(n<=floor+(ceiling-floor)*fraction)low=n;
+            else high=n-1;
+        }
+        return low==ceiling?low:low/16*16;
+    }
     static int DesiredSize(){
-        int limit=settings.resolution==0?autoSize:settings.resolution;
-        int bytes=BytesPerPixel(DesiredAA(),DesiredFilter());
-        int budgetLimit=(int)Math.Sqrt(Math.Max(0,Budget-SceneMiB)*1048576.0/bytes)/16*16;
-        limit=Math.Min(limit,Math.Max(1024,budgetLimit));
-        if(Dynamic(ResolutionBit)&&distant)limit=Math.Min(limit,1536);
-        int level=Level(ResolutionBit);
-        return Math.Min(limit,level==0?4096:level==1?2560:level==2?1920:level==3?1536:1024);
+        return BudgetResolution(settings.resolution==0?autoSize:settings.resolution,
+            BytesPerPixel(DesiredAA(),DesiredFilter()),SceneMiB,Budget,
+            Dynamic(ResolutionBit),Level(ResolutionBit));
     }
     static int DesiredAA(){
         int level=Level(SampleBit);
         int a=Math.Min(settings.aa,level==0?8:level==1?4:level==2?2:1);
         if(Dynamic(SampleBit)&&distant)a=Math.Min(a,2);
-        while(a>1&&Estimate(1024,a,DesiredFilter())>Budget)a/=2;
+        // If AA is adaptive, favor legible displays over subpixel coverage.
+        int minimum=Dynamic(SampleBit)?Math.Min(1536,settings.resolution==0?autoSize:settings.resolution):1024;
+        while(a>1&&Estimate(Math.Max(1024,minimum),a,DesiredFilter())>Budget)a/=2;
         return a;
     }
     static int DesiredShadows(){
@@ -52,16 +74,18 @@ partial class Deck {
         return Math.Min(settings.shadows,Math.Max(0,3-Level(ShadowBit)));
     }
     sealed class Quality {
-        public int level=3;
+        public int level;
         long start=-1;
+        int warmup=2,overBudget;
         int count,bad,good,samples,pressure,heavy,cooldown;
         uint lastIndex;
-        public void Pause(){start=-1;count=bad=good=samples=pressure=heavy=0;}
-        public void Reset(){Pause();level=3;cooldown=0;}
+        public void Pause(){start=-1;warmup=2;count=bad=good=samples=pressure=heavy=overBudget=0;}
+        public void Reset(){Pause();level=0;cooldown=0;}
         public void Evaluate(float fps,float hz,bool stressed,bool headroom){
+            if(warmup>0){warmup--;return;}
             if(fps<hz*.86f||stressed){
                 good=0;
-                if(level<4&&(++bad>=2||fps<hz*.58f)){
+                if(level<4&&++bad>=2){
                     level=Math.Min(4,level+(fps<hz*.58f?2:1));bad=0;cooldown=8;
                 }
             }else{
@@ -74,7 +98,10 @@ partial class Deck {
         }
         public void Tick(long now,float hz,bool rendered){
             if(start<0){start=now;return;}
-            if(rendered)count++;
+            if(rendered){
+                count++;
+                if(stats.gpu>200f/hz)overBudget++;
+            }
             if(rendered&&count%5==0&&OpenVR.Compositor!=null){
                 var timing=new Compositor_FrameTiming{m_nSize=(uint)Marshal.SizeOf(typeof(Compositor_FrameTiming))};
                 if(OpenVR.Compositor.GetFrameTiming(ref timing,0)&&timing.m_nFrameIndex!=lastIndex){
@@ -90,11 +117,12 @@ partial class Deck {
             if(now-start<1000)return;
             float fps=count*1000f/(now-start);
             int old=level;
-            if(settings.adaptive!=0)Evaluate(fps,Target(hz),stats.gpu>1.6f||samples>=3&&pressure*4>=samples,
-                stats.gpu<.92f&&(samples<3||(heavy*5<samples&&pressure*10<samples)));
+            if((settings.adaptive&~TextureBit)!=0)Evaluate(fps,Target(hz),
+                count>=5&&overBudget*4>=count||samples>=3&&pressure*4>=samples,
+                overBudget*10<count&&(samples<3||(heavy*5<samples&&pressure*10<samples)));
             if(old!=level)
                 Console.WriteLine("Overlay "+fps.ToString("F1")+" fps / "+hz+" Hz, stressed samples "+pressure+"/"+samples+", quality tier "+level);
-            count=samples=pressure=heavy=0;start=now;
+            count=samples=pressure=heavy=overBudget=0;start=now;
         }
     }
     static void VerifyQuality(){
@@ -102,6 +130,29 @@ partial class Deck {
             throw new Exception("Scene focus transition");
         armedScene=0;
         Console.WriteLine("Launcher, foreground, tab-out, resume and new scene passed.");
+        if(new Options().memory!=3||ResolutionFraction(.5)!=1||ResolutionFraction(.75)!=.5||ResolutionFraction(.90)!=0)
+            throw new Exception("VRAM defaults and anchors");
+        int combinations=0;
+        foreach(int ceiling in new[]{1024,2048,2880,3072,4096})
+        foreach(int bytes in new[]{16,22,28,34,44,50,76,82})
+        foreach(int scene in new[]{97,105,125,126,210,500})
+        for(int tier=0;tier<=4;tier++){
+            int last=1024;
+            foreach(int budget in new[]{128,256,512,1024}){
+                int n=BudgetResolution(ceiling,bytes,scene,budget,true,tier);
+                if(n<last||n>ceiling||n>1024&&scene+n*(double)n*bytes/1048576>budget||
+                    BudgetResolution(ceiling,bytes,scene,budget,false,tier)<n)
+                    throw new Exception("VRAM scale "+budget+" / "+scene+" / "+n);
+                last=n;combinations++;
+            }
+        }
+        Console.WriteLine(combinations+" budget, skin, AA and quality combinations passed");
+        foreach(int budget in new[]{128,256,512,1024}){
+            int scene=budget==128?97:125;
+            int bytes=budget==128?16:28;
+            Console.WriteLine("Budget {0} MiB: 2K -> {1}, 4K -> {2}",budget,
+                BudgetResolution(2048,bytes,scene,budget,true,0),BudgetResolution(4096,bytes,scene,budget,true,0));
+        }
         var original=settings;
         int oldLevel=quality.level;
         settings=new Options{resolution=2048,aa=4,shadows=2,filter=2,memory=4};
@@ -129,7 +180,10 @@ partial class Deck {
         }
         settings.cap=saved;
         Console.WriteLine("Headset cadence ceiling passed for 56 rate combinations.");
-        q.Evaluate(45,90,false,true);
+        q.Reset();
+        for(int j=0;j<3;j++)q.Evaluate(45,90,false,true);
+        if(q.level!=0)throw new Exception("Cold start or isolated hitch");
+        for(int j=0;j<3;j++)q.Evaluate(45,90,false,true);
         if(q.level!=4)throw new Exception("Slow frame response");
         for(int j=0;j<35;j++)q.Evaluate(90,90,false,true);
         if(q.level!=0)throw new Exception("Quality restoration");

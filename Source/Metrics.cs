@@ -123,7 +123,7 @@ partial class Deck {
         if(id>=140&&id<=143){
             int k=id-140;
             draft.resolution=new[]{1024,2048,0,4096}[k];draft.aa=new[]{1,1,2,4}[k];
-            draft.memory=new[]{1,2,0,4}[k];draft.cap=new[]{1,3,0,0}[k];
+            draft.memory=new[]{1,2,3,4}[k];draft.cap=new[]{1,3,0,0}[k];
             draft.shadows=k;draft.filter=k==1?1:0;
             draft.texture=k==0?0:k==1?2:3;draft.adaptive=k==0?0:511;draft.glow=draft.detail=draft.reflections=draft.mesh=k<2?0:1;
         }
