@@ -97,17 +97,17 @@ partial class Deck {
             return;
         }
         Text(g,"NEXT FRAME",1010,120,17,dim,true);
-        Text(g,DesiredSize()+" px   /   "+DesiredAA()+"x   /   "+filters[DesiredFilter()],1008,148,16,mint,true);
+        Text(g,EyeLabel(DesiredSize())+"   /   "+DesiredAA()+"x   /   "+filters[DesiredFilter()],1008,148,16,mint,true);
         if(graphicsPage==0){
             string[] titles={"Potato","Performance","Balanced","Ultra"};
-            string[] hints={"1K    /    30 FPS    /    No AA","2K    /    60 FPS    /    FXAA","Auto    /    Native    /    2x MSAA","4K    /    Native    /    4x MSAA"};
+            string[] hints={"50%    /    30 FPS    /    No AA","75%    /    60 FPS    /    FXAA","100%    /    Native    /    2x MSAA","200%    /    Native    /    4x MSAA"};
             string[] cues={"Lowest load","Busy worlds","Everyday mixing","Maximum detail"};
             for(int k=0;k<4;k++){
                 int x=38+k%2*608,y=214+k/2*169;
                 Tile(g,new Rectangle(x,y,596,157),card,16);
                 Text(g,cues[k],x+24,y+26,25,Color.White,true);
                 Text(g,hints[k],x+24,y+94,22,dim);
-                bool selected=draft.resolution==new[]{1024,2048,0,4096}[k]&&draft.aa==new[]{1,1,2,4}[k]&&
+                bool selected=draft.resolution==new[]{50,75,100,200}[k]&&draft.aa==new[]{1,1,2,4}[k]&&
                     draft.shadows==k&&draft.filter==(k==1?1:0)&&draft.cap==new[]{1,3,0,0}[k]&&
                     draft.memory==new[]{1,2,3,4}[k]&&draft.texture==(k==0?0:k==1?2:3)&&draft.adaptive==(k==0?0:511)&&draft.glow==draft.detail&&draft.mesh==draft.detail&&draft.detail==(k<2?0:1)&&draft.reflections==draft.detail;
                 Button(g,140+k,x+355,y+18,220,titles[k],selected);
@@ -115,9 +115,9 @@ partial class Deck {
             Text(g,"Presets update the settings under Rendering and Performance.",48,571,23,dim);
             Button(g,159,912,551,308,"2x MSAA + SMAA",draft.filter==2&&draft.aa==2);
             Button(g,96,42,662,290,"Low graphics");
-            Text(g,"Recover at 1K and 30 FPS with shadows and antialiasing off.",362,679,23,dim);
+            Text(g,"Recover at 50% and 30 FPS with shadows and antialiasing off.",362,679,23,dim);
         }else if(graphicsPage==1){
-            OptionsRow(g,205,"Resolution per eye","Auto follows SteamVR",10,Array.IndexOf(sizes,draft.resolution),"Auto","1K","2K","3K","4K");
+            OptionsRow(g,205,"Resolution per eye",connected?eyeSource+"  "+eyeWidth+"×"+eyeRows+"  /  100%":"Waiting for headset",10,Array.IndexOf(sizes,draft.resolution),"25%","50%","75%","100%","125%","150%","200%");
             OptionsRow(g,301,"Multisampling","Geometry edges",20,Array.IndexOf(samples,draft.aa),"Off","2x","4x","8x");
             OptionsRow(g,397,"Post AA","Applied after multisampling",156,draft.filter,"Off","FXAA","SMAA");
             OptionsRow(g,493,"Shadows","Table, platters and knobs",50,draft.shadows,"Off","Low","Medium","High");

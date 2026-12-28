@@ -13,14 +13,6 @@ partial class Deck {
         Vertex[] vertices;
         Frame[] frames=new Frame[2];
         // A square eye texture covers the larger of SteamVR's two dimensions.
-        public static int Resolution(CVRSystem vr) {
-            uint w=0,h=0;
-            vr.GetRecommendedRenderTargetSize(ref w,ref h);
-            if(w==0 || h==0)return autoSize>0?autoSize:2048;
-            int size=Math.Min(4096,Math.Max(1024,(int)Math.Max(w,h)));
-            return eco?size*3/4:size;
-        }
-
         List<Vertex> geometry=new List<Vertex>();
 
         Vector3 right,up,normal,origin;
@@ -333,7 +325,7 @@ partial class Deck {
             }
         }
         public void Preview(){
-            int N=surface.size,W=2*N;
+            int N=surface.height,W=2*surface.size;
             int[] pixels=surface.Capture();
             using(var image=new System.Drawing.Bitmap(W,N)){
                 for(int j=0;j<N;j++)for(int i=0;i<W;i++){

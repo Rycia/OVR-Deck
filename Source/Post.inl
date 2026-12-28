@@ -25,7 +25,7 @@ struct PostProcess {
         if(!filter)return S_OK;
         CHECK(dev->CreateShaderResourceView(samples>1?resolved.Get():msaa.Get(),nullptr,&input));
         CHECK(dev->CreateVertexShader(screenVS,sizeof(screenVS),nullptr,&vs));
-        float values[]={1.f/N,1.f/N,float(N),float(N)};
+        float values[]={1.f/N,1.f/eyeHeight,float(N),float(eyeHeight)};
         D3D11_BUFFER_DESC b={16,D3D11_USAGE_IMMUTABLE,D3D11_BIND_CONSTANT_BUFFER};
         D3D11_SUBRESOURCE_DATA data={values};
         CHECK(dev->CreateBuffer(&b,&data,&metrics));
@@ -42,7 +42,7 @@ struct PostProcess {
         CHECK(dev->CreatePixelShader(blendPS,sizeof(blendPS),nullptr,&blend));
         CHECK(table(AREATEX_WIDTH,AREATEX_HEIGHT,AREATEX_PITCH,DXGI_FORMAT_R8G8_UNORM,areaTexBytes,&area));
         CHECK(table(SEARCHTEX_WIDTH,SEARCHTEX_HEIGHT,SEARCHTEX_PITCH,DXGI_FORMAT_R8_UNORM,searchTexBytes,&search));
-        D3D11_TEXTURE2D_DESC d={N,N,1,1,DXGI_FORMAT_R8G8_UNORM,{1,0},D3D11_USAGE_DEFAULT,D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_RENDER_TARGET};
+        D3D11_TEXTURE2D_DESC d={N,eyeHeight,1,1,DXGI_FORMAT_R8G8_UNORM,{1,0},D3D11_USAGE_DEFAULT,D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_RENDER_TARGET};
         ComPtr<ID3D11Texture2D> e,w;
         CHECK(dev->CreateTexture2D(&d,nullptr,&e));
         CHECK(dev->CreateRenderTargetView(e.Get(),nullptr,&edgeRT));
@@ -77,7 +77,7 @@ struct PostProcess {
             ctx->OMSetRenderTargets(0,nullptr,nullptr);
             ctx->PSSetShaderResources(6,1,weightView.GetAddressOf());
         }
-        D3D11_VIEWPORT vp={float(eye*N),0,float(N),float(N),0,1};
+        D3D11_VIEWPORT vp={float(eye*N),0,float(N),float(eyeHeight),0,1};
         ctx->RSSetViewports(1,&vp);
         bounds.left+=eye*N;bounds.right+=eye*N;
         ctx->RSSetScissorRects(1,&bounds);

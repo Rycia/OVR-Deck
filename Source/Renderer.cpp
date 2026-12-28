@@ -26,7 +26,7 @@ struct Vertex { V p; unsigned color; V normal; unsigned paint; };
 struct Frame { V eye; float scale; V right; float ox; V up; float oy; V normal; float pad; V base;float travel; V ax;float mode; V ay;float spare; V az;float reserved; };
 static_assert(sizeof(Frame)==128 && sizeof(Vertex)==32);
 constexpr unsigned capacity=52000;
-unsigned N,samples;
+unsigned N,eyeHeight,samples;
 ComPtr<ID3D11Texture2D> panel;
 ComPtr<ID3D11Query> finished;
 bool pending=false;
@@ -820,13 +820,13 @@ API unsigned BudgetMiB(unsigned* used){
     *used=unsigned(mem.CurrentUsage>>20);
     return unsigned(mem.Budget>>20);
 }
-API HRESULT ResizeEyes(unsigned n,unsigned aa,unsigned filter,ID3D11Texture2D** output){
+API HRESULT ResizeEyes(unsigned n,unsigned h,unsigned aa,unsigned filter,ID3D11Texture2D** output){
     ctx->OMSetRenderTargets(0,nullptr,nullptr);
     post={};filterMode=filter;
     packed.Reset();resolved.Reset();msaa.Reset();target.Reset();depth.Reset();
-    N=n;samples=aa;*output=nullptr;
+    N=n;eyeHeight=h;samples=aa;*output=nullptr;
     if(!n)return S_OK;
-    D3D11_TEXTURE2D_DESC desc={2*N,N,1,1,DXGI_FORMAT_R8G8B8A8_UNORM,{1,0},D3D11_USAGE_DEFAULT,D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_RENDER_TARGET};
+    D3D11_TEXTURE2D_DESC desc={2*N,eyeHeight,1,1,DXGI_FORMAT_R8G8B8A8_UNORM,{1,0},D3D11_USAGE_DEFAULT,D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_RENDER_TARGET};
     CHECK(dev->CreateTexture2D(&desc,nullptr,&packed));
     // Reuse a single multisample target and depth buffer across both eyes.
     desc.Width=N;
@@ -926,9 +926,9 @@ static HRESULT BakeShadows(){
     ctx->PSSetShaderResources(7,1,view.GetAddressOf());
     return S_OK;
 }
-API HRESULT Start(unsigned n,unsigned aa,unsigned filter,ID3D11Texture2D** output){
+API HRESULT Start(unsigned n,unsigned h,unsigned aa,unsigned filter,ID3D11Texture2D** output){
     CHECK(Device());
-    CHECK(ResizeEyes(n,aa,filter,output));
+    CHECK(ResizeEyes(n,h,aa,filter,output));
     D3D11_QUERY_DESC eventDesc={D3D11_QUERY_EVENT,0};
     CHECK(dev->CreateQuery(&eventDesc,&finished));
     ComPtr<ID3DBlob> v,p;
@@ -1194,7 +1194,7 @@ API HRESULT Draw(const Vertex* button,int count,const V* left,const V* right,con
     ctx->Unmap(indices.Get(),0);
     }
     float clear[4]={};
-    D3D11_VIEWPORT viewport={0,0,float(N),float(N),0,1};
+    D3D11_VIEWPORT viewport={0,0,float(N),float(eyeHeight),0,1};
     ctx->ClearRenderTargetView(post.output.Get(),clear);
     for(int i=0;i<2;i++){
         auto rect=rects[i];
@@ -1269,7 +1269,7 @@ API HRESULT ReadPixels(unsigned* pixels){
     ctx->CopyResource(staging.Get(),packed.Get());
     D3D11_MAPPED_SUBRESOURCE m;
     CHECK(ctx->Map(staging.Get(),0,D3D11_MAP_READ,0,&m));
-    for(unsigned j=0;j<N;j++)memcpy(pixels+j*2*N,(char*)m.pData+j*m.RowPitch,N*8);
+    for(unsigned j=0;j<eyeHeight;j++)memcpy(pixels+j*2*N,(char*)m.pData+j*m.RowPitch,N*8);
     ctx->Unmap(staging.Get(),0);
     return S_OK;
 }

@@ -10,7 +10,7 @@ partial class Deck {
         public bool reference;
         float horizontal=1.25f,vertical=1.25f;
         public void Configure(CVRSystem vr){
-            configured=true;
+            configured=true;horizontal=vertical=1.25f;
             for(int i=0;i<2;i++){
                 float l=0,r=0,t=0,b=0;
                 vr.GetProjectionRaw((EVREye)i,ref l,ref r,ref t,ref b);
@@ -55,11 +55,11 @@ partial class Deck {
                 var a=new Vector3((k&1)==0?low.X:high.X,(k&2)==0?low.Y:high.Y,(k&4)==0?low.Z:high.Z);
                 var ray=(local?center+x*a.X+y*a.Y+z*a.Z:a)-f.eye;
                 float d=-Vector3.Dot(ray,f.normal);
-                if(d<=.032f){rects[j]=rects[j+1]=0;rects[j+2]=rects[j+3]=n;return;}
+                if(d<=.032f){rects[j]=rects[j+1]=0;rects[j+2]=n;rects[j+3]=surface.height;return;}
                 int u=(int)((1+f.ox+Vector3.Dot(ray,f.right)*f.scale/d)*n*.5f);
-                int v=(int)((1-f.oy-Vector3.Dot(ray,f.up)*f.scale/d)*n*.5f);
+                int v=(int)((1-f.oy-Vector3.Dot(ray,f.up)*f.scale/d)*surface.height*.5f);
                 rects[j]=Math.Max(0,Math.Min(rects[j],u-8));rects[j+1]=Math.Max(0,Math.Min(rects[j+1],v-8));
-                rects[j+2]=Math.Min(n,Math.Max(rects[j+2],u+9));rects[j+3]=Math.Min(n,Math.Max(rects[j+3],v+9));
+                rects[j+2]=Math.Min(n,Math.Max(rects[j+2],u+9));rects[j+3]=Math.Min(surface.height,Math.Max(rects[j+3],v+9));
             }
         }
         public void VerifyCalibration(HmdMatrix34_t head){
@@ -235,8 +235,8 @@ partial class Deck {
             for(int i=0;i<2;i++)if(i>=rigs.Length||!rigs[i].visible)mask&=~(16<<i);
             for(int side=0;side<2;side++){
                 int j=side*4;
-                rects[j]=rects[j+1]=surface.size;rects[j+2]=rects[j+3]=0;
-                if(reference){rects[j]=rects[j+1]=0;rects[j+2]=rects[j+3]=surface.size;continue;}
+                rects[j]=surface.size;rects[j+1]=surface.height;rects[j+2]=rects[j+3]=0;
+                if(reference){rects[j]=rects[j+1]=0;rects[j+2]=surface.size;rects[j+3]=surface.height;continue;}
                 if(!handsOnly&&(mask&15)!=0)Include(side,new Vector3(-.58f,-.212f,-.12f),new Vector3(.58f,.212f,.04f),true);
                 if(!handsOnly&&(PlayerA.enabled||PlayerB.enabled)&&(mask&2)!=0)Include(side,new Vector3(-.14f,.15f,-.01f),new Vector3(.14f,.27f,.175f),true);
                 if(!handsOnly&&PlayerB.enabled&&(mask&4)!=0)Include(side,new Vector3(.15f,.15f,-.01f),new Vector3(.43f,.27f,.175f),true);

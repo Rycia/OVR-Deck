@@ -370,6 +370,17 @@ partial class Deck {
                 Console.WriteLine("100 stereo frames plus readback (ms): "+timer.ElapsedMilliseconds);
             }
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"--resize-test")>=0){
+                foreach(int post in new[]{0,1,2}){
+                    int width=post==1?1320:1032,height=post==1?1080:1104;
+                    surface.Resize(width,post==2?2:1,post,height);
+                    view.Reanchor();view.Render(head,eyes,new[]{rig},0,false);
+                    int[] shot=surface.Capture();
+                    if(shot.Length!=2*width*height)throw new Exception("Stereo dimensions");
+                    int l=0,r=0;
+                    for(int j=0;j<shot.Length;j++)if(shot[j]!=0){if(j%(width*2)<width)l++;else r++;}
+                    if(l<5000||r<5000)throw new Exception("Rectangular stereo missing");
+                }
+                Console.WriteLine("Portrait and landscape stereo, post AA and readback passed");
                 surface.Resize(0,1);surface.Resize(1024,1);
                 view.Render(head,eyes,new[]{rig},0,false);
                 surface.Capture();
@@ -500,14 +511,14 @@ partial class Deck {
             if(enabled)throw new Exception("Dashboard hands flag retained");
             Console.WriteLine("Dashboard hand visibility flags passed.");
         }
-        autoSize=Stereo.Resolution(vr);
+        ReadHeadset(vr);
         settings=LoadSettings();
         if(!probe)TempoFeed.Start();
         if(probe)Midi.Init(null);
         else Midi.StartProfiles(System.IO.Path.Combine(dataDir,"Profiles.xml"),System.IO.Path.GetFullPath(FileAt(@"..\..\Presets\Midi")));
         if(probe&&Array.IndexOf(Environment.GetCommandLineArgs(),"--startup")<0)settings.adaptive=0;
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"--safe")>=0){
-            settings.texture=0;settings.cap=probe?0:1;settings.filter=0;settings.glow=settings.reflections=settings.detail=settings.mesh=0;settings.resolution=1024;settings.aa=1;settings.shadows=0;settings.adaptive=0;
+            settings.texture=0;settings.cap=probe?0:1;settings.filter=0;settings.glow=settings.reflections=settings.detail=settings.mesh=0;settings.resolution=50;settings.aa=1;settings.shadows=0;settings.adaptive=0;
         }
         if(!probe)LocalPlayer.Start(dataDir);
         OpenPanel();RefreshBudget();
@@ -524,7 +535,7 @@ partial class Deck {
         long nextCheck=0,nextResolution=2000,nextFocus=0;
         bool foreground=false,paused=true,preview=false;
         int lastIdle=-1;
-        long nextEye=0;
+        long nextEye=0,nextHeadset=0;
         
         double nextRender=0;
         int shown=-1;
@@ -535,7 +546,7 @@ partial class Deck {
             if(!probe){PlayerA.Tick(clock.ElapsedMilliseconds);PlayerB.Tick(clock.ElapsedMilliseconds);}
             if(probe && surface!=null && surface.size>0 && frames==12 && !probeChanged && !steady){
                 probeChanged=true;
-                settings.aa=2;settings.resolution=1024;
+                settings.aa=2;settings.resolution=50;
                 RestartGraphics();Upload();
                 Console.WriteLine("Probe refreshed both textures.");
             }
@@ -554,6 +565,10 @@ partial class Deck {
             for(int e=0;e<64&&vr.PollNextEvent(ref ev,(uint)Marshal.SizeOf(typeof(VREvent_t)));e++) {
                 PlayerA.KeyEvent((EVREventType)ev.eventType);PlayerB.KeyEvent((EVREventType)ev.eventType);
                 reset.Event((EVREventType)ev.eventType,clock.ElapsedMilliseconds);
+                if(ev.trackedDeviceIndex==0&&ev.eventType>=100&&ev.eventType<=102){
+                    if(ev.eventType==(uint)EVREventType.VREvent_TrackedDeviceActivated)connected=false;
+                    nextHeadset=0;
+                }
                 if(ev.eventType==(uint)EVREventType.VREvent_Quit) {
                     vr.AcknowledgeQuit_Exiting(); return;
                 }
@@ -565,6 +580,21 @@ partial class Deck {
             if(recenterRequest!=null&&recenterRequest.WaitOne(0)){
                 place=true;armedScene=0;nextFocus=0;
                 Console.WriteLine("Recenter requested by launcher.");
+            }
+            if(clock.ElapsedMilliseconds>=nextHeadset){
+                nextHeadset=clock.ElapsedMilliseconds+1500;
+                if(ReadHeadset(vr)){
+                    if(view!=null&&connected){view.Configure(vr);view.Reanchor();}
+                    nextEye=0;nextResolution=0;nextRender=0;place=true;
+                    if(connected)pace.Resume();
+                    if(!paused){
+                        overlay.HideOverlay(layers[0]);overlay.ClearOverlayTexture(layers[0]);
+                        shown=-1;grab=new Grab();booth.Cancel();CaptureHands(0);monitor.Pause();
+                        if(surface!=null)surface.Resize(0,1);
+                        paused=true;
+                    }
+                    foreach(var rig in rigs)rig.ResetAim();
+                }
             }
             bool dashboard=overlay.IsDashboardVisible();
             if(dashboard&&paused)pace.RefreshIfDue();
@@ -590,7 +620,7 @@ partial class Deck {
                 if(!preview)nextFocus=0;
                 Console.WriteLine(preview?"Calibration preview on":"Calibration preview off");
             }
-            bool idle=!preview&&(dashboard||!foreground);
+            bool idle=!connected||!preview&&(dashboard||!foreground);
             if(!idle){
                 vr.GetDeviceToAbsoluteTrackingPose(Space,pace.Prediction(),poses);
                 idle=!poses[0].bPoseIsValid;
@@ -614,7 +644,7 @@ partial class Deck {
             }
             if(elapsed>=nextResolution){
                 nextResolution=elapsed+2500;RefreshBudget();
-                if(settings.resolution==0)autoSize=Stereo.Resolution(vr);
+
             }
             if(paused){
                 if(view==null){view=new Stereo();view.Configure(vr);}

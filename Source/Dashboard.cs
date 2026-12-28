@@ -20,7 +20,7 @@ partial class Deck {
     static DashboardTab tab=DashboardTab.Graphics;
     static bool dirty=true,reposition;
     static readonly string dashboardVersion=FileVersionInfo.GetVersionInfo(typeof(Deck).Assembly.Location).FileVersion;
-    static int autoSize,hover=-1;
+    static int hover=-1;
     static string status="";
     static List<string> lines=new List<string>();
     static DateTime day;
@@ -49,7 +49,7 @@ partial class Deck {
         }
     }
     class Options {
-        public int resolution=0,aa=2,forward=54,height=-33,shadows=2,gestures=0,hand=100,pitch=0,yaw=0,roll=0;
+        public int resolution=100,aa=2,forward=54,height=-33,shadows=2,gestures=0,hand=100,pitch=0,yaw=0,roll=0;
         public int buttons=0,sliders=2,knobs=2,jogs=3,smooth=1,adaptive=511,focus=1,pointer=2,mesh=1,anchor=0,rotateText=1,resetDelayMs=250,jogGain=3;
         public int skinA,skinMixer,skinB,handSkin,environment,advanced=1,exposure=4,contacts=1,rhythm,world,texture=3;
         public int memory=3,cap,filter,detail=1,reflections=1,glow=1,nearOnly,shiftX,shiftY,shiftZ;
@@ -57,7 +57,7 @@ partial class Deck {
         public override string ToString(){return resolution+" "+aa+" "+forward+" "+height+" "+shadows+" "+gestures+" "+hand+" "+pitch+" "+yaw+" "+roll+" "+buttons+" "+sliders+" "+knobs+" "+jogs+" "+smooth+" "+(adaptive==0?0:1)+" "+focus+" "+memory+" "+cap+" "+filter+" "+detail+" "+reflections+" "+nearOnly+" "+shiftX+" "+shiftY+" "+shiftZ+" "+adaptive+" "+pointer+" "+mesh+" "+anchor+" "+rotateText+" "+resetDelayMs+" "+jogGain+" "+glow+" "+skins[skinA].id+" "+skins[skinMixer].id+" "+skins[skinB].id+" "+handStyles[handSkin].id+" "+environment+" "+advanced+" "+exposure+" "+contacts+" "+rhythm+" "+world+" "+texture;}
     }
     static Options settings=new Options(),draft=new Options();
-    static int[] sizes={0,1024,2048,3072,4096},samples={1,2,4,8};
+    static int[] sizes={25,50,75,100,125,150,200},samples={1,2,4,8};
     static int Angle(int[] a,int i){return i<a.Length && a[i]>=-90 && a[i]<=90?a[i]:0;}
     static int Choice(int[] a,int i,int max,int fallback){
         return i<a.Length&&a[i]>=0&&a[i]<=max?a[i]:fallback;
@@ -66,9 +66,9 @@ partial class Deck {
         try{
             if(File.Exists(prefs)){
                 int[] a=Array.ConvertAll(File.ReadAllText(prefs).Trim().Split(' '),int.Parse);
-                if(a.Length>=4 && Array.IndexOf(sizes,a[0])>=0 && Array.IndexOf(samples,a[1])>=0 &&
+                if(a.Length>=4 && Array.IndexOf(sizes,ScaleSetting(a[0]))>=0 && Array.IndexOf(samples,a[1])>=0 &&
                    a[2]>=15 && a[2]<=200 && a[3]>=-150 && a[3]<=100)
-                    return new Options{resolution=a[0],aa=a[1],forward=a[2],height=a[3],shadows=a.Length>4 && a[4]>=0 && a[4]<=3?a[4]:2,gestures=a.Length>5 && a[5]==1?1:0,hand=a.Length>6 && a[6]>=75 && a[6]<=125?a[6]:100,pitch=Angle(a,7),yaw=Angle(a,8),roll=Angle(a,9),
+                    return new Options{resolution=ScaleSetting(a[0]),aa=a[1],forward=a[2],height=a[3],shadows=a.Length>4 && a[4]>=0 && a[4]<=3?a[4]:2,gestures=a.Length>5 && a[5]==1?1:0,hand=a.Length>6 && a[6]>=75 && a[6]<=125?a[6]:100,pitch=Angle(a,7),yaw=Angle(a,8),roll=Angle(a,9),
                         buttons=Choice(a,10,2,0),sliders=Choice(a,11,2,2),knobs=Choice(a,12,3,2),
                         jogs=Choice(a,13,3,3),smooth=Choice(a,14,1,1),adaptive=Choice(a,26,511,Choice(a,15,1,1)*127)|(a.Length<34&&Choice(a,15,1,1)!=0?GlowBit:0),
                         glow=Choice(a,33,1,Choice(a,21,2,1)==0?0:1),pointer=Choice(a,27,2,2),mesh=Choice(a,28,1,1),anchor=Choice(a,29,1,0),rotateText=Choice(a,30,1,1),resetDelayMs=Choice(a,31,1000,250),jogGain=Choice(a,32,6,3),focus=Choice(a,16,1,1),
@@ -91,22 +91,24 @@ partial class Deck {
             filter=0;
         }
         activeShadows=preview?0:DesiredShadows();
-        if(surface!=null&&surface.size==n&&surface.samples==aa&&surface.filter==filter)return;
+        int width=Columns(n),height=Rows(n);
+        if(surface!=null&&surface.size==width&&surface.height==height&&surface.samples==aa&&surface.filter==filter)return;
         if(surface!=null)overlay.ClearOverlayTexture(layers[0]);
         try{
-            if(surface==null)surface=new Surface(n,aa,filter);
-            else surface.Resize(n,aa,filter);
+            if(surface==null)surface=new Surface(width,aa,filter,height);
+            else surface.Resize(width,aa,filter,height);
         }catch(Exception ex){
             Console.WriteLine("Graphics fallback: "+ex.Message);
             if(surface==null){
                 overlay.ClearOverlayTexture(panel);
-                ResetGPU();surface=new Surface(1024,1);Upload();
-            }else surface.Resize(1024,1);
-            settings.texture=0;settings.glow=0;settings.filter=0;settings.resolution=1024;settings.aa=1;settings.shadows=0;settings.adaptive=0;
+                ResetGPU();surface=new Surface(Columns(1024),1,0,Rows(1024));Upload();
+            }else surface.Resize(Columns(1024),1,0,Rows(1024));
+            settings.texture=0;settings.glow=0;settings.filter=0;settings.resolution=50;settings.aa=1;settings.shadows=0;settings.adaptive=0;
             activeShadows=0;draft=settings.Copy();
-            status="Unsupported setting. Using 1K with AA off.";
+            status="Unsupported setting. Reduced resolution and disabled AA.";
         }
-        Console.WriteLine("Running "+surface.size+" px per eye / "+surface.samples+" sample(s), shadows "+activeShadows);
+        Check(overlay.SetOverlayTexelAspect(layers[0],surface.height/(float)surface.size));
+        Console.WriteLine("Running "+surface.size+"x"+surface.height+" px per eye / "+surface.samples+" sample(s), shadows "+activeShadows);
     }
     [DllImport("DeckRenderer.dll",EntryPoint="Stop")] static extern void ResetGPU();
     [DllImport("DeckRenderer.dll")] static extern int Panel(IntPtr pixels,int stride,out IntPtr ptr);
@@ -194,7 +196,7 @@ partial class Deck {
         if(id>=100&&id<=117||id==121)Midi.ClickProfile(id);
         if(id>=118&&id<=120)Midi.FileAction(id);
         if(id==76&&!probe)Toggle();
-        if(id>=10 && id<=14)draft.resolution=sizes[id-10];
+        if(id>=10 && id<=16)draft.resolution=sizes[id-10];
         if(id>=20 && id<=23)draft.aa=samples[id-20];
         if(id==30||id==31)draft.forward=Math.Max(15,Math.Min(200,draft.forward+(id==30?-1:1)));
         if(id==32||id==33)draft.height=Math.Max(-150,Math.Min(100,draft.height+(id==32?-1:1)));
@@ -226,7 +228,7 @@ partial class Deck {
         if(id==207||id==208)draft.resetDelayMs=Math.Max(0,Math.Min(1000,draft.resetDelayMs+(id==207?-50:50)));
         if(id==209||id==210)draft.jogGain=Math.Max(0,Math.Min(6,draft.jogGain+(id==209?-1:1)));
         if(id==197||id==198)draft.mesh=id-197;
-        if(id==96){draft.texture=0;draft.cap=1;draft.filter=0;draft.glow=draft.detail=draft.reflections=draft.mesh=0;draft.resolution=1024;draft.aa=1;draft.shadows=0;draft.adaptive=0;}
+        if(id==96){draft.texture=0;draft.cap=1;draft.filter=0;draft.glow=draft.detail=draft.reflections=draft.mesh=0;draft.resolution=50;draft.aa=1;draft.shadows=0;draft.adaptive=0;}
         if(id==97)draft.focus=1-draft.focus;
         if((id>=221&&id<=241)||refreshed||selectedHand||(id>=410&&id<410+skins.Count)||(id>=190&&id<=198)||(id>=200&&id<=210)||(id>=170&&id<=175)||(id>=140&&id<=167)||(id>=80&&id<=97)||(id>=60 && id<=66)||(id>=10 && id<=40)||id==45||(id>=50 && id<=53)){
             bool graphics=id>=140&&id<=164||draft.resolution!=settings.resolution||draft.aa!=settings.aa||draft.adaptive!=settings.adaptive||draft.shadows!=settings.shadows;
@@ -329,12 +331,12 @@ partial class Deck {
             using(var g=Graphics.FromImage(logo))Logo(g);
             logo.Save(FileAt("Deck.png"),ImageFormat.Png);
         }
-        autoSize=2880;
+        UpdateEye("fixture","Quest 3",0,0);
         prefs=FileAt("test-settings.txt");
         var legacy=new Options{adaptive=158,resolution=3072};
         File.WriteAllText(prefs,string.Join(" ",legacy.ToString().Split(' '),0,34));
         var restored=LoadSettings();
-        if(restored.skinA!=0||restored.skinMixer!=0||restored.skinB!=0||restored.adaptive!=158||restored.glow!=1)
+        if(restored.resolution!=150||restored.skinA!=0||restored.skinMixer!=0||restored.skinB!=0||restored.adaptive!=158||restored.glow!=1)
             throw new Exception("Legacy finish defaults");
         using(var b=Paint())b.Save(FileAt("Dashboard.png"),ImageFormat.Png);
         Click(Hit(352,150));
@@ -344,6 +346,11 @@ partial class Deck {
             throw new Exception("Graphics tab controls");
         foreach(var a in targets)foreach(var other in targets)
             if(a.Key!=other.Key&&a.Value.IntersectsWith(other.Value))throw new Exception("Rendering controls overlap");
+        for(int i=0;i<7;i++){
+            Click(Hit(450+i*90,250));
+            if(LoadSettings().resolution!=sizes[i])throw new Exception("Eye scale button");
+        }
+        Click(13);
         Click(Hit(570,721));Click(Hit(1120,721));
         if(LoadSettings().glow!=0||Dynamic(GlowBit)||!Dynamic(ReflectionBit))throw new Exception("Glow off or isolation");
         Click(Hit(866,721));Click(Hit(1120,721));
@@ -470,7 +477,7 @@ partial class Deck {
         }
         Click(0);Click(96);Click(97);
         var low=LoadSettings();
-        if(low.resolution!=1024||low.aa!=1||low.adaptive!=0||low.focus!=0||low.shadows!=0||low.glow!=0)
+        if(low.resolution!=50||low.aa!=1||low.adaptive!=0||low.focus!=0||low.shadows!=0||low.glow!=0)
             throw new Exception("Recovery settings");
         for(int i=0;i<8;i++){
             Click(i==7?167:190+i);

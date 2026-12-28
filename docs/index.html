@@ -275,13 +275,13 @@ Deck2.NUDGE = Off</pre>
 <article id="graphics"><small>Dashboard &nbsp; / &nbsp; 17</small><h1 tabindex="-1">Graphics & lighting</h1><p class="lead">Start with Balanced and compare one setting at a time. Select Lighting to adjust the look of the whole booth independently of each skin.</p>
 <figure><a href="images/Dashboard.webp"><img src="images/Dashboard.webp" loading="lazy" alt="Presets apply several controls at once. Your per-module skin choices stay in place."></a><figcaption>Presets apply several controls at once. Your per-module skin choices stay in place.</figcaption></figure>
 <div class="overflow"><table><tr><th>Preset</th><th>Resolution ceiling</th><th>Overlay rate</th><th>AA</th></tr>
-<tr><td>Potato</td><td>1K</td><td>30</td><td>Off</td></tr>
-<tr><td>Performance</td><td>2K</td><td>60</td><td>FXAA</td></tr>
-<tr><td>Balanced</td><td>SteamVR Auto</td><td>Native</td><td>2× MSAA</td></tr>
-<tr><td>Ultra</td><td>4K</td><td>Native</td><td>4× MSAA</td></tr>
+<tr><td>Potato</td><td>50%</td><td>30</td><td>Off</td></tr>
+<tr><td>Performance</td><td>75%</td><td>60</td><td>FXAA</td></tr>
+<tr><td>Balanced</td><td>100%</td><td>Native</td><td>2× MSAA</td></tr>
+<tr><td>Ultra</td><td>200%</td><td>Native</td><td>4× MSAA</td></tr>
 </table></div><h2>Rendering</h2>
 <figure><a href="images/Rendering.webp"><img src="images/Rendering.webp" loading="lazy" alt="Dynamic works separately on each row. Leave it off for any setting you want to hold steady within the VRAM budget."></a><figcaption>Dynamic works separately on each row. Leave it off for any setting you want to hold steady within the VRAM budget.</figcaption></figure>
-<ul><li><b>Resolution per eye</b> sets the square overlay texture from 1024 to 4096. Auto follows the larger recommended eye dimension. This leaves VRChat’s render settings alone.</li>
+<ul><li><b>Resolution per eye</b> scales the width and height of each eye together. The row shows the 100% reference. Next frame shows the effective size. Select 100% to stay within the reference, or a higher ceiling to allow supersampling. This leaves VRChat’s render settings alone.</li>
 <li><b>Multisampling</b> softens geometry edges at 2×, 4× or 8×. Start at 2× if rails shimmer. <b>Post AA</b> runs after MSAA. FXAA is lightweight and can soften print. Compare SMAA for fine lettering. The hybrid shortcut selects 2× MSAA plus SMAA.</li>
 <li><b>Shadows</b> selects Off, Low, Medium or High for baked contact shading. Medium and High also support moving hand shadows.</li>
 <li><b>Reflections</b> chooses neutral Studio, colored Club or Off. Metal responds to a studio cubemap and virtual light strips. Scene tint is optional and off by default.</li>
@@ -301,14 +301,23 @@ Deck2.NUDGE = Off</pre>
 <figure><a href="images/Quality.webp"><img src="images/Quality.webp" loading="lazy" alt="Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue."></a><figcaption>Native follows the headset. Every cap is limited to the headset rate. Lower caps reduce redraws while tracking and MIDI continue.</figcaption></figure>
 <h2>Choose a VRAM budget</h2>
 <p>Start at <b>512 MiB</b>, the default for new installs and Balanced. Existing settings keep your selection. Choose Auto to follow the DXGI process budget. Selecting a budget alone keeps your current graphics options. Choosing a preset also changes AA, texture size and other controls.</p>
-<div class="overflow"><table><tr><th>Budget</th><th>Preset</th><th>2K ceiling</th><th>4K ceiling</th></tr>
-<tr><td>128 MiB</td><td>Potato</td><td>1280 px</td><td>1312 px</td></tr>
-<tr><td>256 MiB</td><td>Performance</td><td>1552 px</td><td>1792 px</td></tr>
-<tr><td>512 MiB</td><td>Balanced</td><td>2048 px</td><td>2912 px</td></tr>
-<tr><td>1024 MiB</td><td>Ultra</td><td>2048 px</td><td>3920 px</td></tr></table></div>
-<p>These are calculated per-eye examples with Dynamic resolution, Studio, no post AA and no timing pressure. To compare budgets directly, the examples use the same requested ceilings and 2× MSAA, with adaptive AA and textures reduced to Off and 256 px respectively at 128 MiB. The preset column shows which preset selects each budget. Presets have their own ceilings.</p>
-<p><b>Resolution → Dynamic</b> checks the cost of each possible size using the active maps, AA and eye buffers. At 50% of budget or less it allows your full ceiling. At 75% it targets the midpoint between 1024 and your ceiling. At 90% it reaches the 1024 floor. The app chooses the largest size that satisfies its own memory estimate, so freeing memory by resizing does not cause an immediate jump back up. For 128 MiB the percentages apply to the 34 MiB available after the fixed reserve.</p>
-<p>If text looks blurry, check <b>Graphics → Rendering</b> for your ceiling and the next frame size. Select Balanced or enable Dynamic on both multisampling and texture size. With a tight budget, fixed large maps can consume the space needed for text clarity even at 1K. Check Stats after closing the dashboard.</p>
+<p>Potato uses 128 MiB, Performance 256 MiB, Balanced 512 MiB and Ultra 1024 MiB. For the smallest budget enable Dynamic on texture size and multisampling to keep more room for eye pixels.</p>
+<h2>Read the per-eye scale</h2>
+<p>These are requested dimensions for a Quest 3. Each percentage scales both axes. The deck occupies the same physical space at every setting.</p>
+<div class="overflow"><table><tr><th>Scale</th><th>Per eye</th><th>Pixel count relative to 100%</th></tr>
+<tr><td>25%</td><td>516 × 552</td><td>0.0625×</td></tr>
+<tr><td>50%</td><td>1032 × 1104</td><td>0.25×</td></tr>
+<tr><td>75%</td><td>1548 × 1656</td><td>0.5625×</td></tr>
+<tr><td>100%</td><td>2064 × 2208</td><td>1×</td></tr>
+<tr><td>125%</td><td>2580 × 2760</td><td>1.5625×</td></tr>
+<tr><td>150%</td><td>3096 × 3312</td><td>2.25×</td></tr>
+<tr><td>200%</td><td>4128 × 4416</td><td>4×</td></tr>
+</table></div>
+<p><b>Panel</b> means the driver model matches a known Quest 1, 2, Pro, 3, 3S, Index or Vive Pro 2 profile. <b>SteamVR</b> uses the recommended render size when the model is unknown. This can include lens correction and supersampling. Some streaming drivers report a different model. <b>Fallback</b> uses 2048 × 2048 until a valid reading arrives.</p>
+<p>Keep SteamVR running when switching headsets. OVR Deck checks device events and polls every 1.5 seconds, hides the booth without a valid pose and refreshes the eye dimensions and tracking after reconnection. If SteamVR exits, launch OVR Deck again after restarting SteamVR.</p>
+<p>With Dynamic enabled, ceilings over 100% start at up to 100%. Each six seconds of spare time allows another 25 percentage points. Two stressed samples remove the extra allowance. Disable Dynamic to request your chosen percentage immediately. The memory budget still applies.</p>
+<p><b>Resolution → Dynamic</b> checks the cost of each possible size using the active maps, AA and eye buffers. At 50% of budget or less it allows your full ceiling. At 75% it targets the midpoint between 25% and your ceiling. At 90% it reaches the 25% floor. The app chooses the largest size that satisfies its own memory estimate, so freeing memory by resizing does not cause an immediate jump back up. For 128 MiB the percentages apply to the 34 MiB available after the fixed reserve.</p>
+<p>If text looks blurry, check <b>Graphics → Rendering</b> for your ceiling and the next frame size. Select Balanced or enable Dynamic on both multisampling and texture size. With a tight budget, fixed large maps can consume the space needed for text clarity even at 25%. Check Stats after closing the dashboard.</p>
 <h2>Set a texture budget</h2>
 <p>Open <b>Graphics → Performance → Max texture size</b>. Start at 1024 for a busy world. For close inspection of fine lettering on a painted skin, try 2048. The ceiling applies to deck, hand and table materials and each custom HDR cube face. The dashboard, printed label atlas, track art and player screens keep their own resolution. Files on disk stay untouched.</p>
 <p>At 128 MiB, Dynamic sets a 256 px texture cap. For larger budgets <b>Dynamic</b> checks available DXGI process headroom and the selected VRAM budget about every 2.5 seconds while active. Below 192 MiB of headroom or over the material allowance it drops one step, down to 256. It reserves space for eye buffers first. Six healthy samples with room for the larger maps and over 384 MiB of remaining DXGI headroom allow one step back up. Restoration reads one map at a time in the background. Turn Dynamic off to keep a fixed ceiling. Existing settings keep it off. New installations enable it.</p>
@@ -332,17 +341,17 @@ Deck2.NUDGE = Off</pre>
 <tr><td>Same motion, Luxury decks and Catscratch mixer</td><td>5.625 ms</td><td>8.510 ms</td><td>5</td></tr></table></div>
 <p>The light map refresh adds one draw when contact shadows change. Load varied during testing. The still 2K medians ranged from 1.253 to 1.668 ms. These scenes change several things at once, so their differences do not measure the cost of a single feature. Test your own scene with Stats.</p>
 <h2>Make room for a busy world</h2>
-<ol><li>Start with <b>Performance</b>. Lowering 4K to 2K cuts the number of pixels by 75% per eye. FPS gains depend on which work is limiting the PC. Try a 60 or 45 FPS overlay cap before changing game settings.</li>
+<ol><li>Start with <b>Performance</b>. Lowering 100% to 50% cuts the number of pixels by 75% per eye. FPS gains depend on which work is limiting the PC. Try a 60 or 45 FPS overlay cap before changing game settings.</li>
 <li>Use <b>Graphics → Performance</b> to choose Auto VRAM or 128, 256, 512 or 1024 MiB. Auto follows the GPU budget. The estimate combines a 94 MiB reserve, render targets and unique active material maps including mip levels. A 2K stereo view at 2× MSAA without post AA uses about 112 MiB for render targets alone. Driver, game and compositor use additional memory. A tight budget can reduce quality even at fixed settings.</li>
 <li>Set <b>Deck detail</b> Low and turn off Detailed hands. These simplify grips, knob ribs and meshes. Compare reflections Off and glow Off. Keep text legible before increasing AA.</li>
-<li>Enable <b>Dynamic</b> for expensive rows. A 2K selection stays at or below 2048. Timing starts at full quality and ignores the first two sampling windows. Two slow windows below 86% of target or sustained GPU pressure can reduce quality. Timing alone can trim up to 20% of the resolution range above 1K. Recovery waits eight stable seconds before counting six healthy seconds per upgrade. Distance can also reduce detail.</li>
+<li>Enable <b>Dynamic</b> for expensive rows. A 100% selection stays at or below the reference size. Timing starts at full quality and ignores the first two sampling windows. Two slow windows below 86% of target or sustained GPU pressure can reduce quality. Timing alone can trim up to 20% of the resolution range above 25%. Recovery waits eight stable seconds before counting six healthy seconds per upgrade. Distance can also reduce detail.</li>
 <li><b>Pause on tab out</b> arms after the VR app gets foreground focus. The dashboard and tracking loss pause booth drawing. Looking away can skip rendering too. This does not stop local playback.</li>
 </ol><h2>Record a fair comparison</h2>
 <figure><a href="images/Stats.webp"><img src="images/Stats.webp" loading="lazy" alt="Stats retains the last minute of active samples. The empty view appears before a run."></a><figcaption>Stats retains the last minute of active samples. The empty view appears before a run.</figcaption></figure>
 <ol><li>Close the dashboard. Play the same pair of tracks for 60 seconds in one world. Look at the deck and turn your head the same way each run.</li>
-<li>Open <b>Stats → Export CSV</b>. Compare overlay CPU and GPU, SteamVR scene time, dropped frames, effective size and quality tier. CPU excludes pacing waits. GPU excludes compositor work. The graph clips at 3 ms. CSV keeps full half-second samples.</li>
+<li>Open <b>Stats → Export CSV</b>. Compare overlay CPU and GPU, SteamVR scene time, dropped frames, effective size and quality tier. CPU excludes pacing waits. GPU excludes compositor work. The graph clips at 3 ms. CSV keeps full half-second samples. The eye_px and eye_height_px fields give width and height.</li>
 <li>Repeat with one setting changed. For an overlay-off baseline compare SteamVR frame timing with OVR Deck closed in the same scene. Check motion and input lag as well as the averages.</li>
-</ol><aside>If you cannot reach the panel, run <b>Low Graphics.cmd</b> from the build folder. It requests 1K at 30 FPS with reduced detail, no shadows and no AA. The equivalent flag is <code>--safe</code>. Then choose a preset to keep.</aside>
+</ol><aside>If you cannot reach the panel, run <b>Low Graphics.cmd</b> from the build folder. It requests 50% at 30 FPS with reduced detail, no shadows and no AA. The equivalent flag is <code>--safe</code>. Then choose a preset to keep.</aside>
 </article>
 <article id="skins"><small>Customization &nbsp; / &nbsp; 19</small><h1 tabindex="-1">Module skins</h1><p class="lead">In Graphics → Skins choose Deck A, Mixer, Deck B or All modules first. Then choose a finish. Your wood slab and rails remain shared.</p>
 <p>Choose <strong>Refresh</strong> here after you install, edit or remove a module skin. Selections follow folder names. Removing a selected finish returns that module to Studio. Deck A and B list deck-compatible finishes, Mixer lists mixer finishes and All modules shows only finishes with both sets.</p>
@@ -539,7 +548,7 @@ Deck2.NUDGE = Off</pre>
 39–44  environment advanced exposure contacts rhythm world
 45     texture</pre>
 <p>Environment uses 0–4 in button order. Advanced layers and contacts default to 1. Exposure 4 means 0 EV, with values 0–8. Rhythm uses 0 for Off, 1 for Level and 2 for Beat. World enables scene tint at 1. Both default to 0.</p>
-<p>Resolution stores pixels (0 for Auto). AA uses 1 for Off. Forward and height are cm, shifts mm, angles degrees. Memory uses 0 for Auto and 1–4 for 128, 256, 512 and 1024 MiB. The default is 3. Cap and jog gain are list indices. Adaptive adds flags for resolution 1, MSAA 2, post AA 4, shadows 8, reflections 16, deck mesh 32, hands 64, glow 128 and texture size 256. Texture indices 0–3 select 256, 512, 1024 and 2048 respectively. Studio is always 0. For handSkin, 0 selects Skeleton and 1 selects Facet. Custom IDs follow the folder name, so adding another skin preserves your selection. Prefer restoring the whole file to hand-editing positions.</p></details>
+<p>Resolution stores the percentage. Legacy Auto and 2048 map to 100%, 1024 to 50%, 3072 to 150% and 4096 to 200%. AA uses 1 for Off. Forward and height are cm, shifts mm, angles degrees. Memory uses 0 for Auto and 1–4 for 128, 256, 512 and 1024 MiB. The default is 3. Cap and jog gain are list indices. Adaptive adds flags for resolution 1, MSAA 2, post AA 4, shadows 8, reflections 16, deck mesh 32, hands 64, glow 128 and texture size 256. Texture indices 0–3 select 256, 512, 1024 and 2048 respectively. Studio is always 0. For handSkin, 0 selects Skeleton and 1 selects Facet. Custom IDs follow the folder name, so adding another skin preserves your selection. Prefer restoring the whole file to hand-editing positions.</p></details>
 <h2>Installed files</h2>
 <ul><li><b>Presets/Midi</b> holds five factory INIs, your own files and Template.ini.txt. Missing factory files are created on startup. See <a href="#custom">Make a MIDI preset</a>.</li>
 

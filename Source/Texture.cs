@@ -23,7 +23,7 @@ partial class Deck {
     }
     partial class Surface : IDisposable {
         const string DLL="DeckRenderer.dll";
-        [DllImport(DLL)] static extern int Start(int n,int aa,int filter,out IntPtr texture);
+        [DllImport(DLL)] static extern int Start(int n,int height,int aa,int filter,out IntPtr texture);
         [DllImport(DLL)] static extern int Wood(IntPtr pixels,int width,int height,int stride,int slot);
         // One set of emitter footprints for both eye views and both mesh LODs.
         // Dimensions are millimetres, like the source control geometry.
@@ -104,20 +104,22 @@ partial class Deck {
             [In] Vector3[] left,[In] Vector3[] right,[In] Frame[] frames,[In] Vector4[] controls,[In] int[] ends,int mask,[In] int[] rects,int lod,out Stats report);
         [DllImport(DLL)] static extern int ReadPixels([Out] int[] pixels);
         [DllImport(DLL)] static extern void Stop();
-        [DllImport(DLL)] static extern int ResizeEyes(int n,int aa,int filter,out IntPtr texture);
-        public int size,samples,filter;
-        public void Resize(int n,int aa,int post=0){
+        [DllImport(DLL)] static extern int ResizeEyes(int n,int height,int aa,int filter,out IntPtr texture);
+        public int size,height,samples,filter;
+        public void Resize(int n,int aa,int post=0,int rows=0){
+            int h=rows>0?rows:n;
             filter=post;
             IntPtr handle;
-            Marshal.ThrowExceptionForHR(ResizeEyes(n,aa,filter,out handle));
-            size=n;samples=aa;texture.handle=handle;
+            Marshal.ThrowExceptionForHR(ResizeEyes(n,h,aa,filter,out handle));
+            size=n;height=h;samples=aa;texture.handle=handle;
         }
         Texture_t texture;
-        public Surface(int n,int aa=4,int post=0){
+        public Surface(int n,int aa=4,int post=0,int rows=0){
+            height=rows>0?rows:n;
             filter=post;
             size=n;samples=aa;
             IntPtr handle;
-            Marshal.ThrowExceptionForHR(Start(n,aa,filter,out handle));
+            Marshal.ThrowExceptionForHR(Start(n,height,aa,filter,out handle));
             SetCap();
             bool packaged=System.IO.Directory.Exists(FileAt("Assets"));
             string table=packaged?@"Assets\Table\":"";
@@ -226,7 +228,7 @@ partial class Deck {
             if(count!=0)loaded=true;
         }
         public int[] Capture(){
-            int[] pixels=new int[2*size*size];
+            int[] pixels=new int[2*size*height];
             Marshal.ThrowExceptionForHR(ReadPixels(pixels));
             return pixels;
         }
