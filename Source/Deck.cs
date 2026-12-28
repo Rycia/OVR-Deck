@@ -181,6 +181,68 @@ partial class Deck {
     }
     // Offline only. Synchronize each sample to the GPU event, letting the
     // previous frame timestamp resolve before the next Draw polls it.
+    static void TextureBench(){
+        int paint=skins.FindIndex(f=>f.name=="Preset"&&f.Supports(3));
+        if(paint<1)throw new Exception("Texture benchmark requires the bundled Preset");
+        var head=new HmdMatrix34_t{m0=1,m5=1,m10=1};Place(head);
+        var view=new Stereo();
+        var hands=new Rig[0];
+        settings=new Options{adaptive=TextureBit,shadows=2,memory=4};
+        using(surface=new Surface(1024,1)){
+            Action draw=()=>{view.Render(head,eyes,hands,0,false);};
+            draw();int shared=materialBytes;
+            settings.skinA=SkinIndex(new[]{3},0);draw();
+            if(materialBytes<=shared)throw new Exception("Specialty maps missing");
+            settings.skinA=0;draw();
+            if(materialBytes!=shared)throw new Exception("Specialty maps retained");
+            settings.skinA=paint;draw();int one=materialBytes;
+            settings.skinB=paint;draw();int pair=materialBytes;
+            settings.skinMixer=paint;draw();int all=materialBytes;
+            Console.WriteLine("Material MiB Studio {0:F2}, one deck {1:F2}, both {2:F2}, plus mixer {3:F2}",
+                shared/1048576.0,one/1048576.0,pair/1048576.0,all/1048576.0);
+            if(one<=shared||pair!=one||all<=pair)throw new Exception("Texture sharing");
+            int previous=Int32.MaxValue;
+            TexturePressure(1000,257,256,0);
+            if(TextureTarget!=1024)throw new Exception("Configured budget pressure");
+            textureLimit=2048;
+            for(int cap=2048;cap>=256;cap/=2){
+                if(cap<2048)TexturePressure(128,0,1024,0);
+                draw();
+                if(TextureTarget!=cap||materialBytes>=previous)throw new Exception("Texture pressure");
+                previous=materialBytes;
+                float[] samples=new float[121];
+                var clock=Stopwatch.StartNew();
+                for(int k=-80;k<samples.Length;k++){
+                    while(!surface.Ready()){
+                        if(clock.ElapsedMilliseconds>30000)throw new TimeoutException("Texture benchmark");
+                        System.Threading.Thread.Yield();
+                    }
+                    draw();if(k>=0)samples[k]=stats.gpu;
+                }
+                Array.Sort(samples);
+                Console.WriteLine("Texture {0} materials {1:F2} skins {2:F2} MiB median {3:F3} p95 {4:F3} ms draws {5}",
+                    cap,materialBytes/1048576.0,skinBytes/1048576.0,samples[60],samples[114],stats.draws);
+            }
+            for(int cap=512;cap<=2048;cap*=2){
+                for(int i=0;i<5;i++)TexturePressure(1024,128,1024,surface.Growth);
+                if(TextureTarget!=cap/2)throw new Exception("Texture hysteresis");
+                TexturePressure(1024,128,1024,surface.Growth);draw();
+                var timer=Stopwatch.StartNew();
+                while(surface.Restoring){
+                    if(timer.ElapsedMilliseconds>30000)throw new TimeoutException("Map restoration");
+                    System.Threading.Thread.Sleep(5);draw();
+                }
+                if(TextureTarget!=cap||materialBytes<=previous)throw new Exception("Texture recovery");
+                previous=materialBytes;
+            }
+            if(materialBytes!=all)throw new Exception("Incomplete texture restore");
+            settings.skinA=settings.skinB=settings.skinMixer=0;draw();
+            if(materialBytes!=shared)throw new Exception("Texture eviction");
+            settings.adaptive=0;settings.texture=2;TexturePressure(0,600,128,0);draw();
+            if(TextureTarget!=1024)throw new Exception("Fixed texture ceiling");
+            Console.WriteLine("Sharing, eviction, pressure, restoration and fixed ceiling passed.");
+        }
+    }
     static void LightingBench(){
         var head=new HmdMatrix34_t{m0=1,m5=1,m10=1};
         Place(head);
@@ -445,7 +507,7 @@ partial class Deck {
         else Midi.StartProfiles(System.IO.Path.Combine(dataDir,"Profiles.xml"),System.IO.Path.GetFullPath(FileAt(@"..\..\Presets\Midi")));
         if(probe&&Array.IndexOf(Environment.GetCommandLineArgs(),"--startup")<0)settings.adaptive=0;
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"--safe")>=0){
-            settings.cap=probe?0:1;settings.filter=0;settings.glow=settings.reflections=settings.detail=settings.mesh=0;settings.resolution=1024;settings.aa=1;settings.shadows=0;settings.adaptive=0;
+            settings.texture=0;settings.cap=probe?0:1;settings.filter=0;settings.glow=settings.reflections=settings.detail=settings.mesh=0;settings.resolution=1024;settings.aa=1;settings.shadows=0;settings.adaptive=0;
         }
         if(!probe)LocalPlayer.Start(dataDir);
         OpenPanel();RefreshBudget();
@@ -766,6 +828,7 @@ partial class Deck {
             if(offline&&scanTest>=0){LocalPlayer.ScanTest(args[scanTest+1]);return 0;}
             if(offline&&!tagReaderReady)return 1;
             if(Array.IndexOf(args,"--panel-test")>=0){TestPanel();return 0;}
+            if(offline&&Array.IndexOf(args,"--texture-bench")>=0){TextureBench();return 0;}
             if(offline&&Array.IndexOf(args,"--lighting-bench")>=0){LightingBench();return 0;}
             if(offline&&Array.IndexOf(args,"--skin-test")>=0){using(var gpu=new Surface(1024))gpu.TestSkins();return 0;}
             if(offline&&Array.IndexOf(args,"--package-test")>=0){LocalPlayer.PackageTest();return 0;}

@@ -123,6 +123,16 @@ partial class Deck {
         [DllImport(DLL)] static extern int SetHandSkin(byte[] bytes,int size,int color,int textured);
         int appliedHand=-1;
         static int HandSlot(int j){return j>=5?51+j:j==4?43:33+j;}
+        static void HandLight(System.Drawing.Bitmap b){
+            booth.anim[71]=Vector4.Zero;
+            Vector3 sum=Vector3.Zero;int lit=0;
+            for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+                var c=b.GetPixel(x*b.Width/32,y*b.Height/32);
+                if(c.R+c.G+c.B<48)continue;
+                sum+=new Vector3(c.R*c.R,c.G*c.G,c.B*c.B);lit++;
+            }
+            if(lit>0)booth.anim[71]=new Vector4(sum/(65025f*lit),1);
+        }
         void BindHands(int index){
             var h=handStyles[index];
             booth.anim[71]=Vector4.Zero;
@@ -135,18 +145,6 @@ partial class Deck {
                 }
                 for(int j=0;j<h.maps.Length;j++){
                     if(h.maps[j]==null)ClearSkinMap(HandSlot(j));
-                    else if(j==3&&h.maps[j].EndsWith(".png",StringComparison.OrdinalIgnoreCase)){
-                        using(var b=Finish.Read(h.maps[j])){
-                            UploadMap(b,HandSlot(j));
-                            Vector3 sum=Vector3.Zero;int lit=0;
-                            for(int y=0;y<32;y++)for(int x=0;x<32;x++){
-                                var c=b.GetPixel(x*b.Width/32,y*b.Height/32);
-                                if(c.R+c.G+c.B<48)continue;
-                                sum+=new Vector3(c.R*c.R,c.G*c.G,c.B*c.B);lit++;
-                            }
-                            if(lit>0)booth.anim[71]=new Vector4(sum/(65025f*lit),1);
-                        }
-                    }
                     else LoadSkinTexture(h.maps[j],HandSlot(j),j==5||j==2&&(h.flags&32)!=0);
                 }
                 Marshal.ThrowExceptionForHR(SetHandSkin(bytes,bytes==null?0:bytes.Length,h.color,h.flags&1));

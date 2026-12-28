@@ -224,17 +224,6 @@ partial class Deck {
         // Slots 33–36 hold hand maps. Module normal and AO follow them.
         static int ModuleSlot(int module,int j){return (j<3?24:j<5?28:29)+3*j+module;}
         [DllImport(DLL)] static extern int SkinBC7(byte[] file,int size,int slot);
-        static void LoadSkinTexture(string path,int slot,bool packed,bool decal=false){
-            if(path.EndsWith(".dds",StringComparison.OrdinalIgnoreCase)){
-                if(decal||new FileInfo(path).Length>320L*1024*1024)throw new InvalidDataException("Invalid DDS");
-                var bytes=File.ReadAllBytes(path);
-                Marshal.ThrowExceptionForHR(SkinBC7(bytes,bytes.Length,slot));return;
-            }
-            using(var map=Finish.Read(path,decal?792:2048,packed)){
-                if(decal&&(map.Width!=336||map.Height!=792))throw new InvalidDataException("Expected a 336 x 792 decal sheet");
-                UploadMap(map,slot);
-            }
-        }
         void ApplyFinish(int module,int index){
             if(!skins[index].Supports(module))index=0;
             if(applied[module]!=index){
@@ -296,7 +285,6 @@ partial class Deck {
             if(effective[0]!=custom||effective[1]!=0||SkinIndex(new[]{-1},0)!=0)throw new Exception("Skin recovery");
             Console.WriteLine("Skin textures, independent assignments, missing and damaged PNG fallback and recovery passed.");
         }
-        [System.Runtime.InteropServices.DllImport(DLL)] static extern void ClearSkinMap(int slot);
     }
     static void SkinPanel(Graphics g){
         int pages=SkinPages();

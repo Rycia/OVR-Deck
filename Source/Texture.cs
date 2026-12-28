@@ -118,23 +118,17 @@ partial class Deck {
             size=n;samples=aa;
             IntPtr handle;
             Marshal.ThrowExceptionForHR(Start(n,aa,filter,out handle));
-            for(int i=0;i<3;i++)using(var b=i==2?Stereo.LabelMap():new System.Drawing.Bitmap(FileAt((System.IO.Directory.Exists(FileAt("Assets"))?@"Assets\Table\":"")+(i==0?"WoodDiffuse.jpg":"WoodRough.jpg")))){
-                UploadMap(b,i);
-            }
-            // Shared mip chains for both players and the mixer. BGRA8, no per-frame uploads.
-            string root=System.IO.Directory.Exists(FileAt("Assets"))?@"Assets\Materials\":"";
-            int slot=13;
-            foreach(string name in new[]{"Metal009","Metal032","Plastic001","Cardboard001","Metal048A","PaintedMetal001"}){
-                if(slot==16)slot=19;
-                byte[] data=System.IO.File.ReadAllBytes(FileAt(root+name+".pbr"));
-                if(data.Length!=512*512*4)throw new System.IO.InvalidDataException(name);
-                var pin=GCHandle.Alloc(data,GCHandleType.Pinned);
-                try{Marshal.ThrowExceptionForHR(Wood(pin.AddrOfPinnedObject(),512,512,2048,slot++));}
-                finally{pin.Free();}
-            }
-            using(var paper=new System.Drawing.Bitmap(FileAt(root+"Cardboard.jpg")))UploadMap(paper,22);
-            using(var gold=new System.Drawing.Bitmap(FileAt(root+"Gold.jpg")))UploadMap(gold,23);
-
+            SetCap();
+            bool packaged=System.IO.Directory.Exists(FileAt("Assets"));
+            string table=packaged?@"Assets\Table\":"";
+            materialRoot=FileAt(packaged?@"Assets\Materials\":"");
+            LoadSkinTexture(FileAt(table+"WoodDiffuse.jpg"),0,false);
+            LoadSkinTexture(FileAt(table+"WoodRough.jpg"),1,false);
+            using(var labels=Stereo.LabelMap())UploadMap(labels,2);
+            LoadSkinTexture(materialRoot+"Metal009.pbr",13,false);
+            LoadSkinTexture(materialRoot+"Metal032.pbr",14,false);
+            LoadSkinTexture(materialRoot+"Plastic001.pbr",15,false);
+            CountMaps();
             InitLamps();
             PlayerA.Refresh();PlayerB.Refresh();LocalPlayer.RefreshAlignment();
             texture=new Texture_t{handle=handle,eType=ETextureType.DirectX,eColorSpace=EColorSpace.Gamma};
@@ -182,12 +176,13 @@ partial class Deck {
             int choice=settings.environment;
             if(environment!=choice||moduleRevision!=moduleGeneration){
                 if(envMips>0)EnvironmentBC6(null,0);
-                environment=choice;envMips=0;
+                environment=choice;envMips=cubeBytes=cubeSide=0;mapsChanged=true;
                 if(choice==4)try{
                     string path=FileAt(@"Presets\Studio.dds");
                     if(new System.IO.FileInfo(path).Length>34000000)throw new Exception("Oversized cubemap");
                     byte[] file=System.IO.File.ReadAllBytes(path);
-                    Marshal.ThrowExceptionForHR(EnvironmentBC6(file,file.Length));envMips=BitConverter.ToInt32(file,28);
+                    Marshal.ThrowExceptionForHR(EnvironmentBC6(file,file.Length));Marshal.ThrowExceptionForHR(LimitMap(60,mapLimit,out cubeBytes,out cubeSide));
+                    envMips=Math.Min(BitConverter.ToInt32(file,28),1+(int)Math.Log(mapLimit,2));
                 }catch(Exception ex){Console.WriteLine("Custom environment unavailable, using Studio. "+ex.Message);}
             }
             var tone=tints[choice]*(float)Math.Pow(2,(settings.exposure-4)*.25);
@@ -208,7 +203,7 @@ partial class Deck {
                     booth.anim[58]=new Vector4(PlayerA.Meter(),PlayerB.Meter(),0,0);
                 }
             }
-            Lighting(frames[0]);
+            SetCap();Lighting(frames[0]);
             if(handRevision!=handGeneration){appliedHand=-1;handRevision=handGeneration;}
             if(moduleRevision!=moduleGeneration){
                 for(int j=0;j<applied.Length;j++)applied[j]=-1;
@@ -220,7 +215,10 @@ partial class Deck {
             booth.anim[67].W=tinted?1:0;
             booth.anim[57].W=count==0||settings.rhythm==0?0:settings.rhythm==1?
                 Math.Max(PlayerA.Meter(),PlayerB.Meter()):Math.Max(PlayerA.BeatLight(),PlayerB.BeatLight());
+            bool changed=applied[0]!=settings.skinA||applied[1]!=settings.skinMixer||applied[2]!=settings.skinB;
             ApplyFinish(0,settings.skinA);ApplyFinish(1,settings.skinMixer);ApplyFinish(2,settings.skinB);
+            if(changed)SpecialtyMaps();
+            MaintainMaps();
             booth.anim[58].Z=count!=0&&(mask&7)!=0?GlowMode():0;
             Marshal.ThrowExceptionForHR(Draw(loaded?null:button,count,
                 (mask&16)!=0?rigs[0].joints:null,
@@ -239,7 +237,7 @@ partial class Deck {
             return result==0;
         }
         public void Send(){Check(overlay.SetOverlayTexture(layers[0],ref texture));}
-        public void Dispose(){Stop();}
+        public void Dispose(){ReleaseMaps();Stop();}
     }
     static Surface surface;
 }

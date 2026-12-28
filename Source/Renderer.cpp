@@ -812,11 +812,12 @@ static HRESULT Device(){
     if(FAILED(result)) CHECK(D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_WARP,nullptr,0,nullptr,0,D3D11_SDK_VERSION,&dev,nullptr,&ctx));
     return S_OK;
 }
-API unsigned BudgetMiB(){
+API unsigned BudgetMiB(unsigned* used){
     ComPtr<IDXGIDevice> device;ComPtr<IDXGIAdapter> adapter;ComPtr<IDXGIAdapter3> info;
     DXGI_QUERY_VIDEO_MEMORY_INFO mem={};
     if(!dev||FAILED(dev.As(&device))||FAILED(device->GetAdapter(&adapter))||FAILED(adapter.As(&info))||
        FAILED(info->QueryVideoMemoryInfo(0,DXGI_MEMORY_SEGMENT_GROUP_LOCAL,&mem)))return 0;
+    *used=unsigned(mem.CurrentUsage>>20);
     return unsigned(mem.Budget>>20);
 }
 API HRESULT ResizeEyes(unsigned n,unsigned aa,unsigned filter,ID3D11Texture2D** output){
@@ -994,8 +995,46 @@ API HRESULT Start(unsigned n,unsigned aa,unsigned filter,ID3D11Texture2D** outpu
 
 static ComPtr<ID3D11Texture2D> playerMaps[5];
 static ComPtr<ID3D11ShaderResourceView> playerViews[5];
+static unsigned textureCap=2048;
+API void TextureCap(unsigned value){textureCap=std::clamp(value,256u,2048u);}
+API void AliasMap(int dest,int source){
+    ComPtr<ID3D11ShaderResourceView> v;
+    ctx->PSGetShaderResources(source,1,&v);
+    ctx->PSSetShaderResources(dest,1,v.GetAddressOf());
+}
+// Exact mip payload, excluding driver alignment. Reuse existing GPU mips
+// when shrinking. The context drops the old view after the final alias moves.
+API HRESULT LimitMap(int slot,unsigned limit,unsigned* bytes,unsigned* side){
+    ComPtr<ID3D11ShaderResourceView> srv;
+    ctx->PSGetShaderResources(slot,1,&srv);
+    if(!srv)return E_INVALIDARG;
+    ComPtr<ID3D11Resource> resource; srv->GetResource(&resource);
+    ComPtr<ID3D11Texture2D> tex;CHECK(resource.As(&tex));
+    D3D11_TEXTURE2D_DESC d;tex->GetDesc(&d);
+    unsigned skip=0,original=d.MipLevels;
+    while(std::max(d.Width,d.Height)>limit&&d.MipLevels>1){
+        d.Width=std::max(1u,d.Width/2);d.Height=std::max(1u,d.Height/2);
+        skip++;d.MipLevels--;
+    }
+    if(skip){
+        d.Usage=D3D11_USAGE_DEFAULT;d.BindFlags=D3D11_BIND_SHADER_RESOURCE;
+        d.MiscFlags&=D3D11_RESOURCE_MISC_TEXTURECUBE;
+        ComPtr<ID3D11Texture2D> reducedTex;CHECK(dev->CreateTexture2D(&d,nullptr,&reducedTex));
+        ComPtr<ID3D11ShaderResourceView> view;CHECK(dev->CreateShaderResourceView(reducedTex.Get(),nullptr,&view));
+        for(unsigned face=0;face<d.ArraySize;face++)for(unsigned i=0;i<d.MipLevels;i++)
+            ctx->CopySubresourceRegion(reducedTex.Get(),face*d.MipLevels+i,0,0,0,tex.Get(),face*original+i+skip,nullptr);
+        ctx->PSSetShaderResources(slot,1,view.GetAddressOf());
+    }
+    *side=std::max(d.Width,d.Height);*bytes=0;
+    bool compressed=d.Format==DXGI_FORMAT_BC7_UNORM||d.Format==DXGI_FORMAT_BC6H_UF16;
+    for(unsigned i=0;i<d.MipLevels;i++){
+        unsigned w=std::max(1u,d.Width>>i),h=std::max(1u,d.Height>>i);
+        *bytes+=d.ArraySize*(compressed?((w+3)/4)*((h+3)/4)*16:w*h*(d.Format==DXGI_FORMAT_R8_UNORM?1:4));
+    }
+    return S_OK;
+}
 API void ClearSkinMap(int slot){
-    if(slot>=24&&slot<=58){ID3D11ShaderResourceView* empty=nullptr;ctx->PSSetShaderResources(slot,1,&empty);}
+    if(slot>=19&&slot<=58){ID3D11ShaderResourceView* empty=nullptr;ctx->PSSetShaderResources(slot,1,&empty);}
 }
 // DX10 BC7, one 2D texture. Require a full mip chain so edge detail is
 // filtered in VR. Skip oversized source levels before allocating GPU memory.
@@ -1007,14 +1046,16 @@ API HRESULT EnvironmentBC6(const unsigned char* file,int size){
     if(h[0]!=0x20534444||h[1]!=124||h[19]!=32||h[21]!=0x30315844||
        h[32]!=95||h[33]!=3||!(h[34]&4)||h[35]!=1||side!=h[3]||
        count<2||count>12||side!=(1u<<(count-1)))return E_INVALIDARG;
-    D3D11_SUBRESOURCE_DATA levels[72]={};unsigned off=148;
+    D3D11_SUBRESOURCE_DATA levels[72]={};unsigned off=148,skip=0;
+    while((side>>skip)>textureCap)skip++;
     for(unsigned face=0;face<6;face++)for(unsigned m=0;m<count;m++){
         unsigned blocks=((side>>m)+3)/4,len=blocks*blocks*16;
         if(len>unsigned(size)-off)return E_INVALIDARG;
-        levels[face*count+m]={file+off,blocks*16,len};off+=len;
+        if(m>=skip)levels[face*(count-skip)+m-skip]={file+off,blocks*16,len};
+        off+=len;
     }
     if(off!=unsigned(size))return E_INVALIDARG;
-    D3D11_TEXTURE2D_DESC d={side,side,count,6,DXGI_FORMAT_BC6H_UF16,{1,0},D3D11_USAGE_IMMUTABLE,
+    D3D11_TEXTURE2D_DESC d={side>>skip,side>>skip,count-skip,6,DXGI_FORMAT_BC6H_UF16,{1,0},D3D11_USAGE_IMMUTABLE,
         D3D11_BIND_SHADER_RESOURCE,0,D3D11_RESOURCE_MISC_TEXTURECUBE};
     ComPtr<ID3D11Texture2D> cube;ComPtr<ID3D11ShaderResourceView> srv;
     CHECK(dev->CreateTexture2D(&d,levels,&cube));
@@ -1034,7 +1075,7 @@ API HRESULT SkinBC7(const unsigned char* file,int size,unsigned slot){
     for(unsigned i=0;i<count;i++){
         unsigned pitch=((w+3)/4)*16,len=pitch*((height+3)/4);
         if(len>unsigned(size)-off)return E_INVALIDARG;
-        if(w<=2048&&height<=2048){
+        if(w<=textureCap&&height<=textureCap){
             if(!n){d.Width=w;d.Height=height;}
             levels[n++]={file+off,pitch,len};
         }
@@ -1247,7 +1288,7 @@ API void Stop(){
     pending=false;finished.Reset();panel.Reset();
     if(ctx)ctx->ClearState();
     for(auto& v:playerViews)v.Reset();for(auto& t:playerMaps)t.Reset();
-    sphere.clear();probe={};glow={};post={};timer={};stats={};
+    sphere.clear();textureCap=2048;probe={};glow={};post={};timer={};stats={};
     twoSided.Reset();backCull.Reset();sceneIndex.Reset();sceneLayout.Reset();sceneVS.Reset();scenePS.Reset();studioPS.Reset();handPS.Reset();sceneSampler.Reset();panelSampler.Reset();
     controlBuffer.Reset();indices.Reset();scene.Reset();vertices.Reset();constants.Reset();target.Reset();depth.Reset();
     resolved.Reset();packed.Reset();msaa.Reset();ctx.Reset();dev.Reset();

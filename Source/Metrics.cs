@@ -10,20 +10,29 @@ partial class Deck {
     [StructLayout(LayoutKind.Sequential)]
     struct Stats { public float gpu; public int triangles,draws,unique; }
     static Stats stats;
-    [DllImport("DeckRenderer.dll")] static extern int BudgetMiB();
+    [DllImport("DeckRenderer.dll")] static extern int BudgetMiB(out int used);
     static int autoBudget=256;
     static readonly int[] budgets={0,128,256,512,1024},rates={0,30,45,60,72,90,120};
     static readonly string[] filters={"None","FXAA","SMAA"};
     static int Budget {get{return settings.memory==0?autoBudget:budgets[settings.memory];}}
     static void RefreshBudget(){
-        int mb=BudgetMiB();
+        int used;int mb=BudgetMiB(out used);
         // DXGI's local budget belongs to this process. Reserve most for other consumers.
         autoBudget=mb==0?256:mb<2048?128:mb<6144?256:512;
+        if(surface!=null&&surface.size>0){
+            // Keep room for eye buffers even if the previous budget check
+            // already reduced their size. Avoid a resolution/texture seesaw.
+            int n=settings.resolution==0?autoSize:settings.resolution;
+            int eyes=Estimate(n,settings.aa,settings.filter)-SceneMiB;
+            int reserve=Math.Min(eyes,(Budget-FixedMiB)*3/4);
+            TexturePressure(mb==0?int.MaxValue:mb-used,SceneMiB+reserve,Budget,surface.Growth);
+        }
     }
     static bool distant;
     static int DesiredFilter(){int level=Level(PostBit);return level>=3?0:level==2?Math.Min(1,settings.filter):settings.filter;}
     static int BytesPerPixel(int aa,int filter){return (aa==1?16:12+8*aa)+(filter==2?6:0);}
-    const int SceneMiB=102;
+    const int FixedMiB=94;
+    static int SceneMiB {get{return FixedMiB+((materialBytes+1048575)>>20);}}
     static int Estimate(int n,int aa,int filter){return SceneMiB+(int)Math.Ceiling(n*(double)n*BytesPerPixel(aa,filter)/1048576);}
     static float displayHz;
     static float Target(float hz){return settings.cap==0?hz:Math.Min(hz,rates[settings.cap]);}
@@ -116,7 +125,7 @@ partial class Deck {
             draft.resolution=new[]{1024,2048,0,4096}[k];draft.aa=new[]{1,1,2,4}[k];
             draft.memory=new[]{1,2,0,4}[k];draft.cap=new[]{1,3,0,0}[k];
             draft.shadows=k;draft.filter=k==1?1:0;
-            draft.adaptive=k==0?0:255;draft.glow=draft.detail=draft.reflections=draft.mesh=k<2?0:1;
+            draft.texture=k==0?0:k==1?2:3;draft.adaptive=k==0?0:511;draft.glow=draft.detail=draft.reflections=draft.mesh=k<2?0:1;
         }
         if(id>=144&&id<=148)draft.memory=id-144;
         if(id>=149&&id<=155)draft.cap=id-149;

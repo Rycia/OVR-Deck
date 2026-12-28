@@ -57,7 +57,7 @@ partial class Deck {
         Text(g,hint,61,y+53,20,dim);
     }
     static void DynamicButton(Graphics g,int index,int y){
-        Button(g,index==7?167:190+index,1050,y,168,"Dynamic",(draft.adaptive&(1<<index))!=0);
+        Button(g,index==8?241:index==7?167:190+index,1050,y,168,"Dynamic",(draft.adaptive&(1<<index))!=0);
     }
     static void OptionsRow(Graphics g,int y,string name,string hint,int id,int active,params string[] labels){
         bool compact=tab==DashboardTab.Graphics&&(graphicsPage==1||graphicsPage==4);
@@ -67,7 +67,7 @@ partial class Deck {
             Text(g,hint,61,y+45,20,dim);
             y-=7;
         }else Row(g,y,name,hint);
-        int bit=id==165?7:id==10?0:id==20?1:id==156?2:id==50?3:id==197?5:-1;
+        int bit=id==237?8:id==165?7:id==10?0:id==20?1:id==156?2:id==50?3:id==197?5:-1;
         int w=(bit>=0?630:816)/labels.Length;
         if(bit>=0)DynamicButton(g,bit,y+18);
         for(int i=0;i<labels.Length;i++)Button(g,id+i,410+w*i,y+18,w-8,labels[i],i==active);
@@ -109,7 +109,7 @@ partial class Deck {
                 Text(g,hints[k],x+24,y+94,22,dim);
                 bool selected=draft.resolution==new[]{1024,2048,0,4096}[k]&&draft.aa==new[]{1,1,2,4}[k]&&
                     draft.shadows==k&&draft.filter==(k==1?1:0)&&draft.cap==new[]{1,3,0,0}[k]&&
-                    draft.memory==new[]{1,2,0,4}[k]&&draft.adaptive==(k==0?0:255)&&draft.glow==draft.detail&&draft.mesh==draft.detail&&draft.detail==(k<2?0:1)&&draft.reflections==draft.detail;
+                    draft.memory==new[]{1,2,0,4}[k]&&draft.texture==(k==0?0:k==1?2:3)&&draft.adaptive==(k==0?0:511)&&draft.glow==draft.detail&&draft.mesh==draft.detail&&draft.detail==(k<2?0:1)&&draft.reflections==draft.detail;
                 Button(g,140+k,x+355,y+18,220,titles[k],selected);
             }
             Text(g,"Presets update the settings under Rendering and Performance.",48,571,23,dim);
@@ -140,7 +140,7 @@ partial class Deck {
             Row(g,561,"Pause on tab out","Desktop focus");
             Text(g,"Pause after switching away from the VR app.",415,594,22,dim);
             Button(g,97,1000,579,218,draft.focus==1?"On":"Off",draft.focus==1);
-            Text(g,"Dynamic lowers only marked settings. Your selections are the maximums within the VRAM budget.",48,708,23,dim);
+            OptionsRow(g,674,"Max texture size","Active "+TextureTarget+" px  /  Skins "+(skinBytes/1048576.0).ToString("0.0")+" MiB",237,draft.texture,"256","512","1024","2048");
         }
     }
     static void HandPanel(Graphics g){
