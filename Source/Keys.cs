@@ -123,6 +123,10 @@ partial class Deck {
             Load();WaitForPlayer();message="";
             if(KeyOf(song)!=KeyOf(catalog[Selected]))throw new Exception("Key recall");
             DrawDisplay(display);display.Save(FileAt("KeyDeck.png"),ImageFormat.Png);
+            OpenTempo();DrawDisplay(display);display.Save(FileAt("TempoEditor.png"),ImageFormat.Png);
+            EditTempo(122);Seek(song.rate*2,false);EditTempo(68);DrawDisplay(display);display.Save(FileAt("GridEditor.png"),ImageFormat.Png);
+            EditTempo(123);EditTempo(65);DrawDisplay(display);display.Save(FileAt("BarPlayer.png"),ImageFormat.Png);
+            OpenTempo();EditTempo(122);EditTempo(129);EditTempo(123);EditTempo(65);Seek(0,false);
             browsing=true;scrollStart=now;DrawDisplay(display);display.Save(FileAt("KeyBrowser.png"),ImageFormat.Png);
             foreach(var path in matches.Take(5))QueueSong(path,false);
             PrepareAction(111);DrawDisplay(display);display.Save(FileAt("Queue.png"),ImageFormat.Png);

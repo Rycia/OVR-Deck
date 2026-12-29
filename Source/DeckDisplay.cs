@@ -88,7 +88,7 @@ partial class Deck {
                         Fit(g,DisplayTempo(),450,67,119,49,31,Accent);
                         Fit(g,"BPM",562,70,49,44,20,dim);
                         Marquee(g,Artist(song)+"   /   "+Genre(song),17,111,370,39,21,dim);
-                        Fit(g,(synced?"SYNC "+Other.letter+"  ":"")+(Looping?"4 LOOP":manualGrid?"GRID":foundGrid?"AUTO":"GRID ?"),400,111,206,39,21,Looping?Color.Orange:Accent);
+                        Fit(g,(synced?"SYNC "+Other.letter+"  ":"")+(Looping?"4 LOOP":manualGrid&&BaseTempo()>0?"BAR "+BarReadout():manualGrid?"GRID":foundGrid?"AUTO":"GRID ?"),400,111,206,39,21,Looping?Color.Orange:Accent);
                         Key(g,14,611,76,177,64,"Tap BPM",false,25);
                     }
                     Scope(g,16,154,768,144,Accent);

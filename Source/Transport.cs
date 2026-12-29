@@ -53,7 +53,7 @@ partial class Deck {
             double beat=Beat;
             int length=(int)Math.Round(beat*4);
             if(length>song.frames){Tell("Track shorter than four beats");return;}
-            double index=Math.Max(0,Math.Floor((frame-grid)/beat+.00001));
+            double index=Math.Max(Math.Ceiling(-grid/beat),Math.Floor((frame-grid)/beat+.00001));
             index=Math.Min(index,Math.Floor((song.frames-length-grid)/beat));
             loopStart=Math.Max(0,(int)Math.Round(grid+index*beat));
             loopEnd=loopStart+length;
@@ -150,9 +150,9 @@ partial class Deck {
                 Midi.Send(b.Control(25+i).Message(64));
             }
             int before=b.frame;
-            b.OpenTempo();b.EditTempo(68);
+            b.OpenTempo();b.EditTempo(122);b.EditTempo(68);
             if(!b.manualGrid||b.grid!=before)throw new Exception("Beat override");
-            b.EditTempo(69);b.EditTempo(65);
+            b.VerifyGridEditor();b.EditTempo(69);b.EditTempo(123);b.EditTempo(65);
             if(b.manualGrid)throw new Exception("Grid restore");
             Midi.Send(b.Control(39).Message(127));Midi.Send(b.Control(39).Message(0));
             if(!b.synced||!b.Control(39).lit||Math.Abs(b.PhaseDelta())>.001)throw new Exception("Sync phase");

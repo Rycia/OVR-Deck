@@ -48,13 +48,14 @@ partial class Deck {
         double BaseTempo(){return Tempo(song);}
         void OpenTempo(){
             tempoDraft=BaseTempo();if(tempoDraft<=0)tempoDraft=120;
-            editingBpm=true;taps=0;
+            editingBpm=true;gridPage=false;taps=0;gridNote="";
         }
         void DrawBpm(Graphics g){
-            Fit(g,"Deck "+letter+"   /   Original BPM",20,4,760,58,32,mint);
-            Fit(g,manualGrid?"Manual grid":foundGrid?"Auto grid":"Grid from zero",20,54,223,60,23,dim);
-            Key(g,68,251,55,280,55,"Set beat here",manualGrid,21);
-            Key(g,69,544,55,239,55,"Auto grid",!manualGrid,21);
+            if(gridPage){DrawGridEditor(g);return;}
+            Fit(g,gridNote==""?"Deck "+letter+"   /   Original BPM":gridNote,20,4,760,51,28,mint);
+            Key(g,120,15,55,166,55,"Half",false,23);
+            Key(g,121,192,55,166,55,"Double",false,23);
+            Key(g,122,370,55,413,55,"Beat grid  /  "+BeatsPerBar+" beats per bar",false,22);
             Key(g,60,15,121,117,78,"−1");Key(g,61,143,121,123,78,"−0.1");
             Fit(g,tempoDraft.ToString("0.0"),322,110,196,96,48,Color.White);
             Key(g,62,532,121,123,78,"+0.1");Key(g,63,666,121,117,78,"+1");
@@ -63,9 +64,13 @@ partial class Deck {
             Key(g,67,500,342,283,89,"Save BPM",true);
         }
         void EditTempo(int id){
-            if(id==68||id==69){
-                if(id==68)anchors[song.path]=frame/(double)song.rate;else anchors.Remove(song.path);
-                UpdateGrid();Save();Change();return;
+            gridNote="";
+            if(id==122){gridPage=true;return;}
+            if(gridPage){EditGrid(id);return;}
+            if(id==120||id==121){
+                double next=tempoDraft*(id==120?.5:2);
+                if(next<20||next>480){gridNote="Outside 20–480 BPM";return;}
+                tempoDraft=next;taps=0;return;
             }
             if(id>=60&&id<=63){
                 tempoDraft+=new[]{-1,-.1,.1,1}[id-60];taps=0;
@@ -78,8 +83,10 @@ partial class Deck {
             }
             tempoDraft=Math.Round(Math.Max(20,Math.Min(480,tempoDraft)),1);
             if(id==65||id==66||id==67){
+                if(id==65){editingBpm=false;return;}
+                if(!CanEditGrid())return;
+                RememberGrid();
                 editingBpm=false;
-                if(id==65)return;
                 if(id==66)tempos.Remove(song.path);else tempos[song.path]=tempoDraft;
                 UpdateGrid();Refilter();
                 Save();Change();
@@ -115,7 +122,8 @@ partial class Deck {
         void Lane(Graphics g,int y,Color color){
             double bpm=LiveBpm();
             string status=!enabled?"MIDI ONLY":song==null?"LOAD TRACK":bpm>0?bpm.ToString("0.0")+" BPM":"SET BPM";
-            Fit(g,letter+"  /  "+status,20,y-122,370,52,31,color);
+            if(bpm>0&&manualGrid)status+="  "+BarReadout();
+            Fit(g,letter+"  /  "+status,20,y-122,392,52,manualGrid?23:31,color);
             if(!enabled||song==null)return;
             Fit(g,Title,422,y-122,357,52,25,Color.White);
             double perPixel=4.0*song.rate*(Ratio)/750;
@@ -144,7 +152,7 @@ partial class Deck {
                 for(double x=origin+Math.Ceiling((25-origin)/step)*step;x<=775;x+=step){
                     double pos=frame+(x-400)*perPixel;
                     if(Looping||pos>=-.01&&pos<song.frames)
-                        Marker(g,(float)x,y-64,y+64,Math.Abs(Math.IEEERemainder(x-origin,4*step))<.01?Color.Gold:Color.White,3);
+                        Marker(g,(float)x,y-64,y+64,IsBarBeat(pos)?Color.Gold:Color.White,3);
                 }
             }
         }
