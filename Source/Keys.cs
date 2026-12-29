@@ -124,6 +124,10 @@ partial class Deck {
             if(KeyOf(song)!=KeyOf(catalog[Selected]))throw new Exception("Key recall");
             DrawDisplay(display);display.Save(FileAt("KeyDeck.png"),ImageFormat.Png);
             browsing=true;scrollStart=now;DrawDisplay(display);display.Save(FileAt("KeyBrowser.png"),ImageFormat.Png);
+            foreach(var path in matches.Take(5))QueueSong(path,false);
+            PrepareAction(111);DrawDisplay(display);display.Save(FileAt("Queue.png"),ImageFormat.Png);
+            PrepareAction(98);PrepareAction(93);PrepareAction(110);DrawDisplay(display);display.Save(FileAt("History.png"),ImageFormat.Png);
+            PrepareAction(92);ReadPreparation(new System.Xml.Linq.XElement("library"));Save();
             Press(4,0);
             if(keyMode!=1||matches.Count==0||matches.Any(path=>!Compatible(keyReference,KeyOf(catalog[path]))))
                 throw new Exception("Key filter");

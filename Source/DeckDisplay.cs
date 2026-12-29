@@ -71,7 +71,8 @@ partial class Deck {
                 g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
                 if(editingBpm){DrawBpm(g);return;}
                 if(typing){DrawKeyboard(g);return;}
-                if(browsing)Browser(g);
+                if(browsing&&preparing)DrawPreparation(g);
+                else if(browsing)Browser(g);
                 else{
                     Tile(g,new Rectangle(14,8,55,57),Accent,4);
                     Fit(g,letter,29,7,38,58,35,glassBlack);
@@ -125,6 +126,7 @@ partial class Deck {
         void Press(int id,int px){
             current=this;
             if(editingBpm)EditTempo(id);
+            else if(browsing&&!typing&&(preparing||id==90||id==91))PrepareAction(id);
             else if(id>=80&&id<=82){
                 int requested=id-80;
                 if(requested!=ear){AssignEar(requested);Save();}
@@ -184,10 +186,10 @@ partial class Deck {
                 booth.anim[62+side]=new Vector4(hit*.001f,id<0?1:2);
                 if(pointing&&settings.pointer==2)booth.anim[60+side]=new Vector4(ray*.001f,1);
             }
-            if(id!=9||playing||loading||loadHand==side&&loadPath!=Selected)ReleaseScreen(side);
+            if(id!=9||playing||loading||loadHand==side&&loadPath!=LoadTarget)ReleaseScreen(side);
             if(id==9&&!playing&&!loading){
-                if(edge&&loadHand<0&&Selected!=null){
-                    loadStart=now;loadHand=side;loadPath=Selected;screenDirty=true;
+                if(edge&&loadHand<0&&LoadTarget!=null){
+                    loadStart=now;loadHand=side;loadPath=LoadTarget;screenDirty=true;
                 }
                 if(loadHand==side&&now-loadStart>=650){ReleaseScreen(side);Press(id,px);}
             }else if(edge&&id>=0)Press(id,px);

@@ -194,7 +194,7 @@ partial class Deck {
             RefreshPads();lamp.lit=false;typing=false;browsing=song==null;Change();
         }
         void Deactivate(){
-            inspection=null;
+            preparing=false;inspection=null;
             Detach();
             for(int i=0;i<strip.Length;i++)Control(25+i).value=savedStrip[i];
             padEdit=0;Control(37).lit=pfl=false;
@@ -279,10 +279,10 @@ partial class Deck {
                 });
             });
         }
-        void Load(){
+        void Load(string requested=null){
             if(loading||!enabled)return;
             if(playing){Tell("Pause Deck "+letter+" before loading.");return;}
-            string path=Selected;
+            string path=requested??Selected;
             if(path==null){browsing=true;Tell("Choose music in Library.");return;}
             Song record;
             catalog.TryGetValue(path,out record);
@@ -334,7 +334,7 @@ partial class Deck {
                     song=next;typing=editingBpm=false;frame=cue=0;speed=1;bend=0;bendEnd=0;
                     Grid();
                     for(int i=0;i<strip.Length;i++)SetDial(i,strip[i]);
-                    tempo.value=.5f;jog.value=0;browsing=false;
+                    tempo.value=.5f;jog.value=0;browsing=preparing=false;
                     double seconds;
                     if(cues.TryGetValue(path,out seconds)&&seconds>0&&seconds<song.frames/(double)song.rate)
                         Seek((int)Math.Round(seconds*song.rate),false);
@@ -446,7 +446,7 @@ partial class Deck {
                 RefreshMix();return true;
             }
             if(p.ch==5&&(p.code==42||p.code==43)&&(current==this||!current.enabled)&&(PlayerA.enabled&&PlayerB.enabled||!Midi.ExternalMaster)){
-                if(value!=0){current=this;browsing=true;typing=editingBpm=false;Move(p.code==42?-1:1);}
+                if(value!=0){current=this;browsing=true;preparing=typing=editingBpm=false;Move(p.code==42?-1:1);}
                 return true;
             }
             if(p.ch!=channel)return false;
@@ -461,7 +461,9 @@ partial class Deck {
                 case 39:Sync();break;
                 case 40:FourLoop();break;
                 case 36:Play();break;
-                case 38:Load();break;
+                case 38:
+                    if(browsing&&preparing)PrepareAction(9);else Load();
+                    break;
                 case 41:Cue();break;
                 case 20:volume=.4f*value/127;Mix();screenDirty=true;break;
                 case 24:Unlink();speed=1+.08f*(value-64)/(value<64?64:63);Mix();screenDirty=true;break;
@@ -607,7 +609,7 @@ partial class Deck {
                 Console.WriteLine("Deck and dashboard retry, metadata refresh, playback and scan isolation passed.");
             }finally{File.Delete(missing);Directory.Delete(retryDir);}
 
-            catalog.Remove(missing);browsing=false;
+            catalog.Remove(missing);VerifyPreparation(wav,missing);browsing=false;
             Console.WriteLine("Unavailable track dimmed and previous song retained.");
             Filter("");selection=Math.Max(0,matches.IndexOf(song.path));message="";notice="Ready   /   "+Title;volume=.2f;Save();
             Seek(song.frames/3,false);cue=frame/2;

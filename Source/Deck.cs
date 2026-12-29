@@ -543,7 +543,7 @@ partial class Deck {
         Console.WriteLine("Waiting for tracking. Open OVR Deck in SteamVR for settings.");
         while(!quit && !stopRequest.WaitOne(0)) {
             if(!paused)pace.Wait();
-            if(!probe){PlayerA.Tick(clock.ElapsedMilliseconds);PlayerB.Tick(clock.ElapsedMilliseconds);}
+            if(!probe){PlayerA.Tick(clock.ElapsedMilliseconds);PlayerB.Tick(clock.ElapsedMilliseconds);LocalPlayer.TickPreparation(clock.ElapsedMilliseconds);}
             if(probe && surface!=null && surface.size>0 && frames==12 && !probeChanged && !steady){
                 probeChanged=true;
                 settings.aa=2;settings.resolution=50;

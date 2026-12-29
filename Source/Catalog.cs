@@ -153,7 +153,7 @@ partial class Deck {
             Key(g,16,390,6,163,58,RangeLabel(),rangeIndex!=0,21);
             Key(g,4,560,6,128,58,KeyLabel(),keyMode!=0,21);
             Key(g,3,695,6,94,58,"Clear",false,21);
-            Fit(g,"TITLE",21,66,296,34,18,dim);
+            Fit(g,"TITLE   "+(matches.Count==0?0:selection+1)+" / "+matches.Count,21,66,296,34,18,dim);
             Fit(g,"ARTIST",323,66,151,34,18,dim);
             Fit(g,"GENRE",473,66,129,34,18,dim);
             Fit(g,"KEY",610,66,78,34,18,mint);
@@ -180,9 +180,11 @@ partial class Deck {
                 Fit(g,BpmLabel(t),693,y,94,49,23,active?ink:Accent);
             }
             if(matches.Count==0)Fit(g,scanning?"Scanning...":roots.Count==0?"Add a folder in Settings  /  Library":"No matches. Clear filters to show all tracks.",24,185,744,100,26,Color.White);
-            Key(g,7,14,367,95,70,"<");Key(g,8,117,367,95,70,">");
-            Fit(g,letter+"   "+(matches.Count==0?0:selection+1)+" / "+matches.Count,223,362,198,78,22,dim);
-            Key(g,1,419,367,123,70,"Player",false,23);
+            Key(g,7,12,367,67,70,"<");Key(g,8,84,367,67,70,">");
+            if(Selected!=null&&catalog[Selected].unavailable==null)
+                Key(g,90,157,367,130,70,elapsedOnAir.ContainsKey(Selected)?"Queued":"+ Queue",false,21);
+            Key(g,91,293,367,129,70,"Queue "+upcoming.Count,false,20);
+            Key(g,1,428,367,118,70,"Player",false,22);
             Song item;
             if(Selected!=null&&catalog.TryGetValue(Selected,out item)&&item.unavailable!=null){
                 Key(g,77,552,367,235,70,"Details",false,24);

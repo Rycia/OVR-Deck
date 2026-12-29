@@ -100,7 +100,18 @@
 <li>Use the arrows beneath the folder list to page through roots. <b>Remove</b> drops a folder from the scan. Your files stay on disk. Remove the bundled Music entry here if you prefer your own collection.</li>
 <li>For a folder such as Unsorted, choose <b>Exclusions → + Exclude</b> or PC browser. Excluding a folder skips all its descendants even under another root. <b>Restore</b> removes a rule. Press Exclusions again to return.</li>
 <li><b>Rescan</b> refreshes the list. Tracks appear in batches and settle into filename order. Offline tracks are gray. Unreadable folders and directory links are skipped. Keep cloud tracks available locally.</li>
-</ol><h2>Gray tracks</h2>
+</ol><h2>Prepare a shared queue</h2>
+<p>While A is playing, use B to plan your next two tracks. Both internal decks see the same queue. Each keeps its own selection.</p>
+<ol><li>In <b>Browse</b>, select a track and tap <b>+ Queue</b>. Return to Browse to add a second track. Adding the same file again selects its existing entry.</li>
+<li>Open <b>Queue</b> on either deck. Select the second track and tap <b>First</b> to put it next. Use <b>Up</b> or <b>Down</b> for smaller moves. <b>Remove</b> leaves the file on disk.</li>
+<li>On paused deck B, select the next track and hold <b>Hold Load B</b> for 0.65 seconds. Editing the list cancels a pending hold. If a track shows Offline, reconnect the drive and rescan its original folder.</li>
+<li>Lower B’s channel fader, enable PFL and preview in headphones. Loading and private previews with the fader down leave the order intact. You decide when to start each track.</li></ol>
+<figure><a href="images/Queue.webp"><img src="images/Queue.webp" loading="lazy" alt="Shared queue with a selected row and controls to reorder, mark played, remove or load."></a><figcaption>Check the deck letter on Hold Load before you press. The queue never advances playback automatically.</figcaption></figure>
+<h2>When does a track count as played?</h2>
+<p>A queued file moves to <b>History</b> after 10 cumulative seconds of playback above −40 dB of internal master path gain. Fading out pauses the count. Playing the same file on both decks counts once. This estimates routing from the controls. For a separate output or an external mixer, use <b>Mark played</b> when you bring the track in.</p>
+<figure><a href="images/History.webp"><img src="images/History.webp" loading="lazy" alt="Play history with Undo to queue beneath the selected track."></a><figcaption>Marked the wrong track? Select it in History and tap Undo to queue to put it first.</figcaption></figure>
+<p>The queue and up to 500 distinct recent history entries survive a restart. Partial seconds reset when you quit.</p>
+<h2>Gray tracks</h2>
 <figure><a href="images/Unavailable.webp"><img src="images/Unavailable.webp" loading="lazy" alt="Gray File missing row with a Details button"></a><figcaption>Click the gray row or Details on either the player or the dashboard Library to see the failure reason.</figcaption></figure>
 <p><b>Offline</b> means the file is unavailable locally. For <b>No access</b>, check that the file is present and readable. Replace an <b>Empty file</b>. For <b>Decode error</b>, check the recording and installed codecs. <b>Too large</b> indicates the decoded size limit. For <b>File missing</b>, restore the file to its original location. The dashboard shows the full path.</p>
 <figure><a href="images/Retry.webp"><img src="images/Retry.webp" loading="lazy" alt="File missing details with Back and Retry track buttons"></a><figcaption>Retry track checks the selected file in the background. Back closes the details.</figcaption></figure>
@@ -531,7 +542,7 @@ Deck2.NUDGE = Off</pre>
 <div class="overflow"><table><tr><th>Path under OVR Deck Data</th><th>Contents</th></tr>
 <tr><td>Presets/Skins</td><td>Open the folder beside the executable to find the Painter project, FBX meshes and individual <a href="#paint">skin manifests and textures</a>.</td></tr>
 <tr><td>Settings.txt</td><td>Autosaved positional integers for rendering, placement, tracking, interaction and skin IDs. Use the panel for edits. To reset only these preferences, move the file aside with the app closed.</td></tr>
-<tr><td>Library.xml</td><td>Folders, exclusions, deck modes, device choices, cue positions, tempo overrides and saved grids. Back this up before moving songs. Tracks are identified by path.</td></tr>
+<tr><td>Library.xml</td><td>Folders, exclusions, deck modes, device choices, cue positions, tempo overrides, saved grids, queue order and play history. Back this up before moving songs. Tracks are identified by path.</td></tr>
 <tr><td>Profiles.xml</td><td>Per-module MIDI assignments and three custom mapping slots. Reconnect ports after launch.</td></tr>
 <tr><td>Library.tags-v2 and Library.keys-v1</td><td>Disposable metadata and analysis caches. With the app closed, move them aside to force new analysis. Keep Library.xml.</td></tr>
 <tr><td>Logs/</td><td>Daily OVRDeck logs stay for seven calendar days. Frames CSV exports remain until you remove them. Check device names and file paths before sharing.</td></tr>

@@ -16,6 +16,14 @@ OVR Deck is a Windows x64 SteamVR controller overlay. The default layout is Deck
 
 Selecting an untagged track for 400 ms starts a background tempo estimate using up to the first minute. The remaining visible browser rows are analyzed one at a time after selection settles. A tilde marks estimates. Weak beats, changing tempos and half-time rhythms can need manual correction. The BPM filter uses a snapshot of the other player's live BPM, then this player's BPM, then the selected file. It includes known values within ±2, 4, 6, 8, 10, 15 or 20 percent. Clear the filter to select tracks with unknown tempo.
 
+## Shared queue and play history
+
+On an internal deck, open **Browse**, select a row and choose **+ Queue**. The queue opens with that track selected. Use **Browse** to add another or **Queue** on either deck to see the shared order. **Up**, **Down** and **First** move a track. **Remove** only removes the entry from this list.
+
+Select a queued track and hold **Load** for 0.65 seconds on the receiving deck while paused. The deck never advances automatically. Loading, listening privately with the channel faded out and reordering leave the track queued. A list edit cancels an in-progress hold. Offline entries keep their positions. Reconnect the drive and rescan the original folder to make them available.
+
+After 10 cumulative playback seconds above −40 dB of internal program gain, the queued track moves to **History**. This estimates routing and cannot confirm what anyone heard. Use **Mark played** for a separate output or external mixer. **History → Undo to queue** moves a selection to the front. Library.xml saves the queue and up to 500 recent distinct history entries. Partial playback time resets on restart.
+
 ## Module skins
 
 In the SteamVR dashboard open **Graphics → Skins**, choose **Deck A**, **Mixer**, **Deck B** or **All modules**, then choose a finish. Each module saves independently. The table and handles are shared. Existing settings start with Studio and changing a graphics preset preserves the selected finishes.
