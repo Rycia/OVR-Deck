@@ -47,7 +47,7 @@
 <a href="#help">Missing the booth, sound or hands? Open troubleshooting →</a>
 </article>
 <article id="first"><small>Start here &nbsp; / &nbsp; 02</small><h1 tabindex="-1">Mix two local tracks</h1><p class="lead">Practice a transition from 104 to 107 BPM. You can do this whole exercise with the supplied album and one playback device.</p>
-<figure><a href="images/KeyBrowser.webp"><img src="images/KeyBrowser.webp" loading="lazy" alt="Browse lists title, first artist, genre, source key and BPM. The arrows below the list move through results."></a><figcaption>Browse lists title, first artist, genre, source key and BPM. The arrows below the list move through results.</figcaption></figure>
+<figure><a href="images/KeyBrowser.webp"><img src="images/KeyBrowser.webp" loading="lazy" alt="Browse shows title, key and BPM. The selected track’s artist and genres appear below. Use the arrows to change pages."></a><figcaption>Browse shows title, key and BPM. The selected track’s artist and genres appear below. Use the arrows to change pages.</figcaption></figure>
 <h2>01 / Set up the mixer</h2>
 <ol><li>In <b>Library</b> choose A, then B. Both mode buttons should read <b>Internal</b>. In <b>Audio</b> use a playback device you can hear for Stream / master. Leave DJ headphones Off if you have one device.</li>
 <li>Close the dashboard. Center the five knobs on each channel. Set MAIN near center at low system volume. Move the horizontal crossfader left to A. Raise A’s channel fader halfway and lower B’s fully.</li>
@@ -119,10 +119,31 @@
 <p>Use <b>Library → Rescan</b> for renamed or moved files and folders that were inaccessible during the original scan.</p>
 <p>Some problems show up only when the app analyzes or loads the audio. A missing BPM, a bad tag or missing TagLibSharp alone does not disable a song.</p>
 <h2>Find a track</h2>
-<p>Use <b>VR search</b> for the in-headset keyboard or <b>PC search</b> to type on your desktop. Words match file paths, titles, artists and genres. Step by one or ten in the dashboard, then choose <b>Load A/B</b>. Cue mirrors the physical cue button.</p>
-<figure><a href="images/Qwerty.webp"><img src="images/Qwerty.webp" loading="lazy" alt="Select Search on a mounted display to type with the trigger. Use Shift for capitals, Space between words and Enter to finish."></a><figcaption>Select Search on a mounted display to type with the trigger. Use Shift for capitals, Space between words and Enter to finish.</figcaption></figure>
-
-<p>On the player screen use <b>Browse</b>, select a row, then hold <b>Load</b>. <b>Player</b> returns without replacing anything. Long names scroll. Use <b>All genres</b>, <b>All BPM</b> and <b>All keys</b> together. <b>Clear</b> removes the search and filters.</p>
+<p>Choose <b>Browse</b> and tap the search bar. Start with the words you remember. For example, <code>tristam til its over</code> finds Tristam’s “Til’ It’s Over”. Words can come from the title, artist credits, album, genre or file path in any order. Capitalization and apostrophes don’t matter. Without a colon, a comma stays part of the text.</p>
+<figure><a href="images/BrowseStudy.webp"><img src="images/BrowseStudy.webp" loading="lazy" alt="Deck A browsing tracks filtered by artist and genre, showing four rows and the search bar."></a><figcaption>Tap Filters to switch between five compact rows and four taller ones. Each deck remembers its own choice. Only the selected title scrolls.</figcaption></figure>
+<p>Tap a row to select it. Hold <b>Load</b> to load the selection or choose <b>Player</b> to return to the loaded track. <b>Filters</b> opens the genre, tempo and key controls. They combine with the search text. <b>Clear</b> on Browse resets the text and all three filters.</p>
+<h2>Search tags</h2>
+<p>Use a colon to focus a search on one field. Once you use a tag, separate conditions with commas. <strong>Every condition must match.</strong> You can mix tags with ordinary words.</p>
+<pre>genre:alternative, artist:noisestorm, crab rave, bpm:5</pre>
+<p>This requires an Alternative genre, a matching artist credit, both words and a tempo within 5% of the reference. If the track’s tags differ, remove one condition at a time.</p>
+<div class="overflow"><table><thead><tr><th>Try this</th><th>What matches</th></tr></thead><tbody>
+<tr><td><code>title:crab rave</code></td><td>Both words in the title.</td></tr>
+<tr><td><code>artist:noisestorm</code></td><td>Any matching performer credit, including artists beyond the first.</td></tr>
+<tr><td><code>album:reallycoolalbumnamehere</code></td><td>A full or partial album name.</td></tr>
+<tr><td><code>genre:alt</code></td><td>A partial genre such as Alternative. Commas in the file’s genre field separate individual styles.</td></tr>
+<tr><td><code>genre:progressive, genre:metal</code></td><td>Both terms, even in different genres. Use <code>genre:progressive metal</code> to require both in one genre.</td></tr>
+<tr><td><code>bpm:120</code></td><td>Exactly 120 BPM at the original speed. Saved corrections take priority.</td></tr>
+<tr><td><code>bpmr:3</code> or <code>bpm:3</code></td><td>Within ±3% of the reference. Values below 10 on <code>bpm</code> mean percentages. Use <code>bpmr:12</code> for ±12% and a decimal point for fractions.</td></tr>
+<tr><td><code>key:8A</code> or <code>key:Am</code></td><td>A minor, using Camelot or musical notation.</td></tr>
+<tr><td><code>mix:8A</code></td><td>Harmonically compatible keys, including 7A, 8A, 9A and 8B.</td></tr>
+<tr><td><code>ext:flac, path:sets</code></td><td>FLAC files with “sets” in their path.</td></tr>
+</tbody></table></div>
+<h3>Try a tempo search</h3>
+<p>Load “I Thought You Were Cool” from the bundled album at its original 104 BPM. Leave the other deck empty. Enter <code>genre:elec, bpmr:3</code>. The range is 100.88 to 107.12 BPM, so “Quiet Moonlit Countrysides” at 107 BPM fits.</p>
+<figure><a href="images/TagSearch.webp"><img src="images/TagSearch.webp" loading="lazy" alt="Two matching tracks at 104 and 107 BPM with REF 104.0 under the results."></a><figcaption>REF shows the tempo captured on Enter. The other internal deck’s live BPM takes priority, then this deck’s live BPM, then the selected track. Resubmit to update it. Tracks with unknown BPM or key can appear as analysis finishes.</figcaption></figure>
+<h3>Enter tags in your headset</h3>
+<figure><a href="images/Qwerty.webp"><img src="images/Qwerty.webp" loading="lazy" alt="Mounted QWERTY keyboard with a number switch, colon, comma, Shift, Space and Enter."></a><figcaption>Use the trigger to type. Colon and comma are always on the bottom row.</figcaption></figure>
+<figure><a href="images/TagKeys.webp"><img src="images/TagKeys.webp" loading="lazy" alt="Numeric keyboard with shortcuts for all ten tags and a decimal point."></a><figcaption>Tap 123 for numbers or a tag shortcut. Tap ABC for letters and Enter to apply. The dashboard’s VR search and PC search use the same syntax.</figcaption></figure>
 <h2>How matching works</h2>
 <ul><li><b>Tempo</b> cycles through ±2, 4, 6, 8, 10, 15 and 20%. The reference is a snapshot of the other player’s live tempo, then this one, then the selection. Cycle back through All BPM to refresh it. Unknown tempos disappear under a range filter.</li>
 <li><b>Key</b> cycles through compatible (Mix), exact (Only) and all. For 8A, try 7A, 8A, 9A or 8B. Numbers wrap from 12 to 1. The reference follows the other internal deck, this deck, then the selection. Use your ears to confirm.</li>
@@ -551,9 +572,9 @@ Deck2.NUDGE = Off</pre>
 <div class="overflow"><table><tr><th>Path under OVR Deck Data</th><th>Contents</th></tr>
 <tr><td>Presets/Skins</td><td>Open the folder beside the executable to find the Painter project, FBX meshes and individual <a href="#paint">skin manifests and textures</a>.</td></tr>
 <tr><td>Settings.txt</td><td>Autosaved positional integers for rendering, placement, tracking, interaction and skin IDs. Use the panel for edits. To reset only these preferences, move the file aside with the app closed.</td></tr>
-<tr><td>Library.xml</td><td>Folders, exclusions, deck modes, device choices, cue positions, tempo overrides, grid anchors and beats per bar, queue order and play history. Back this up before moving songs. Tracks are identified by path.</td></tr>
+<tr><td>Library.xml</td><td>Folders, exclusions, deck modes, device choices, cue positions, tempo overrides, Browse row preferences, grid anchors and beats per bar, queue order and play history. Back this up before moving songs. Tracks are identified by path.</td></tr>
 <tr><td>Profiles.xml</td><td>Per-module MIDI assignments and three custom mapping slots. Reconnect ports after launch.</td></tr>
-<tr><td>Library.tags-v2 and Library.keys-v1</td><td>Disposable metadata and analysis caches. With the app closed, move them aside to force new analysis. Keep Library.xml.</td></tr>
+<tr><td>Library.tags-v3 and Library.keys-v1</td><td>Disposable metadata and analysis caches. With the app closed, move them aside to force new analysis. Keep Library.xml.</td></tr>
 <tr><td>Logs/</td><td>Daily OVRDeck logs stay for seven calendar days. Frames CSV exports remain until you remove them. Check device names and file paths before sharing.</td></tr>
 </table></div><h2>Settings.txt field order</h2>
 <details><summary>Inspect all 45 fields</summary>

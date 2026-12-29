@@ -66,7 +66,7 @@ partial class Deck {
                                 if(text.Contains("\ufffd"))text=Encoding.GetEncoding(1252).GetString(bytes);
                                 text=text.Trim('\0',' ');
                                 if(key=="IART"){artist=FirstArtist(text);credits=text;}
-                                if(key=="IGNR")genre=text;
+                                if(key=="IGNR")genre=JoinGenres(text);
                                 if(key=="INAM"&&text!="")tagTitle=title=text;
                                 if(key=="IPRD")album=text;
                                 if(key=="IBPM")bpm=text;
@@ -141,7 +141,7 @@ partial class Deck {
                             if(id=="TPE1")credits+=credits==""?s:"\0"+s;
                             if(id=="TPE1")artist=FirstArtist(s);
                             if(id=="TPE1"&&h[3]==3&&artist!="AC/DC")artist=artist.Split('/')[0].Trim();
-                            if(id=="TCON")genre=s.Split('\0',';')[0].Trim();
+                            if(id=="TCON")genre=JoinGenres(genre+","+s);
                             if(id=="TBPM"&&ParseTempo(s)>0)bpm=s;
                             if(id=="TKEY")tagKey=ParseKey(s);
                             if(id=="TXXX"){
@@ -331,7 +331,7 @@ partial class Deck {
                         info.keyChecked=true;info.estimateKey=next.estimateKey;
                         if(next.analyzed){if(next.detected>0)info.detected=next.detected;info.analyzed=true;}
                     }
-                    song=next;typing=editingBpm=false;frame=cue=0;speed=1;bend=0;bendEnd=0;
+                    song=next;filterPanel=typing=editingBpm=false;frame=cue=0;speed=1;bend=0;bendEnd=0;
                     Grid();
                     for(int i=0;i<strip.Length;i++)SetDial(i,strip[i]);
                     tempo.value=.5f;jog.value=0;browsing=preparing=false;
@@ -522,7 +522,7 @@ partial class Deck {
                 for(int i=0;i<length;i++)b.Write((short)(15000*Math.Sin(i*.04)*(1+.82*Math.Sin(i*.0004))));
                 b.Write(Encoding.ASCII.GetBytes("LIST"));long start=b.BaseStream.Position;
                 b.Write(0);b.Write(Encoding.ASCII.GetBytes("INFO"));
-                foreach(string tag in new[]{"IARTSignal Lab; Test Artist","IGNRTest","INAMLevel check"}){
+                foreach(string tag in new[]{"IARTSignal Lab; Test Artist","IGNRTest, Progressive Metal","INAMLevel check"}){
                     b.Write(Encoding.ASCII.GetBytes(tag.Substring(0,4)));
                     b.Write(tag.Length-4);b.Write(Encoding.ASCII.GetBytes(tag.Substring(4)));
                     if(tag.Length%2!=0)b.Write((byte)0);
@@ -534,13 +534,14 @@ partial class Deck {
             var tagFile=FileAt("ExtendedBpm.test");
             using(var writer=new BinaryWriter(File.Create(tagFile))){
                 byte[] field=Encoding.UTF8.GetBytes("\u0003BPM\0"+"128,5 BPM");
-                writer.Write(new byte[]{73,68,51,4,0,64,0,0,0,(byte)(29+field.Length)});
+                writer.Write(new byte[]{73,68,51,4,0,64,0,0,0,(byte)(29+field.Length+19)});
                 writer.Write(new byte[]{0,0,0,6,1,0,84,88,88,88,0,0,0,(byte)field.Length,0,0});
                 writer.Write(field);
                 writer.Write(new byte[]{84,75,69,89,0,0,0,3,0,0,3,65,109});
+                writer.Write(new byte[]{84,67,79,78,0,0,0,9,0,0,3,65,0,66,44,67,59,68,0});
             }
             var tagged=new Song{path=tagFile};tagged.Tags(false);
-            if(tagged.tagKey!=8||Tagged(tagged)!=128.5)throw new Exception("Extended BPM");
+            if(tagged.tagKey!=8||Tagged(tagged)!=128.5||tagged.genre!="A, B, C, D")throw new Exception("Extended BPM");
             config=Path.Combine(dir,"test.xml");enabled=true;Activate();volume=0;
             AddRoot(dir);AddRoot(sub);WaitForPlayer();
             tab=DashboardTab.Library;LibraryClick(336);Folders(sub);WaitForPlayer();FolderAction(322);WaitForPlayer();
@@ -551,7 +552,10 @@ partial class Deck {
             Console.WriteLine("Merge quality, duration boundaries, exclusion and restore passed.");
             Filter("level check");
             if(matches.Count!=1||Selected!=wav)throw new Exception("Library deduplication");
-            if(catalog[wav].genre!="Test"||catalog[wav].artist!="Signal Lab")throw new Exception("Wave metadata");
+            if(catalog[wav].genre!="Test, Progressive Metal"||catalog[wav].artist!="Signal Lab")throw new Exception("Wave metadata");
+            genreIndex=Array.IndexOf(genres,"Progressive Metal")+1;
+            Filter("genre:test, genre:prog, genre:metal, artist:test artist");
+            if(genreIndex==0||matches.Count!=1||Selected!=wav)throw new Exception("Multi-genre scan and second artist");
             genreIndex=Array.IndexOf(genres,"Test")+1;Filter("Signal Lab");
             if(matches.Count!=1||Selected!=wav)throw new Exception("Genre and artist filters");
             genreIndex=0;Filter("level check");
@@ -575,7 +579,7 @@ partial class Deck {
                 Console.WriteLine("MP3 decode, artist/title, BPM and embedded artwork passed.");
             }
             var loaded=song;
-            Filter("level check");
+            VerifySearch();Filter("level check");
             string missing=Path.Combine(FileAt("Retry-"+Guid.NewGuid()),"Missing file.wav");
             catalog[missing]=new Song{path=missing,title="Missing file"};
             matches=new List<string>{missing,wav};selection=0;

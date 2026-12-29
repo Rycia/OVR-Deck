@@ -12,7 +12,7 @@ partial class Deck {
         public static readonly Vector3 rise=new Vector3(0,.5f,.8660254f);
         public static readonly Vector3 front=new Vector3(0,-.8660254f,.5f);
         Dictionary<int,Rectangle> keys=new Dictionary<int,Rectangle>();
-        bool typing,shift;
+        bool typing,shift,symbols;
         string draftQuery="";
         const string letters="qwertyuiopasdfghjklzxcvbnm";
         Color Accent {get{return channel==1?mint:amber;}}
@@ -48,9 +48,15 @@ partial class Deck {
             using(var align=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap})
                 g.DrawString(label,f,pen,box,align);
         }
+        static readonly string[] tagKeys={"title:","artist:","genre:","album:","path:","bpm:","bpmr:","key:","mix:", "."};
         void DrawKeyboard(Graphics g){
-            Fit(g,"Search   /   "+draftQuery+"|",20,0,650,76,30,mint);
+            string shown=draftQuery.Length>38?"…"+draftQuery.Substring(draftQuery.Length-37):draftQuery;
+            Fit(g,shown==""?"Type words or tags...":shown+"|",18,0,635,76,25,mint);
             Key(g,20,659,8,129,60,"Cancel",false,25);
+            if(symbols){
+                for(int i=0;i<10;i++)Key(g,140+i,10+i*78,80,72,82,((i+1)%10).ToString());
+                for(int i=0;i<tagKeys.Length;i++)Key(g,150+i,10+i%5*156,169+i/5*89,150,82,tagKeys[i],false,23);
+            }else{
             int k=0;
             string[] rows={"qwertyuiop","asdfghjkl","zxcvbnm"};
             for(int j=0;j<3;j++){
@@ -61,8 +67,14 @@ partial class Deck {
                 }
             }
             Key(g,21,10,258,110,82,"Shift",shift,26);Key(g,22,678,258,110,82,"Del");
-            Key(g,23,10,351,170,86,"Clear");Key(g,24,191,351,391,86,"Space");
-            Key(g,25,593,351,195,86,"Enter",true);
+            }
+            Key(g,26,10,351,104,86,symbols?"ABC":"123",symbols,25);
+            Key(g,27,121,351,75,86,":");Key(g,28,203,351,75,86,",");
+            Key(g,24,285,351,190,86,"Space");
+            if(symbols)Key(g,160,482,351,125,86,"ext:",false,23);
+            else Key(g,23,482,351,125,86,"Clear",false,23);
+            Key(g,25,614,351,174,86,"Enter",true);
+
         }
         public void DrawDisplay(Bitmap image){
             keys.Clear();scrolling=false;
@@ -126,7 +138,7 @@ partial class Deck {
         void Press(int id,int px){
             current=this;
             if(editingBpm)EditTempo(id);
-            else if(browsing&&!typing&&(preparing||id==90||id==91))PrepareAction(id);
+            else if(browsing&&!typing&&(preparing||id==90||id==91)){filterPanel=false;PrepareAction(id);}
             else if(id>=80&&id<=82){
                 int requested=id-80;
                 if(requested!=ear){AssignEar(requested);Save();}
@@ -138,19 +150,31 @@ partial class Deck {
                 if(id==22&&draftQuery.Length>0)draftQuery=draftQuery.Substring(0,draftQuery.Length-1);
                 if(id==23)draftQuery="";
                 if(id==24&&draftQuery.Length<128)draftQuery+=" ";
-                if(id==25){Filter(draftQuery);typing=false;}
-                if(id>=30&&draftQuery.Length<128){char c=letters[id-30];draftQuery+=shift?Char.ToUpperInvariant(c):c;shift=false;}
-            }else if(id==1){padEdit=0;browsing=!browsing;}
+                if(id==160&&draftQuery.Length<=124){draftQuery+="ext:";symbols=false;}
+                if(id==25){Filter(draftQuery,true);typing=false;}
+                if(id==26)symbols=!symbols;
+                if((id==27||id==28)&&draftQuery.Length<128)draftQuery+=id==27?":":",";
+                if(id>=140&&id<150&&draftQuery.Length<128)draftQuery+=((id-139)%10).ToString();
+                if(id>=150&&id<150+tagKeys.Length){
+                    string tag=tagKeys[id-150];
+                    if(draftQuery.Length+tag.Length<=128)draftQuery+=tag;
+                    if(id<155)symbols=false;
+                }
+                if(id>=30&&id<30+letters.Length&&draftQuery.Length<128){char c=letters[id-30];draftQuery+=shift?Char.ToUpperInvariant(c):c;shift=false;}
+            }else if(id==1){padEdit=0;filterPanel=false;browsing=!browsing;}
             else if(browsing){
                 if(id==75)inspection=null;
                 if(id==76)RetryTrack();
                 if(id==77)Inspect();
-                if(id==2){typing=true;draftQuery=query;shift=false;}
+                if(id==2){typing=true;draftQuery=query;symbols=shift=false;}
+                if(id==130)filterPanel=false;
+                if(id==131){roomy=!roomy;Save();}
+                if(id==132)filterPanel=!filterPanel;
                 if(id==4)CycleKey();
                 if(id==3){genreIndex=rangeIndex=keyMode=0;Filter("");}
                 if(id==15||id==16)CycleFilter(id==15);
-                if(id>=70&&id<=74){restoreSelection=null;selection=Math.Min(matches.Count-1,selection/5*5+id-70);Inspect();}
-                if(id==7||id==8)Move(id==7?-5:5);
+                if(id>=70&&id<=74){restoreSelection=null;selection=Math.Min(matches.Count-1,PageStart+id-70);Inspect();}
+                if(id==7||id==8)Move(id==7?-Rows:Rows);
                 if(id==9)Load();
             }else if(song!=null&&!loading){
                 if(id==19){keyLock=!keyLock;Mix();Save();}

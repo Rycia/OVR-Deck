@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Threading;
+using System.Linq;
 using System.Runtime.InteropServices;
 partial class Deck {
     partial class LocalPlayer {
@@ -48,27 +49,21 @@ partial class Deck {
             if(genre)genreIndex=(genreIndex+1)%(genres.Length+1);
             else{
                 if(rangeIndex==0){
-                    var other=this==PlayerA?PlayerB:PlayerA;
-                    reference=other.LiveBpm();
-                    if(reference<=0)reference=LiveBpm();
-                    if(reference<=0&&Selected!=null)reference=Tempo(catalog[Selected]);
+                    reference=TempoReference();
                     if(reference<=0){Tell("Select a track with BPM first");return;}
                 }
                 rangeIndex=(rangeIndex+1)%ranges.Length;
             }
             Filter(query);
         }
-        bool Matches(Song t,string[] words){
+        bool Matches(Song t){
             if(keyMode==1&&!Compatible(keyReference,KeyOf(t))||keyMode==2&&keyReference!=KeyOf(t))return false;
-            if(genreIndex>0&&!cmp.Equals(Genre(t),GenreLabel()))return false;
+            if(genreIndex>0&&!Styles(t).Contains(GenreLabel(),cmp))return false;
             if(rangeIndex>0&&Math.Abs(Tempo(t)-reference)>reference*ranges[rangeIndex]/100+.00001)return false;
-            foreach(var w in words)if(t.path.IndexOf(w,StringComparison.OrdinalIgnoreCase)<0&&
-                t.title.IndexOf(w,StringComparison.OrdinalIgnoreCase)<0&&Genre(t).IndexOf(w,StringComparison.OrdinalIgnoreCase)<0)return false;
-            return true;
+            return search.Accept(t);
         }
         static void Refilter(){
-            if(PlayerA.rangeIndex!=0||PlayerA.keyMode!=0)PlayerA.Filter(PlayerA.query);
-            if(PlayerB.rangeIndex!=0||PlayerB.keyMode!=0)PlayerB.Filter(PlayerB.query);
+            foreach(var p in players)if(p.rangeIndex!=0||p.keyMode!=0||p.search.dynamicFields)p.Filter(p.query);
             Change();
         }
         static Song analyzing;
@@ -135,6 +130,9 @@ partial class Deck {
             }
         }
         static readonly Color mutedTrack=Color.FromArgb(162,166,172);
+        bool filterPanel,roomy;
+        int Rows {get{return roomy?4:5;}}
+        int PageStart {get{return selection/Rows*Rows;}}
         void Browser(Graphics g){
             var problem=Problem;
             if(problem!=null){
@@ -148,49 +146,63 @@ partial class Deck {
                 else Fit(g,retrying==problem?"Checking track...":"Retry busy",316,354,460,73,24,mint);
                 return;
             }
-            Key(g,2,12,6,201,58,query==""?"Search":query,false,23);
-            Key(g,15,220,6,163,58,GenreLabel(),genreIndex!=0,21);
-            Key(g,16,390,6,163,58,RangeLabel(),rangeIndex!=0,21);
-            Key(g,4,560,6,128,58,KeyLabel(),keyMode!=0,21);
-            Key(g,3,695,6,94,58,"Clear",false,21);
-            Fit(g,"TITLE   "+(matches.Count==0?0:selection+1)+" / "+matches.Count,21,66,296,34,18,dim);
-            Fit(g,"ARTIST",323,66,151,34,18,dim);
-            Fit(g,"GENRE",473,66,129,34,18,dim);
-            Fit(g,"KEY",610,66,78,34,18,mint);
-            Fit(g,"BPM",693,66,95,34,18,mint);
-            for(int i=0;i<5;i++){
-                int n=selection/5*5+i;
-                if(n>=matches.Count)break;
-                int y=101+i*52;
-                Song t=catalog[matches[n]];
-                bool active=n==selection;
-                var box=new Rectangle(12,y,777,49);keys[70+i]=box;
-                if(t.unavailable!=null){
-                    Tile(g,box,active?Color.FromArgb(56,58,62):Color.FromArgb(24,26,29),3);
-                    Marquee(g,t.trackName??t.title,20,y,442,49,22,mutedTrack);
-                    Fit(g,t.unavailable,480,y,292,49,21,mutedTrack);
-                    continue;
-                }
-                Tile(g,box,active?Accent:panelColor,3);
-                Color fg=active?ink:Color.White;
-                Marquee(g,t.trackName??t.title,20,y,288,49,22,fg);
-                Fit(g,Artist(t),323,y,144,49,21,fg);
-                Fit(g,String.IsNullOrWhiteSpace(t.genre)?"—":t.genre,473,y,132,49,19,fg);
-                Fit(g,KeyText(t),610,y,78,49,22,active?ink:Color.Gold);
-                Fit(g,BpmLabel(t),693,y,94,49,23,active?ink:Accent);
-            }
-            if(matches.Count==0)Fit(g,scanning?"Scanning...":roots.Count==0?"Add a folder in Settings  /  Library":"No matches. Clear filters to show all tracks.",24,185,744,100,26,Color.White);
-            Key(g,7,12,367,67,70,"<");Key(g,8,84,367,67,70,">");
-            if(Selected!=null&&catalog[Selected].unavailable==null)
-                Key(g,90,157,367,130,70,elapsedOnAir.ContainsKey(Selected)?"Queued":"+ Queue",false,21);
-            Key(g,91,293,367,129,70,"Queue "+upcoming.Count,false,20);
-            Key(g,1,428,367,118,70,"Player",false,22);
-            Song item;
-            if(Selected!=null&&catalog.TryGetValue(Selected,out item)&&item.unavailable!=null){
-                Key(g,77,552,367,235,70,"Details",false,24);
+            Tile(g,new Rectangle(12,9,47,48),Accent,4);
+            Fit(g,letter,24,9,36,48,28,ink);
+            Fit(g,playing?"PLAYING":song==null?"EMPTY":"PAUSED",71,5,133,56,24,Accent);
+            Fit(g,pfl?"PFL ON":"PFL OFF",203,5,108,56,20,pfl?Color.Gold:dim);
+            Key(g,1,318,5,147,56,"Player",false,22);
+            Key(g,130,472,5,141,56,"Browse",true,22);
+            Key(g,91,620,5,168,56,"Queue "+upcoming.Count,false,21);
+            if(filterPanel){
+                Key(g,15,12,78,380,75,GenreLabel(),genreIndex!=0,24);
+                Key(g,16,401,78,387,75,RangeLabel(),rangeIndex!=0,23);
+                Key(g,4,12,165,380,75,KeyLabel(),keyMode!=0,24);
+                Key(g,131,401,165,387,75,Rows+" rows",false,24);
+                Fit(g,"Search tags    artist:   genre:   bpm:   key:",22,255,768,84,24,dim);
+                Key(g,3,12,362,327,75,"Clear all",false,25);
+                Key(g,132,351,362,437,75,"Show "+matches.Count+" tracks",true,24);
                 return;
             }
-            Key(g,9,552,367,235,70,loading?"Loading...":playing?"Locked":loadHand>=0?"Holding...":"Hold Load "+letter,!playing&&!loading,26);
+            Key(g,2,12,68,496,56,"",false);
+            Fit(g,query==""?"Search tracks or tags...":query,29,68,465,56,23,query==""?dim:Color.White);
+            int count=(genreIndex>0?1:0)+(keyMode>0?1:0)+(rangeIndex>0?1:0);
+            Key(g,132,515,68,166,56,count==0?"Filters":"Filters "+count,count>0,21);
+            Key(g,3,688,68,100,56,"Clear",false,20);
+            int step=roomy?51:41;
+            for(int i=0;i<Rows;i++){
+                int n=PageStart+i;
+                if(n>=matches.Count)break;
+                int y=131+i*step,h=step-3;
+                Song t=catalog[matches[n]];
+                bool active=n==selection,ok=t.unavailable==null;
+                var box=new Rectangle(12,y,776,h);keys[70+i]=box;
+                Tile(g,box,active?(ok?(channel==1?Color.FromArgb(16,54,51):Color.FromArgb(62,43,23)):Color.FromArgb(53,57,61)):panelColor,4);
+                if(active)Tile(g,new Rectangle(12,y,6,h),ok?Accent:mutedTrack,2);
+                string title=t.trackName??t.title;
+                int width=ok?551:450,size=roomy?24:21;
+                if(active)Marquee(g,title,26,y,width,h,size,ok?Color.White:mutedTrack);
+                else Fit(g,title,26,y,width,h,size,ok?Color.White:mutedTrack);
+                if(!ok){Fit(g,t.unavailable,480,y,292,h,21,mutedTrack);continue;}
+                Fit(g,KeyText(t),590,y,83,h,size,Color.Gold);
+                Fit(g,BpmLabel(t),683,y,101,h,size,Accent);
+            }
+            if(matches.Count==0)Fit(g,search.error??(scanning?"Scanning...":roots.Count==0?"Add a folder in Settings  /  Library":"No matches. Try fewer filters."),24,185,744,100,26,Color.White);
+            if(Selected!=null){
+                var picked=catalog[Selected];
+                Marquee(g,Artist(picked)+"  /  "+Genre(picked),16,335,search.relative?415:565,34,20,dim);
+                Fit(g,(selection+1)+" / "+matches.Count,596,335,194,34,19,dim);
+            }
+            if(search.relative&&search.basis>0)Fit(g,"REF "+search.basis.ToString("0.0"),438,335,156,34,19,Accent);
+            Key(g,7,12,372,115,69,"<");Key(g,8,135,372,115,69,">");
+            if(Selected!=null&&catalog[Selected].unavailable==null)
+                Key(g,90,258,372,286,69,elapsedOnAir.ContainsKey(Selected)?"Queued":"+ Queue",false,23);
+            if(Selected==null)return;
+            Song item;
+            if(Selected!=null&&catalog.TryGetValue(Selected,out item)&&item.unavailable!=null){
+                Key(g,77,552,372,236,69,"Details",false,24);
+                return;
+            }
+            Key(g,9,552,372,236,69,loading?"Loading...":playing?"Locked":loadHand>=0?"Holding...":"Hold Load "+letter,!playing&&!loading,26);
         }
     }
 }

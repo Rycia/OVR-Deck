@@ -63,8 +63,8 @@ partial class Deck {
             if(lastPath!=null&&now>=analyzeAfter&&catalog.TryGetValue(lastPath,out t)&&NeedsAnalysis(t))return t;
             if(scanning||typing||now<analyzeAfter+600)return null;
             if(browsing){
-                int first=selection/5*5;
-                for(int i=first;i<first+5&&i<matches.Count;i++)
+                int first=PageStart;
+                for(int i=first;i<first+Rows&&i<matches.Count;i++)
                     if(catalog.TryGetValue(matches[i],out t)&&NeedsAnalysis(t))return t;
             }
             if(now<nextBackground||backgroundIndex>=tracks.Count)return null;
@@ -72,12 +72,12 @@ partial class Deck {
             int end=Math.Min(tracks.Count,backgroundIndex+256);
             while(backgroundIndex<end){
                 t=catalog[tracks[backgroundIndex++]];
-                if(t.unavailable==null&&t.tagKey==0&&!t.keyChecked)return t;
+                if(NeedsAnalysis(t))return t;
             }
             return null;
         }
         void RefreshResult(Song t,bool metadataChanged=false){
-            if(!metadataChanged&&keyMode==0&&rangeIndex==0)return;
+            if(!metadataChanged&&keyMode==0&&rangeIndex==0&&!search.dynamicFields)return;
             if(scanning){Filter(query);return;}
             // Keep sorted filtered results without walking the whole catalog per decode.
             int lo=0,hi=matches.Count;
@@ -86,7 +86,7 @@ partial class Deck {
                 if(catalog[matches[mid]].sortIndex<t.sortIndex)lo=mid+1;else hi=mid;
             }
             bool present=lo<matches.Count&&cmp.Equals(matches[lo],t.path);
-            if(Matches(t,words)){
+            if(Matches(t)){
                 if(!present){
                     if(matches.Count>0&&lo<=selection)selection++;
                     matches.Insert(lo,t.path);
@@ -128,6 +128,7 @@ partial class Deck {
             EditTempo(123);EditTempo(65);DrawDisplay(display);display.Save(FileAt("BarPlayer.png"),ImageFormat.Png);
             OpenTempo();EditTempo(122);EditTempo(129);EditTempo(123);EditTempo(65);Seek(0,false);
             browsing=true;scrollStart=now;DrawDisplay(display);display.Save(FileAt("KeyBrowser.png"),ImageFormat.Png);
+            VerifyMountedSearch();
             foreach(var path in matches.Take(5))QueueSong(path,false);
             PrepareAction(111);DrawDisplay(display);display.Save(FileAt("Queue.png"),ImageFormat.Png);
             PrepareAction(98);PrepareAction(93);PrepareAction(110);DrawDisplay(display);display.Save(FileAt("History.png"),ImageFormat.Png);

@@ -53,7 +53,7 @@ partial class Deck {
                     }
                     if(tagKey==0)tagKey=ParseKey(tag.InitialKey);
                     if(tag.BeatsPerMinute>0&&ParseTempo(bpm)<=0)bpm=tag.BeatsPerMinute.ToString();
-                    if(!String.IsNullOrEmpty(tag.FirstGenre))genre=tag.FirstGenre;
+                    if(tag.Genres.Length>0)genre=JoinGenres(String.Join(",",tag.Genres));
                     if(!simple)title=(artist==""?"":artist+"  /  ")+(trackName??title);
                     var prop=f.Properties;
                     seconds=prop.Duration.TotalSeconds;bitrate=prop.AudioBitrate;

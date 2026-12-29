@@ -8,8 +8,7 @@ using System.Threading.Tasks;
 using System.Diagnostics;
 partial class Deck {
     partial class LocalPlayer {
-        string[] words=new string[0];
-        bool Unfiltered {get{return words.Length==0&&genreIndex==0&&rangeIndex==0&&keyMode==0;}}
+        bool Unfiltered {get{return query.Length==0&&genreIndex==0&&rangeIndex==0&&keyMode==0;}}
         static readonly HashSet<string> extensions=new HashSet<string>(
             ".mp3 .wav .wave .flac .aif .aiff .aifc .m4a .m4b .aac .alac .mp4 .ogg .oga .opus .wma .asf .ape .wv .mpc .mp2 .mpa .ac3 .eac3 .dts .amr .au .snd .caf .mka .webm .mkv .mov .tta .spx .tak .w64 .dsf .dff .3gp .3g2 .m4v .avi .m4r .ofr .shn .a52 .ra .rm .flv .mpg .mpeg .m2ts .weba .adts".Split(' '),StringComparer.OrdinalIgnoreCase);
         static BlockingCollection<Action> updates;
@@ -28,7 +27,7 @@ partial class Deck {
             job.id=Interlocked.Increment(ref scanVersion);
             job.sources=roots.ToArray();
             job.blocked=new HashSet<string>(excluded,cmp);
-            job.cachePath=config==null?null:Path.ChangeExtension(config,"tags-v2");
+            job.cachePath=config==null?null:Path.ChangeExtension(config,"tags-v3");
             backgroundIndex=0;nextBackground=0;
             updates=job.queue;
             scanning=true;repaint=0;notice="Scanning folders...";
@@ -147,7 +146,7 @@ partial class Deck {
                         foreach(var p in players){
                             if(!p.Unfiltered){
                                 int slot=old==null?-1:p.matches.IndexOf(old);
-                                if(p.Matches(s,p.words)){
+                                if(p.Matches(s)){
                                     if(slot<0)p.matches.Add(s.path);else p.matches[slot]=s.path;
                                 }else if(slot>=0){
                                     p.matches.RemoveAt(slot);
@@ -282,7 +281,7 @@ partial class Deck {
                         ReadCache();Walk();if(Cancel)return;
                         var sorted=winners.OrderBy(t=>Path.GetFileNameWithoutExtension(t.path),cmp).ThenBy(t=>t.path,cmp)
                             .Select((t,k)=>{t.sortIndex=k;return t.path;}).ToList();
-                        var styles=winners.Select(t=>Genre(t)).Distinct(cmp).OrderBy(x=>x,cmp).ToArray();
+                        var styles=winners.SelectMany(Styles).Distinct(cmp).OrderBy(x=>x,cmp).ToArray();
                         StoreCache();
                         Publish(delegate{
                             scanning=false;tracks=sorted;

@@ -47,6 +47,7 @@ partial class Deck {
                     foreach(var p in players){
                         p.AssignEar((int?)doc.Attribute("ear"+p.letter)??p.ear);
                         p.keyLock=(bool?)doc.Attribute("keyLock"+p.letter)??false;
+                        p.roomy=(bool?)doc.Attribute("roomy"+p.letter)??false;
                         p.snap=(bool?)doc.Attribute("snap"+p.letter)??false;
                     }
                     ReadHot(doc);ReadPreparation(doc);
@@ -85,6 +86,7 @@ partial class Deck {
                     new XAttribute("outputA",PlayerA.endpoint),new XAttribute("outputB",PlayerB.endpoint),
                     players.Select(p=>new XAttribute("ear"+p.letter,p.ear)),
                     players.Select(p=>new XAttribute("keyLock"+p.letter,p.keyLock)),
+                    players.Select(p=>new XAttribute("roomy"+p.letter,p.roomy)),
                     players.Select(p=>new XAttribute("snap"+p.letter,p.snap)),
                     WriteHot(),WriteList("queue",upcoming),WriteList("history",history),
                     anchors.Select(t=>new XElement("grid",new XAttribute("seconds",t.Value),new XAttribute("beats",MeterFor(t.Key)),t.Key)),
@@ -117,12 +119,13 @@ partial class Deck {
         static bool Skip(string path){
             return ((int)File.GetAttributes(path)&(0x400|0x1000|0x40000|0x400000))!=0;
         }
-        void Filter(string text){
+        void Filter(string text,bool submit=false){
             var keep=Selected;
             if(text!=query)restoreSelection=null;
-            query=text.Trim();
-            words=query.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
-            matches=Unfiltered?tracks:tracks.Where(p=>Matches(catalog[p],words)).ToList();
+            string previousQuery=query;query=text.Trim();
+            if(submit||query!=previousQuery||search.error!=null)
+                search=new TrackQuery(query,TempoReference());
+            matches=Unfiltered?tracks:tracks.Where(p=>Matches(catalog[p])).ToList();
             selection=Math.Max(0,matches.IndexOf(keep));Change();
         }
         void Move(int delta){restoreSelection=null;selection=Math.Max(0,Math.Min(matches.Count-1,selection+delta));Change();}
@@ -141,7 +144,7 @@ partial class Deck {
                             var field=new Forms.TextBox{Text=initial,Left=15,Top=15,Width=465,MaxLength=128};
                             var ok=new Forms.Button{Text="Search",Top=50,Left=375,Width=105,DialogResult=Forms.DialogResult.OK};
                             form.Controls.Add(field);form.Controls.Add(ok);form.AcceptButton=ok;
-                            if(form.ShowDialog()==Forms.DialogResult.OK){var result=field.Text;Post(()=>Filter(result));}
+                            if(form.ShowDialog()==Forms.DialogResult.OK){var result=field.Text;Post(()=>Filter(result,true));}
                         }
                     }
                 }catch(Exception ex){Post(()=>notice="Desktop dialog failed. "+ex.Message);}
@@ -154,7 +157,7 @@ partial class Deck {
             if(!keyboard)return;
             if(ev==EVREventType.VREvent_KeyboardDone){
                 var buf=new System.Text.StringBuilder(1024);
-                overlay.GetKeyboardText(buf,1024);Filter(buf.ToString());keyboard=false;
+                overlay.GetKeyboardText(buf,1024);Filter(buf.ToString(),true);keyboard=false;
             }
             if(ev==EVREventType.VREvent_KeyboardClosed)keyboard=false;
         }
@@ -328,8 +331,8 @@ partial class Deck {
                 Fit(g,BpmLabel(selected)+" BPM",870,504,151,46,21,mint);
                 Fit(g,Artist(selected)+"   /   "+Genre(selected),265,548,555,36,19,dim);
                 Fit(g,"Key  "+KeyText(selected,true),831,548,184,36,20,Color.Gold);
-            }else Fit(g,"No matching tracks",265,514,748,66,24,Color.White);
-            Marquee(g,(query==""?"":"Search   "+query+"    /    ")+(Selected??"Choose a local music folder."),44,580,1190,45,19,dim,true);
+            }else Fit(g,search.error??"No matching tracks",265,514,748,66,24,Color.White);
+            Marquee(g,(query==""?"":"Search   "+query+"    /    ")+(Selected??(roots.Count==0?"Choose a local music folder.":"No matching tracks")),44,580,1190,45,19,dim,true);
             {
                 if(blocked)Button(g,337,41,639,279,"Details");
                 else Button(g,312,41,639,279,loading?"Loading...":"Load "+letter);
