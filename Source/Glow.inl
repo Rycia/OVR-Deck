@@ -27,15 +27,27 @@ struct Glow {
         screen[k]={q(sum.x),q(sum.y),q(sum.z)};
     }
 
-    HRESULT init(const Source* items,UINT count,const float* coords){
-        if(!count||count>limit)return E_INVALIDARG;
-        sources.assign(items,items+count);
+    HRESULT makeTarget(){
         D3D11_TEXTURE2D_DESC d={width,height,1,1,DXGI_FORMAT_R8G8B8A8_UNORM,{1,0},D3D11_USAGE_DEFAULT,
             D3D11_BIND_RENDER_TARGET|D3D11_BIND_SHADER_RESOURCE};
         ComPtr<ID3D11Texture2D> map;
         CHECK(dev->CreateTexture2D(&d,nullptr,&map));
         CHECK(dev->CreateRenderTargetView(map.Get(),nullptr,&target));
         CHECK(dev->CreateShaderResourceView(map.Get(),nullptr,&view));
+        return S_OK;
+    }
+    // Share the compiled shaders and emitter buffer across panels. Each
+    // independent footprint is 420 KiB and serves both eyes.
+    HRESULT panel(const Glow& shared,int part){
+        vs=shared.vs;ps=shared.ps;buffer=shared.buffer;additive=shared.additive;
+        for(const auto& s:shared.sources)
+            if((std::abs(s.shape.x)<140?1:s.shape.x<0?0:2)==part)sources.push_back(s);
+        return makeTarget();
+    }
+    HRESULT init(const Source* items,UINT count,const float* coords){
+        if(!count||count>limit)return E_INVALIDARG;
+        sources.assign(items,items+count);
+        CHECK(makeTarget());
         D3D11_BUFFER_DESC b={sizeof(cache),D3D11_USAGE_DEFAULT,D3D11_BIND_CONSTANT_BUFFER};
         CHECK(dev->CreateBuffer(&b,nullptr,&buffer));
         D3D11_SUBRESOURCE_DATA layout={coords};
@@ -189,6 +201,8 @@ struct Glow {
         ctx->PSSetShaderResources(16,1,view.GetAddressOf());
     }
 } glow;
+static std::vector<Glow> panelLights;
+static V panelTint[24]={};
 }
 API HRESULT Lamps(const Glow::Source* items,UINT count,const float* coords){
     glow={};

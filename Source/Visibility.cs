@@ -29,9 +29,14 @@ partial class Deck {
         }
         public bool Visible(HmdMatrix34_t h,Rig[] rigs,bool preview=false){
             mask=lod=0;
-            if(!preview&&InSight(h,center-z*.06f,.615f)){
+            if(!preview&&InSight(h,center-z*.06f,.615f+Rack.Extra)){
                 mask=8;
-                for(int i=0;i<3;i++)if(InSight(h,center+x*(booth.modules[i].offset*.001f),(i!=2&&PlayerA.enabled||i!=0&&PlayerB.enabled)?.35f:.254f))mask|=1<<i;
+                if(Rack.Custom){
+                    foreach(var section in Rack.sections){
+                        section.visible=InSight(h,center+x*(section.offset*.001f),.36f);
+                        if(section.visible)mask|=1<<section.template;
+                    }
+                }else for(int i=0;i<3;i++)if(InSight(h,center+x*(booth.modules[i].offset*.001f),(i!=2&&PlayerA.enabled||i!=0&&PlayerB.enabled)?.35f:.254f))mask|=1<<i;
             }
             for(int i=0;i<rigs.Length;i++){
                 if(!rigs[i].visible)continue;
@@ -237,7 +242,7 @@ partial class Deck {
                 int j=side*4;
                 rects[j]=surface.size;rects[j+1]=surface.height;rects[j+2]=rects[j+3]=0;
                 if(reference){rects[j]=rects[j+1]=0;rects[j+2]=surface.size;rects[j+3]=surface.height;continue;}
-                if(!handsOnly&&(mask&15)!=0)Include(side,new Vector3(-.58f,-.212f,-.12f),new Vector3(.58f,.212f,.04f),true);
+                if(!handsOnly&&(mask&15)!=0)Include(side,new Vector3(-.58f-Rack.Extra,-.212f,-.12f),new Vector3(.58f+Rack.Extra,Rack.Custom?.27f:.212f,Rack.Custom?.175f:.04f),true);
                 if(!handsOnly&&(PlayerA.enabled||PlayerB.enabled)&&(mask&2)!=0)Include(side,new Vector3(-.14f,.15f,-.01f),new Vector3(.14f,.27f,.175f),true);
                 if(!handsOnly&&PlayerB.enabled&&(mask&4)!=0)Include(side,new Vector3(.15f,.15f,-.01f),new Vector3(.43f,.27f,.175f),true);
                 if(!handsOnly&&PlayerA.enabled&&(mask&1)!=0)Include(side,new Vector3(-.43f,.15f,-.01f),new Vector3(-.15f,.27f,.175f),true);

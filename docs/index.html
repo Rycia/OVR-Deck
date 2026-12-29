@@ -19,6 +19,7 @@
 <a href="#map">MIDI address lookup</a>
 <a href="#custom">Make a MIDI preset</a>
 <strong>Dashboard</strong>
+<a href="#modules">Modules & routing</a>
 <a href="#controls">Controls & gestures</a>
 <a href="#hands">Hands & deck position</a>
 <a href="#graphics">Graphics & lighting</a>
@@ -43,7 +44,7 @@
 <h2>First contact</h2>
 <p>Point down. Touch PLAY with the gold fingertip, then lift. Try the large physical controls with the dashboard closed. Use the trigger on the mounted screens. If pressing feels awkward, pick <b>Controls → Buttons → Both</b> and try pointing and clicking instead.</p>
 <h2>Leaving the booth</h2>
-<p>Closing the dashboard restores the booth. Audio continues while you adjust settings. Pause both players before leaving. <b>Exit</b> at top right quits OVR Deck. Launching the same build twice recenters it. A newer build under the same Build folder replaces an older instance.</p>
+<p>Closing the dashboard restores the booth. Audio continues while you adjust settings. Pause all players before leaving. <b>Exit</b> at top right quits OVR Deck. Launching the same build twice recenters it. A newer build under the same Build folder replaces an older instance.</p>
 <a href="#help">Missing the booth, sound or hands? Open troubleshooting →</a>
 </article>
 <article id="first"><small>Start here &nbsp; / &nbsp; 02</small><h1 tabindex="-1">Mix two local tracks</h1><p class="lead">Practice a transition from 104 to 107 BPM. You can do this whole exercise with the supplied album and one playback device.</p>
@@ -91,9 +92,9 @@
 <tr><td>PHONES</td><td>Adjust private listening volume.</td></tr>
 <tr><td>A ↔ B</td><td>Blend the two channels. Full left favors A, full right B.</td></tr>
 <tr><td>Middle display</td><td>Compare four seconds of audio around the white playhead. A is above B. The signed BPM gap is B minus A. External tracks have no local waveform.</td></tr>
-</table></div><aside>That’s 42 physical controls. Each player has 11, each channel strip has seven and the center has six. In MIDI mode see the <a href="#map">address table</a> for host actions.</aside>
+</table></div><aside>The Beginner layout has 42 physical controls. Each player has 11, each channel strip has seven and the center has six. In MIDI mode see the <a href="#map">address table</a> for host actions.</aside>
 </article>
-<article id="library"><small>Play locally &nbsp; / &nbsp; 04</small><h1 tabindex="-1">Library & search</h1><p class="lead">Add music once and use it from either internal player. Selecting a row and replacing the loaded track are separate actions.</p>
+<article id="library"><small>Play locally &nbsp; / &nbsp; 04</small><h1 tabindex="-1">Library & search</h1><p class="lead">Add music once and use it from any internal player. Selecting a row and replacing the loaded track are separate actions.</p>
 <figure><a href="images/KeyDashboard.webp"><img src="images/KeyDashboard.webp" loading="lazy" alt="Choose A or B before changing mode, selecting a track or choosing a deck-specific output. Folder roots are shared."></a><figcaption>Choose A or B before changing mode, selecting a track or choosing a deck-specific output. Folder roots are shared.</figcaption></figure>
 <h2>Organize your folders</h2>
 <ol><li>Choose <b>+ Add folder</b>. Navigate to the drive and folder in VR and choose <b>Select this folder</b>. Repeat for other roots. <b>PC browser</b> opens a Windows dialog on your desktop.</li>
@@ -115,7 +116,7 @@
 <figure><a href="images/Unavailable.webp"><img src="images/Unavailable.webp" loading="lazy" alt="Gray File missing row with a Details button"></a><figcaption>Click the gray row or Details on either the player or the dashboard Library to see the failure reason.</figcaption></figure>
 <p><b>Offline</b> means the file is unavailable locally. For <b>No access</b>, check that the file is present and readable. Replace an <b>Empty file</b>. For <b>Decode error</b>, check the recording and installed codecs. <b>Too large</b> indicates the decoded size limit. For <b>File missing</b>, restore the file to its original location. The dashboard shows the full path.</p>
 <figure><a href="images/Retry.webp"><img src="images/Retry.webp" loading="lazy" alt="File missing details with Back and Retry track buttons"></a><figcaption>Retry track checks the selected file in the background. Back closes the details.</figcaption></figure>
-<p>After fixing the file, choose <b>Retry track</b>. The app checks the audio and refreshes the metadata for that file alone. Both decks see the result. Success restores the row to normal and leaves the current song playing. Use Load when you want to replace it. If the check fails again, review the new reason and retry after correcting it.</p>
+<p>After fixing the file, choose <b>Retry track</b>. The app checks the audio and refreshes the metadata for that file alone. All decks see the result. Success restores the row to normal and leaves the current song playing. Use Load when you want to replace it. If the check fails again, review the new reason and retry after correcting it.</p>
 <p>Use <b>Library → Rescan</b> for renamed or moved files and folders that were inaccessible during the original scan.</p>
 <p>Some problems show up only when the app analyzes or loads the audio. A missing BPM, a bad tag or missing TagLibSharp alone does not disable a song.</p>
 <h2>Find a track</h2>
@@ -281,6 +282,36 @@ Deck2.NUDGE = Off</pre>
 <li>Between sets choose <b>Reload + close ports</b>. Select the filename on each intended module and reconnect. A preset gets its own output even when it inherits another layout. File presets send only.</li>
 <li>A bad line rejects the file. Check <b>Logs</b>. Reselect after renaming. A missing preset stays silent. Keep factory filenames and Base = Off in factory files. Move one aside and reload to restore its defaults. The Mixxx XML and LED addresses stay fixed.</li>
 </ul></article>
+<article id="modules"><small>Dashboard &nbsp; / &nbsp; Layout</small><h1 tabindex="-1">Modules &amp; routing</h1>
+<p class="lead">Open <b>Modules</b> in the SteamVR dashboard. The first row is the leftmost module on your table. Select a row to see where its sound goes and which finish it uses.</p>
+<figure><a href="images/Modules.webp"><img src="images/Modules.webp" loading="lazy" alt="Expert layout with Mix 2 selected, receiving A, B and C and sending to Main"></a><figcaption>Follow the arrows. Deck A goes to Mix 2, Mix 2 goes to Main, and Main feeds Stream.</figcaption></figure>
+<h2>Choose a starting point</h2>
+<p>Pause all players and wait for any track loads to finish. Choosing a preset replaces the layout immediately. Decks that stay keep their paused track. Removing a deck unloads it. Layout, routing and finishes save automatically.</p>
+<div class="overflow"><table><thead><tr><th>Preset</th><th>Left to right</th><th>Try it for</th></tr></thead><tbody>
+<tr><td>Beginner</td><td>A · Main · B</td><td>A first transition or external MIDI control.</td></tr>
+<tr><td>Intermediate</td><td>A · B · Main · C</td><td>Blend A with B and keep a loop on C.</td></tr>
+<tr><td>Advanced</td><td>A · B · Main · C · D</td><td>Mix two pairs with one linked crossfader.</td></tr>
+<tr><td>Expert</td><td>A · B · C · Mix 2 · Main · Mix 3 · D · E · F</td><td>Balance each group separately and transition between groups on Main.</td></tr>
+</tbody></table></div>
+<figure><a href="images/Rack3.webp"><img src="images/Rack3.webp" loading="lazy" alt="Six players around three mixers with paired input sections"></a><figcaption>Expert spans about 3.2 metres before the handles. A three-input mixer occupies two sections. Main needs just one for its two inputs.</figcaption></figure>
+<h2>Build two groups yourself</h2>
+<ol><li>Start with <b>Advanced</b>. Select Main, then <b>+ Mixer</b>. The new Mix 2 feeds Main. Add Mix 3 the same way.</li>
+<li>Select A, then choose <b>Mix 2</b> under Output. Repeat for B. Set C and D to <b>Mix 3</b>. Select Main and check that Inputs lists M2 and M3.</li>
+<li>Select B and press <b>+ Deck</b>. Set E’s output to Mix 2. Add F after D and send it to Mix 3. Use <b>Move up</b> to move left or <b>Move down</b> to move right. Moving changes position alone.</li>
+<li>Choose <b>Library</b> on a deck to select a track or Windows playback device. A device override sends that deck to a separate endpoint. Mixer gains still apply. Choose <b>Library → Audio</b> for Stream and headphones.</li>
+<li>Close the dashboard. Start with low volume. Raise one channel in each group, check the group faders on Main, then move the Main crossfader to hear the transition. Use PFL on a group strip to cue it before raising its fader.</li></ol>
+<h2>Read a wider mixer</h2>
+<p>Each mixer adds a section per pair of inputs. Strip labels follow deck letters, then mixer numbers. Repeated MAIN and crossfader controls move together within that mixer. The crossfader blends each pair in parallel. A lone input bypasses it. A dash indicates an unused strip. CUE / MIX and PHONES control one shared headphone mix. Group displays show contributing deck activity, even if a downstream fader is closed.</p>
+<p>Select a module and open <b>Finish</b> to apply a compatible <a href="#skins">skin</a>. A finish applies to every section of that mixer.</p>
+<figure><a href="images/ModuleSkins.webp"><img src="images/ModuleSkins.webp" loading="lazy" alt="Select a compatible finish for Mix 2"></a><figcaption>Return to Modules to choose another deck or mixer.</figcaption></figure>
+<h2>Routing limits</h2>
+<ul><li>Keep one to six decks and one to three mixers. Main is permanent. A route can pass through three mixers including Main. A mixer accepts six direct inputs. Destinations that would form a loop or overfill a mixer are hidden.</li>
+<li>Adding a mixer when Main is full puts your selected direct input, or the last direct deck, behind it. Removing a mixer sends its inputs to its parent. If there is no room, reroute some inputs first.</li>
+<li>A and B can control MIDI software. C through F and the mixer masters in custom layouts use internal audio. MIDI decks send commands to the host and contribute no internal sound. Choose Beginner for external master controls.</li></ul>
+<h2>Check the cost</h2>
+<p>In an offline 1,536-pixel-per-eye test with paused displays, both eyes together needed 2, 12, 14 and 24 steady scene draws from Beginner through Expert. Estimated scene memory was 125, 155, 161 and 191 MiB respectively, before eye buffers. Skins and artwork can change memory use. Live playback, other apps and headset resolution affect frame time.</p>
+<p>Compare the same view in <a href="#performance">Stats</a>. Lower deck detail first if the GPU is busy, or use fewer modules. Offscreen sections skip drawing. Mixer display updates share a frame budget.</p>
+</article>
 <article id="controls"><small>Dashboard &nbsp; / &nbsp; 15</small><h1 tabindex="-1">Controls & gestures</h1><p class="lead">Choose one method per control type in Controls. These preferences apply across both players and the mixer. Changes save automatically.</p>
 <figure><a href="images/Controls.webp"><img src="images/Controls.webp" loading="lazy" alt="Default interaction methods. Trigger means click. Grip means grab. Start each on the target."></a><figcaption>Default interaction methods. Trigger means click. Grip means grab. Start each on the target.</figcaption></figure>
 <h2>Pick a method</h2>
@@ -394,10 +425,11 @@ Deck2.NUDGE = Off</pre>
 <li>Repeat with one setting changed. For an overlay-off baseline compare SteamVR frame timing with OVR Deck closed in the same scene. Check motion and input lag as well as the averages.</li>
 </ol><aside>If you cannot reach the panel, run <b>Low Graphics.cmd</b> from the build folder. It requests 50% at 30 FPS with reduced detail, no shadows and no AA. The equivalent flag is <code>--safe</code>. Then choose a preset to keep.</aside>
 </article>
-<article id="skins"><small>Customization &nbsp; / &nbsp; 19</small><h1 tabindex="-1">Module skins</h1><p class="lead">In Graphics → Skins choose Deck A, Mixer, Deck B or All modules first. Then choose a finish. Your wood slab and rails remain shared.</p>
+<article id="skins"><small>Customization &nbsp; / &nbsp; 19</small><h1 tabindex="-1">Module skins</h1><p class="lead">Open <a href="#modules">Modules</a>, select a deck or mixer and choose Finish. Graphics → Skins also has shortcuts for A, Main, B and All modules. Your wood slab and rails remain shared.</p>
 <p>Choose <strong>Refresh</strong> here after you install, edit or remove a module skin. Selections follow folder names. Removing a selected finish returns that module to Studio. Deck A and B list deck-compatible finishes, Mixer lists mixer finishes and All modules shows only finishes with both sets.</p>
 <figure><a href="images/Skins.webp"><img src="images/Skins.webp" loading="lazy" alt="The top row shows the current assignments. Use All modules → Studio to return to the default look."></a><figcaption>The top row shows the current assignments. Use All modules → Studio to return to the default look.</figcaption></figure>
 <p><a href="#paint">Make your own skin in Substance 3D Painter →</a></p>
+<figure><a href="images/RackSkins.webp"><img src="images/RackSkins.webp" loading="lazy" alt="Expert with one white player and two monochrome Mix 3 sections"></a><figcaption>Clean on Deck C and Noir on Mix 3. Both sections of the same mixer share a finish.</figcaption></figure>
 <h2>Try a finish</h2>
 <div id="swatches" aria-label="Finish selection"></div><figure><a id="fullSkin" href="images/Studio.webp"><img id="skin" src="images/Studio.webp" alt="Studio finish" loading="lazy"></a><figcaption id="material">Studio · Brushed graphite, black plastic and steel.</figcaption></figure>
 <figure><a href="images/Mixed.webp"><img src="images/Mixed.webp" loading="lazy" alt="Different finishes can share the booth. Use strong contrast to distinguish the two players at a glance."></a><figcaption>Different finishes can share the booth. Use strong contrast to distinguish the two players at a glance.</figcaption></figure>
@@ -572,7 +604,7 @@ Deck2.NUDGE = Off</pre>
 <div class="overflow"><table><tr><th>Path under OVR Deck Data</th><th>Contents</th></tr>
 <tr><td>Presets/Skins</td><td>Open the folder beside the executable to find the Painter project, FBX meshes and individual <a href="#paint">skin manifests and textures</a>.</td></tr>
 <tr><td>Settings.txt</td><td>Autosaved positional integers for rendering, placement, tracking, interaction and skin IDs. Use the panel for edits. To reset only these preferences, move the file aside with the app closed.</td></tr>
-<tr><td>Library.xml</td><td>Folders, exclusions, deck modes, device choices, cue positions, tempo overrides, Browse row preferences, grid anchors and beats per bar, queue order and play history. Back this up before moving songs. Tracks are identified by path.</td></tr>
+<tr><td>Library.xml</td><td>Module order, routes, extra module finishes, folders, exclusions, deck modes, device choices, cue positions, tempo overrides, Browse row preferences, grid anchors and beats per bar, queue order and play history. Back this up before moving songs. Tracks are identified by path.</td></tr>
 <tr><td>Profiles.xml</td><td>Per-module MIDI assignments and three custom mapping slots. Reconnect ports after launch.</td></tr>
 <tr><td>Library.tags-v3 and Library.keys-v1</td><td>Disposable metadata and analysis caches. With the app closed, move them aside to force new analysis. Keep Library.xml.</td></tr>
 <tr><td>Logs/</td><td>Daily OVRDeck logs stay for seven calendar days. Frames CSV exports remain until you remove them. Check device names and file paths before sharing.</td></tr>

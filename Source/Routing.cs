@@ -8,13 +8,13 @@ using System.Runtime.InteropServices;
 partial class Deck {
     static readonly LocalPlayer PlayerA=new LocalPlayer(1),PlayerB=new LocalPlayer(2);
     static LocalPlayer current=PlayerA;
-    static bool IsLocal(int channel){return channel==1?PlayerA.enabled:channel==2&&PlayerB.enabled;}
+    static bool IsLocal(int channel){return channel==1?PlayerA.enabled:channel==2?PlayerB.enabled:channel>=3&&channel<=6&&Rack.Custom&&Rack.plan.order.Contains(channel);}
     partial class LocalPlayer {
-        readonly int channel;
-        readonly string letter;
+        public readonly int channel;
+        public readonly string letter;
         public LocalPlayer(int number){
             players.Add(this);
-            channel=number;letter=number==1?"A":"B";
+            channel=number;letter=((char)(64+number)).ToString();
             bottom=new Vector3(number==1?-290:290,165,24);
         }
         string endpoint="";
@@ -22,7 +22,7 @@ partial class Deck {
         [DllImport(dll)]static extern int LocalOutputs(Report report);
         static List<string> ids=new List<string>{""},labels=new List<string>{"Windows default"};
         static void RefreshOutputs(){
-            if(!PlayerA.playing&&!PlayerB.playing)ResolveDefault();
+            if(!players.Exists(t=>t.playing))ResolveDefault();
             ids.Clear();labels.Clear();ids.Add("");labels.Add("Windows default");
             int result=LocalOutputs(delegate(string id,string name){ids.Add(id);labels.Add(name);});
             if(result<0)notice="Cannot enumerate Windows audio outputs.";
@@ -34,7 +34,7 @@ partial class Deck {
             return n<0?"Unavailable  /  Choose an output":labels[n];
         }
         void SwitchOutput(int step){
-            if(!enabled||playing||loading||(headphones!=""&&(PlayerA.playing||PlayerB.playing))){notice="Pause playback before changing outputs.";return;}
+            if(!enabled||playing||loading||(headphones!=""&&(players.Exists(t=>t.playing)))){notice="Pause playback before changing outputs.";return;}
             int i=ids.IndexOf(endpoint);
             endpoint=ids[i<0?0:(i+step+ids.Count)%ids.Count];
             notice="Deck "+letter+"   /   "+OutputLabel();
@@ -103,7 +103,7 @@ partial class Deck {
         public static void Alignment(){
             if(!PlayerA.enabled&&!PlayerB.enabled)return;
             long ms=PlayerA.now;
-            if(ms-lastAlign<50||(!alignDirty&&!PlayerA.playing&&!PlayerB.playing))return;
+            if(ms-lastAlign<50||(!alignDirty&&!players.Exists(t=>t.playing)))return;
             using(var g=Graphics.FromImage(alignMap)){
                 g.Clear(glassBlack);g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
                 Scope(g,25,59,750,128,mint);
@@ -190,7 +190,7 @@ partial class Deck {
                 }
             ear=requested;UpdatePhones();Change();
         }
-        static float phonesLevel=.25f;
+        public static float phonesLevel=.25f;
         bool monitorActive;
         static void ResolveDefault(){
             var id=new System.Text.StringBuilder(1024);
@@ -202,14 +202,15 @@ partial class Deck {
         }
         static bool MonitorSafe(){
             if(headphones=="")return false;
-            foreach(var p in new[]{PlayerA,PlayerB})
+            foreach(var p in players)
                 if(p.Destination()==""||cmp.Equals(headphones,p.Destination()))return false;
             return !cmp.Equals(headphones,stream==""?defaultId:stream);
         }
         float MonitorLevel(float program){
-            bool selected=PlayerA.pfl||PlayerB.pfl;
+            bool selected=players.Exists(p=>p.pfl)||Rack.cue[8]||Rack.cue[9];
             if(!selected)return phonesLevel*(ear!=0?.4f:program);
-            return phonesLevel*((pfl?.4f:0)*(1-cueMix)+program*cueMix);
+            float pre=pfl?.4f:Rack.Custom&&Rack.GroupCue(channel)?Rack.Level(channel,volume,true):0;
+            return phonesLevel*(pre*(1-cueMix)+program*cueMix);
         }
         void MonitorMix(float program){
             if(!monitorActive||!playing)return;
@@ -239,13 +240,13 @@ partial class Deck {
             AudioRow(g,341,211,"Stream / master",DeviceName(stream,"Windows default"));
             AudioRow(g,343,299,"DJ headphones",DeviceName(headphones,"Off"));
             Fit(g,"Headphone mix",44,395,300,66,24,mint);
-            Button(g,345,344,395,351,"All stereo",PlayerA.ear==0&&PlayerB.ear==0);
+            Button(g,345,344,395,351,"All stereo",!players.Exists(p=>p.ear!=0));
             Button(g,346,713,395,521,"Split   /   A left   •   B right",split);
             Fit(g,"Headphone level",44,482,300,66,24,mint);
             Button(g,347,344,482,88,"−");Button(g,348,674,482,88,"+");
             Fit(g,(phonesLevel*100).ToString("0")+"%",515,482,150,66,26,Color.White);
             Fit(g,"PFL selects pre-fader audio. Turn CUE / MIX left for cue or right for master. PHONES sets volume.",44,563,1192,66,23,Color.White);
-            Fit(g,"Deck outputs follow Stream unless overridden in Library. Pause both decks to change devices.",44,626,1192,60,23,dim);
+            Fit(g,"Deck outputs follow Stream unless overridden in Library. Pause all decks to change devices.",44,626,1192,60,23,dim);
             Fit(g,headphones!=""&&!MonitorSafe()?"Monitoring blocked. Choose headphones separate from stream and deck outputs.":audioNotice,44,700,1192,65,23,mint);
         }
         static void AudioClick(int id){
@@ -253,7 +254,7 @@ partial class Deck {
             if(id==339){audioPage=!audioPage;if(audioPage)RefreshOutputs();}
             if(id==340)RefreshOutputs();
             if(id>=341&&id<=344){
-                if(PlayerA.playing||PlayerB.playing){audioNotice="Pause both decks before changing devices.";Change();return;}
+                if(players.Exists(t=>t.playing)){audioNotice="Pause all decks before changing devices.";Change();return;}
                 int i=ids.IndexOf(id<=342?stream:headphones);
                 string next=ids[i<0?0:(i+(id%2==0?1:-1)+ids.Count)%ids.Count];
                 if(id<=342)stream=next;else headphones=next;

@@ -4,6 +4,16 @@
 
 OVR Deck is a Windows x64 SteamVR controller overlay. The default layout is Deck A, a two-channel mixer and Deck B. It stays in your physical room when you move around VRChat with the joystick. New assignments default to **None** for both players and the mixer master. Select a profile per module to enable MIDI or use **Set None** to disable it. Saved assignments persist and ports start disconnected. Both decks start in Internal mode. Select **Library → A or B** and toggle the deck to MIDI to hide its player and use its saved external assignment.
 
+## Build your layout in Modules
+
+Pause every deck and wait for loads to finish. Choose **Modules** in the SteamVR dashboard. Beginner puts Main between A and B. Intermediate adds C. Advanced has A and B on the left, C and D on the right. Expert routes A–C into Mix 2 and D–F into Mix 3, then both into Main.
+
+- Read the list from top to bottom for left to right. Select a row and use **Move up** or **Move down**. A paused track stays on its deck. **+ Deck** and **+ Mixer** insert after your selection. **Remove** unloads a deck. Removing a mixer connects its inputs to its parent if space allows.
+- Choose **Output** on the source row. Check **Inputs** on its destination. Main stays connected to Stream. Allow one to six decks, one to three mixers including Main, six direct inputs per mixer and at most three mixer levels. When Main is full, adding a mixer moves the selected direct input or the last direct deck into it.
+- Each pair of inputs adds one mixer section. Read the strip IDs in deck-letter order followed by mixer number, independent of rack position. The crossfader acts on each pair together. An unpaired input bypasses it. A dash marks an unused strip. Main gain and crossfader copies are linked within a mixer. CUE / MIX and PHONES are shared across the booth.
+- Choose **Finish** to skin the selected module. Use **Library** on a deck to choose its source and Windows output. C–F and expanded mixer masters are internal. A and B retain MIDI control. Use Beginner for the external MIDI master. An audio device override changes where a deck plays while internal gain still follows its route.
+- Layout and routing save in Library.xml. Presets replace the layout and unload omitted decks. Use **Stats** to compare setups. Expert spans about 3.2 m of modules. Reduce deck detail first if you need GPU headroom.
+
 ## Play a local track on either deck
 
 1. Open **Library** in the SteamVR dashboard. Choose **+ Add folder**, open a drive, navigate into a folder and choose **Select this folder**. Repeat for additional folders. **PC browser** opens a Windows folder dialog. Remove only changes the scan list. The app rescans at launch or on **Rescan**.

@@ -1,10 +1,13 @@
 // A voice-local XAPO. The master and cue voices read the same controls but
 // keep independent filter state and can run at different endpoint rates.
 #include "KeyLock.inl"
-struct Strip {
+struct Equalizer {
+    std::atomic<int> dials[5]={{64},{64},{64},{64},{64}};
+};
+struct Strip : Equalizer {
     std::atomic<float> pitchRatio{1};
     std::atomic<unsigned> seekSerial{0};
-    std::atomic<int> dials[5]={{64},{64},{64},{64},{64}};
+    Equalizer buses[2];std::atomic<int> depth{0};
 };
 struct Tone {
     struct State { float low=0,upper=0,one=0,two=0; } state[2];
@@ -13,7 +16,7 @@ struct Tone {
     unsigned rate=0;
     int side=0;
     bool fresh=true;
-    void process(const Strip& controls,float* pcm,unsigned frames,unsigned channels,unsigned hz){
+    void process(const Equalizer& controls,float* pcm,unsigned frames,unsigned channels,unsigned hz){
         if(rate!=hz){
             rate=hz;
             lo=1-std::exp(-6.2831853f*240/hz);
@@ -89,7 +92,7 @@ class ChannelFX final:public CXAPOBase {
     Strip& controls;
     PitchProbe& probe;
     LevelMeter& meter;
-    Tone tone;
+    Tone tone,bus[2];
     PitchLock pitch;
     UINT32 channels=0,rate=0;
 public:
@@ -99,7 +102,7 @@ public:
         channels=in->pFormat->nChannels;rate=in->pFormat->nSamplesPerSec;
         return CXAPOBase::LockForProcess(n,in,m,out);
     }
-    STDMETHOD_(void,Reset)() override {tone=Tone{};pitch.reset();}
+    STDMETHOD_(void,Reset)() override {tone=Tone{};bus[0]=bus[1]=Tone{};pitch.reset();}
     STDMETHOD_(void,Process)(UINT32,const XAPO_PROCESS_BUFFER_PARAMETERS* in,UINT32,XAPO_PROCESS_BUFFER_PARAMETERS* out,BOOL active) override {
         out->BufferFlags=in->BufferFlags;out->ValidFrameCount=in->ValidFrameCount;
         if(active&&in->BufferFlags==XAPO_BUFFER_VALID){
@@ -107,6 +110,7 @@ public:
             pitch.process(pcm,in->ValidFrameCount,channels,rate,controls.pitchRatio.load(),controls.seekSerial.load());
             probe.measure(pcm,in->ValidFrameCount,channels,rate);
             tone.process(controls,pcm,in->ValidFrameCount,channels,rate);
+            for(int j=0,n=controls.depth.load();j<n;j++)bus[j].process(controls.buses[j],pcm,in->ValidFrameCount,channels,rate);
             meter.process(pcm,in->ValidFrameCount*channels,float(in->ValidFrameCount)/rate);
         }
     }

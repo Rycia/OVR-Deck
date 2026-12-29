@@ -6,8 +6,8 @@ partial class Deck {
     static readonly Color card=Color.FromArgb(21,25,31),lineColor=Color.FromArgb(49,57,67);
     static int graphicsPage,handPage;
     static bool openPreview;
-    static readonly int[] nav={0,5,1,2,7,4,6,3};
-    static readonly string[] namesNav={"Graphics","Controls","Hands","Deck","Library","MIDI","Stats","Logs"};
+    static readonly int[] nav={0,5,1,2,7,4,8,6,3};
+    static readonly string[] namesNav={"Graphics","Controls","Hands","Deck","Library","MIDI","Modules","Stats","Logs"};
     static void Tile(Graphics g,Rectangle r,Color fill,int radius,bool highlight=false){
         int d=radius*2;
         using(var path=new GraphicsPath()){
@@ -19,7 +19,7 @@ partial class Deck {
         }
     }
     static void Button(Graphics g,int id,int px,int py,int width,string label,bool active=false){
-        bool navButton=id>=0&&id<=7;
+        bool navButton=id>=0&&id<=8;
         bool sub=id>=180&&id<=185;
         Rectangle box=new Rectangle(px,py,width,navButton||sub||id==44?60:66);
         targets.Add(id,box);
@@ -48,7 +48,7 @@ partial class Deck {
         Text(g,"OVR Deck",98,26,29,Color.White,true);
         Text(g,dashboardVersion,100,64,16,dim);
         using(var pen=new Pen(lineColor,2))g.DrawLine(pen,40,98,1240,98);
-        for(int i=0;i<nav.Length;i++)Button(g,nav[i],250+112*i,26,108,namesNav[i],(int)tab==nav[i]);
+        for(int i=0;i<nav.Length;i++)Button(g,nav[i],250+100*i,26,96,namesNav[i],(int)tab==nav[i]);
         Button(g,44,1150,26,96,"Exit");
     }
     static void Row(Graphics g,int y,string name,string hint){

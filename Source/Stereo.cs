@@ -155,9 +155,9 @@ partial class Deck {
             float depth=Vector3.Dot(eye-plane,normal);
             float ox=Vector3.Dot(eye-plane,right),oy=Vector3.Dot(eye-plane,up);
             float extent=0;
-            for(int k=0;k<(PlayerB.enabled||PlayerA.enabled?24:8);k++){
-                var ray=k<8?center-eye+x*((k&1)==0?-.576f:.576f)+y*((k&2)==0?-.21f:.21f)+z*((k&4)==0?-.115f:.035f):
-                    center-eye+x*((k&1)==0?-.43f:-.15f)*(k>=16?-1:1)+y*((k&2)==0?.15f:.27f)+z*((k&4)==0?0:.175f);
+            for(int k=0;k<(Rack.Custom||PlayerB.enabled||PlayerA.enabled?24:8);k++){
+                var ray=k<8?center-eye+x*((k&1)==0?-.576f-Rack.Extra:.576f+Rack.Extra)+y*((k&2)==0?-.21f:.21f)+z*((k&4)==0?-.115f:.035f):
+                    center-eye+x*((k&1)==0?-.43f-Rack.Extra:-.15f)*(k>=16?-1:1)+y*((k&2)==0?.15f:.27f)+z*((k&4)==0?0:.175f);
                 float d=-Vector3.Dot(ray,normal);
                 if(d<=.032f)return float.MaxValue;
                 extent=Math.Max(extent,Math.Abs(ox+Vector3.Dot(ray,right)*depth/d));

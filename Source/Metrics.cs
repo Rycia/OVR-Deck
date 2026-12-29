@@ -32,7 +32,7 @@ partial class Deck {
     static int DesiredFilter(){int level=Level(PostBit);return level>=3?0:level==2?Math.Min(1,settings.filter):settings.filter;}
     static int BytesPerPixel(int aa,int filter){return (aa==1?16:12+8*aa)+(filter==2?6:0);}
     const int FixedMiB=94;
-    static int SceneMiB {get{return FixedMiB+((materialBytes+1048575)>>20);}}
+    static int SceneMiB {get{return FixedMiB+Rack.sections.Count*6+((materialBytes+1048575)>>20);}}
     static int Estimate(int n,int aa,int filter){return SceneMiB+EyeCost(n,BytesPerPixel(aa,filter));}
     static float displayHz;
     static float Target(float hz){return settings.cap==0?hz:Math.Min(hz,rates[settings.cap]);}

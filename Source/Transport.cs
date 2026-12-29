@@ -15,7 +15,17 @@ partial class Deck {
         long nextSync;
         float correction;
         bool Looping {get{return loopEnd>loopStart;}}
-        LocalPlayer Other {get{return this==PlayerA?PlayerB:PlayerA;}}
+        LocalPlayer leader;
+        LocalPlayer Other {get{
+            if(!Rack.Custom)return this==PlayerA?PlayerB:PlayerA;
+            if(leader!=null)return leader;
+            LocalPlayer best=null;int score=-1;
+            foreach(var p in players)if(p!=this&&p.enabled){
+                int rank=(p.playing?8:0)+(p.song!=null?4:0)+(Rack.plan.output[channel]==Rack.plan.output[p.channel]?2:0)+(p.synced?0:1);
+                if(rank>score){score=rank;best=p;}
+            }
+            return best??(this==PlayerA?PlayerB:PlayerA);
+        }}
         float Ratio {get{return Math.Max(.25f,Math.Min(2f,speed+bend+correction));}}
         public float BeatLight(){
             if(!enabled||!playing||song==null||!foundGrid||BaseTempo()<=0)return 0;
@@ -61,12 +71,12 @@ partial class Deck {
             Seek(frame<loopStart||frame>=loopEnd?loopStart:frame,playing);
         }
         void Unlink(){
-            synced=false;Control(39).lit=false;correction=0;
+            leader=null;synced=false;Control(39).lit=false;correction=0;
             screenDirty=alignDirty=true;
         }
         void Detach(){
             ClearLoop();Unlink();
-            if(Other.synced){Other.Unlink();Other.Mix();}
+            foreach(var p in players)if(p.synced&&p.leader==this){p.Unlink();p.Mix();}
         }
         bool MatchSpeed(){
             var lead=Other;
@@ -100,7 +110,9 @@ partial class Deck {
         void Sync(){
             if(synced){Unlink();Mix();return;}
             if(!MatchSpeed())return;
-            if(Other.synced){Other.Unlink();Other.Mix();}
+            foreach(var p in players)if(p.synced&&p.leader==this){p.Unlink();p.Mix();}
+            leader=Other;
+            if(leader.synced){leader.Unlink();leader.Mix();}
             Control(39).lit=synced=true;
             int target=Other.playing||!playing?MatchedFrame():frame;
             Seek(target,playing);

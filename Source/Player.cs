@@ -166,7 +166,7 @@ partial class Deck {
         string message="";
         long messageUntil;
         string Title {get{return song==null?"No track loaded":song.title;}}
-        Part Control(int code){return booth.all.Find(p=>p.ch==channel&&p.code==code);}
+        Part Control(int code){return booth.Live.Find(p=>p.ch==channel&&p.code==code);}
         Part lamp,level,tempo,jog;
         float savedLevel,savedTempo,savedJog;
         bool pfl,keyLock;
@@ -177,14 +177,15 @@ partial class Deck {
             float peak=LocalPeak(song.clip);
             return peak<=.001f?0:Math.Max(0,Math.Min(1,1+(float)Math.Log10(peak)*.5f));
         }
-        static float cueMix=.5f;
-        static Part Mixer(int code){return booth.all.Find(p=>p.ch==5&&p.code==code);}
+        public static float cueMix=.5f;
+        public static Part Mixer(int code){return booth.Live.Find(p=>p.ch==5&&p.code==code&&(p.section==null||p.section.node==7));}
         static void SyncPhones(){
-            Mixer(31).value=cueMix;Mixer(32).value=phonesLevel;
+            foreach(var part in booth.Live){if(part.code==31)part.value=cueMix;if(part.code==32)part.value=phonesLevel;}
         }
-        void Activate(){
+        void Activate(bool relayout=false){
             SyncPhones();Control(37).lit=pfl=false;
-            Detach();
+            if(!relayout)Detach();
+            else{Control(39).lit=synced;Control(40).lit=Looping;}
             for(int i=0;i<strip.Length;i++){
                 Part dial=Control(25+i);savedStrip[i]=dial.value;dial.value=strip[i]==64?.5f:strip[i]/127f;
             }
@@ -344,6 +345,7 @@ partial class Deck {
             });
         }
         float ProgramLevel(){
+            if(Rack.Custom)return Rack.Level(channel,volume);
             float pan=channel==1?1-cross:cross;
             if(!(PlayerA.enabled&&PlayerB.enabled)&&Midi.ExternalMaster)return volume;
             return volume*Math.Min(1,2*pan)*mainGain;
@@ -362,7 +364,8 @@ partial class Deck {
             correction=0;
             frame=Math.Max(0,Math.Min(song.frames-1,target));
             if(Looping&&(frame<loopStart||frame>=loopEnd))ClearLoop();
-            if(run&&!PlayerA.playing&&!PlayerB.playing)ResolveDefault();
+            if(run&&!players.Exists(t=>t.playing))ResolveDefault();
+            if(run&&Rack.Custom)RefreshMix();
             monitorActive=run&&MonitorSafe();
             int result=LocalSeek(song.clip,frame,run?1:0,Destination(),loopStart,loopEnd);
             playing=run&&result>=0;
@@ -417,7 +420,7 @@ partial class Deck {
             if(savePhonesAt!=0&&now>=savePhonesAt){savePhonesAt=0;Save();}
             Action action;
             while(pending.TryDequeue(out action))action();
-            PumpScan();
+            if(this==players[0])PumpScan();
             BrowserTick();
             if(message!=""&&now>=messageUntil){message="";screenDirty=true;}
             if(bend!=0&&now>=bendEnd){bend=0;Mix();screenDirty=true;}
@@ -429,14 +432,26 @@ partial class Deck {
             }
             MaintainSync();
         }
-        static float cross=.5f,mainGain=1;
-        public static void RefreshMix(){PlayerA.Mix();PlayerB.Mix();}
+        public static float cross=.5f,mainGain=1;
+        public static void RefreshMix(){
+            foreach(var p in players)if(p.enabled){
+                if(p.song!=null){
+                    int bus=Rack.plan.output[p.channel],stage=0;
+                    while(bus!=7){
+                        for(int j=0;j<5;j++)LocalDial(p.song.clip,5+stage*5+j,Rack.dials[bus,j]);
+                        stage++;bus=Rack.plan.output[bus];
+                    }
+                    LocalDial(p.song.clip,15,stage);
+                }
+                p.Mix();
+            }
+        }
         public bool Handle(Part p,int value){
             if(!enabled)return false;
             if(p.ch==5&&(p.code==31||p.code==32)){
                 float dial=value==64?.5f:value/127f;
                 if(p.code==31)cueMix=dial;else phonesLevel=dial;
-                PlayerA.UpdatePhones();PlayerB.UpdatePhones();
+                foreach(var t in players)t.UpdatePhones();
                 dirty=true;savePhonesAt=now+450;
                 return true;
             }
@@ -453,7 +468,7 @@ partial class Deck {
             if(p.kind==Motion.Key&&value==0)return true;
             switch(p.code){
                 case 37:
-                    p.lit=pfl=!pfl;PlayerA.UpdatePhones();PlayerB.UpdatePhones();
+                    p.lit=pfl=!pfl;foreach(var t in players)t.UpdatePhones();
                     if(headphones=="")Tell("Choose headphones in Library / Audio");
                     Change();break;
                 case 48:case 49:case 50:case 51:Hot(p.code-48);break;
@@ -835,6 +850,7 @@ partial class Deck {
             if(other.enabled||!enabled)throw new Exception("B MIDI switch failed");
             now+=500;view.Render(head,offsets,rigs,0,false);
             view.BoothPreview("MidiB.png");
+            if(Array.IndexOf(args,"--rack-test")>=0)VerifyRack(view,head,wav);
             int albumTest=Array.IndexOf(args,"--key-test");
             if(albumTest>=0){
                 VerifyKeyLibrary(args[albumTest+1]);

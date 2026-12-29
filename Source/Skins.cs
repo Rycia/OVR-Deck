@@ -219,17 +219,19 @@ partial class Deck {
     static int SkinIndex(int[] a,int j,int target=0){return j<a.Length?Math.Max(0,skins.FindIndex(s=>s.id==a[j]&&s.Supports(target))):0;}
     static int SkinPages(){return (skins.Count(f=>f.Supports(skinTarget))+PageSize-1)/PageSize;}
     partial class Surface {
-        readonly int[] applied={-1,-1,-1};
-        readonly int[] effective=new int[3];
+        readonly int[] applied={-1,-1,-1,-1,-1,-1,-1,-1,-1};
+        static readonly int[] bankIds={1,7,2,3,4,5,6,8,9};
+        readonly Vector4[] finishData=new Vector4[27];
+        readonly int[] effective=new int[9];
         // Slots 33–36 hold hand maps. Module normal and AO follow them.
-        static int ModuleSlot(int module,int j){return (j<3?24:j<5?28:29)+3*j+module;}
+        static int ModuleSlot(int module,int j){return module>=3?62+(module-3)*9+j:(j<3?24:j<5?28:29)+3*j+module;}
         [DllImport(DLL)] static extern int SkinBC7(byte[] file,int size,int slot);
         void ApplyFinish(int module,int index){
-            if(!skins[index].Supports(module))index=0;
+            if(!skins[index].Supports(module==1||module>=7?1:0))index=0;
             if(applied[module]!=index){
                 applied[module]=index;
                 var f=skins[index];
-                int target=module==1?1:0;
+                int target=module==1||module>=7?1:0;
                 int flags=f.packed[target]?32:0,at=64+module*4;
                 try{
                     for(int j=0;j<f.paths.GetLength(1);j++){
@@ -244,10 +246,12 @@ partial class Deck {
                     if(module==0)settings.skinA=draft.skinA=0;
                     if(module==1)settings.skinMixer=draft.skinMixer=0;
                     if(module==2)settings.skinB=draft.skinB=0;
+                    if(module>2)Rack.skin[bankIds[module]]=0;
                 }
                 for(int j=0;j<f.paths.GetLength(1);j++)if((flags&(1<<(j<5?j:j+1)))==0)ClearSkinMap(ModuleSlot(module,j));
                 effective[module]=index;
-                booth.anim[at]=f.tint;booth.anim[at+1]=new Vector4(flags,f.labels,1,0);booth.anim[at+2]=f.pads;
+                finishData[module*3]=f.tint;finishData[module*3+1]=new Vector4(flags,f.labels,1,0);finishData[module*3+2]=f.pads;
+                if(module<3)Array.Copy(finishData,module*3,booth.anim,at,3);
             }
             var current=skins[effective[module]];
             if(module==0){booth.anim[56].X=current.style;booth.anim[57].X=current.led;}
@@ -294,12 +298,15 @@ partial class Deck {
             Text(g,(skinPage+1)+" / "+pages,1156,186,15,mint,true);
         }else Text(g,skins.Count(f=>f.Supports(skinTarget))+" finishes",1137,143,17,mint,true);
         int[] current={draft.skinA,draft.skinMixer,draft.skinB};
-        for(int j=0;j<4;j++){
+        if(choosingFinish){
+            Button(g,60027,40,125,295,"‹  Modules");
+            Text(g,Rack.Label(picked)+"   /   Choose finish",44,220,28,Color.White,true);
+        }else for(int j=0;j<4;j++){
             string label=new[]{"Deck A","Mixer","Deck B","All modules"}[j];
             if(j<3)label+="   /   "+skins[current[j]].name;
             Button(g,400+j,40+j*303,212,292,label,skinTarget==j);
         }
-        int selected=skinTarget==3?(current[0]==current[1]&&current[1]==current[2]?current[0]:-1):current[skinTarget];
+        int selected=choosingFinish?Rack.Style(picked):skinTarget==3?(current[0]==current[1]&&current[1]==current[2]?current[0]:-1):current[skinTarget];
         int visible=0;
         for(int i=0;i<skins.Count;i++){
             if(!skins[i].Supports(skinTarget))continue;

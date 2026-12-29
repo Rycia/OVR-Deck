@@ -8,14 +8,14 @@ using System.Collections.Generic;
 partial class Deck {
     partial class LocalPlayer {
         // mm in Deck A's module plane. Tilt the glass back 30 degrees.
-        public readonly Vector3 bottom;
+        public Vector3 bottom;
         public static readonly Vector3 rise=new Vector3(0,.5f,.8660254f);
         public static readonly Vector3 front=new Vector3(0,-.8660254f,.5f);
         Dictionary<int,Rectangle> keys=new Dictionary<int,Rectangle>();
         bool typing,shift,symbols;
         string draftQuery="";
         const string letters="qwertyuiopasdfghjklzxcvbnm";
-        Color Accent {get{return channel==1?mint:amber;}}
+        Color Accent {get{return channel%2==1?mint:amber;}}
         static readonly Color amber=Color.FromArgb(255,174,72);
         static readonly Color glassBlack=Color.FromArgb(6,9,13);
         static void Scope(Graphics g,int left,int top,int width,int height,Color color){
@@ -107,7 +107,7 @@ partial class Deck {
                     if(song!=null){
                         float scale=720f/song.frames;
                         using(var body=new Pen(Color.FromArgb(209,229,255),1))
-                        using(var heard=new Pen(Accent,1))using(var ahead=new Pen(channel==1?Color.FromArgb(45,132,183):Color.FromArgb(189,99,60),1)){
+                        using(var heard=new Pen(Accent,1))using(var ahead=new Pen(channel%2==1?Color.FromArgb(45,132,183):Color.FromArgb(189,99,60),1)){
                             for(int j=0;j<720;j++){
                                 int h=1+(int)(48*song.peaks[j]);g.DrawLine(j<frame*scale?heard:ahead,40+j,226-h,40+j,226+h);
                                 int inner=Math.Min(h-1,song.body[j]/900);
@@ -223,13 +223,14 @@ partial class Deck {
         Song uploaded;
         public void Refresh(){uploaded=null;screenDirty=true;}
         long lastUpload;
-        public void UploadPlayer(Vector4[] anim){
+        public void UploadPlayer(Vector4[] anim,int map=-1,int start=0){
+            if(map<0)map=channel==1?8:10;
             if(!enabled)return;
             if(screenDirty&&(now-lastUpload>=33||lastUpload==0)){
-                DrawDisplay(display);Surface.UploadMap(display,channel==1?8:10);lastUpload=now;screenDirty=false;
+                DrawDisplay(display);Surface.UploadMap(display,map);lastUpload=now;screenDirty=false;
             }
-            if(song!=null&&song.art!=null&&uploaded!=song){Surface.UploadMap(song.art,channel==1?9:11);uploaded=song;}
-            int slot=channel==1?0:59;
+            if(song!=null&&song.art!=null&&uploaded!=song){Surface.UploadMap(song.art,map+1);uploaded=song;}
+            int slot=start+(channel%2==1?0:59);
             anim[slot].X=1;anim[slot].Y=song!=null&&song.art!=null?1:0;
         }
     }

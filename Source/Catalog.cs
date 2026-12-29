@@ -75,7 +75,7 @@ partial class Deck {
             if(scrolling&&now>=nextScroll){nextScroll=now+90;screenDirty=true;}
             if(panelScroll&&current==this&&tab==DashboardTab.Library&&now>=nextPanel){nextPanel=now+160;dirty=true;}
             if(lastPath!=Selected){lastPath=Selected;analyzeAfter=now+400;scrollStart=now;}
-            if(retrying!=null||analyzing!=null||PlayerA.loading||PlayerB.loading)return;
+            if(retrying!=null||analyzing!=null||players.Exists(p=>p.loading))return;
             Song selected=NextAnalysis();
             if(selected==null)return;
             string cache=config==null?null:System.IO.Path.ChangeExtension(config,"keys-v1");

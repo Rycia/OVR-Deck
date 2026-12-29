@@ -12,6 +12,8 @@ A room-scale DJ booth for **SteamVR on Windows x64**. Mix local music, control e
 2. Start SteamVR and your VR game, then launch `Build\YYYY.MM.DD.N\OVR Deck.exe`. Open OVR Deck from the SteamVR dashboard for settings. Close the dashboard to use the booth.
 3. Pick a lesson. [Mix the bundled practice tracks](https://rycia.github.io/OVR-Deck/#first) or [connect a MIDI host](https://rycia.github.io/OVR-Deck/#midi). For private cueing, [set up two audio outputs](https://rycia.github.io/OVR-Deck/#audio).
 
+Open [**Modules**](https://rycia.github.io/OVR-Deck/#modules) to arrange up to six decks and three mixers. Start with two decks and Main or try Expert to feed two three-deck groups into Main. Pause before changing the layout. Decks C–F and expanded mixer masters use the internal player.
+
 The app starts manually. Both players default to Internal. For a fresh install, MIDI profiles and headphone monitoring are off. Extract future releases to the same parent folder so your library, presets and calibration carry over.
 
 ## Find your way around

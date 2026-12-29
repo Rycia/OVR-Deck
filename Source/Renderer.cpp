@@ -92,7 +92,7 @@ cbuffer Camera {
     float3 ay; float spare;
     float3 az; float reserved;
 };
-cbuffer Controls:register(b1) {float4 control[76];};
+cbuffer Controls:register(b1) {float4 control[77];};
 cbuffer Lenses:register(b3) {float4 lensBox[128];};
 Texture2D handMap:register(t33), handNormal:register(t34), handORM:register(t35), handEmission:register(t36);
 Texture2D silk:register(t2);
@@ -185,6 +185,8 @@ Output vs(float3 p:POSITION,float4 c:COLOR,float3 norm:NORMAL,float2 paint:TEXCO
             o.ink=p.xy;
             if(c.b==0 && int(c.r*255+.5)==16)o.ink.y+=motion.y;
         }
+        // Only the table draw carries a width adjustment. Translate the rails rigidly.
+        if(abs(p.x)>.40)p.x+=sign(p.x)*control[76].x;
         o.local=p;
         p=basePos+ax*p.x+ay*p.y+az*p.z;
     }else o.local=p;
@@ -966,7 +968,7 @@ API HRESULT Start(unsigned n,unsigned h,unsigned aa,unsigned filter,ID3D11Textur
     ctx->IASetIndexBuffer(indices.Get(),DXGI_FORMAT_R16_UINT,0);
     b={sizeof(Frame),D3D11_USAGE_DEFAULT,D3D11_BIND_CONSTANT_BUFFER};
     CHECK(dev->CreateBuffer(&b,nullptr,&constants));
-    b.ByteWidth=76*16;
+    b.ByteWidth=77*16;
     CHECK(dev->CreateBuffer(&b,nullptr,&controlBuffer));
     ctx->VSSetConstantBuffers(1,1,controlBuffer.GetAddressOf());
     ctx->PSSetConstantBuffers(1,1,controlBuffer.GetAddressOf());
@@ -993,9 +995,14 @@ API HRESULT Start(unsigned n,unsigned h,unsigned aa,unsigned filter,ID3D11Textur
     return S_OK;
 }
 
-static ComPtr<ID3D11Texture2D> playerMaps[5];
-static ComPtr<ID3D11ShaderResourceView> playerViews[5];
+static ComPtr<ID3D11Texture2D> playerMaps[29];
+static ComPtr<ID3D11ShaderResourceView> playerViews[29];
 static unsigned textureCap=2048;
+API void ResetRack(){
+    panelLights.clear();for(auto& tint:panelTint)tint={};
+    for(int j=5;j<29;j++){playerMaps[j].Reset();playerViews[j].Reset();}
+    ID3D11ShaderResourceView* empty[12]={};ctx->PSSetShaderResources(116,12,empty);
+}
 API void TextureCap(unsigned value){textureCap=std::clamp(value,256u,2048u);}
 API void AliasMap(int dest,int source){
     ComPtr<ID3D11ShaderResourceView> v;
@@ -1034,7 +1041,7 @@ API HRESULT LimitMap(int slot,unsigned limit,unsigned* bytes,unsigned* side){
     return S_OK;
 }
 API void ClearSkinMap(int slot){
-    if(slot>=19&&slot<=58){ID3D11ShaderResourceView* empty=nullptr;ctx->PSSetShaderResources(slot,1,&empty);}
+    if((slot>=19&&slot<=58)||(slot>=62&&slot<116)){ID3D11ShaderResourceView* empty=nullptr;ctx->PSSetShaderResources(slot,1,&empty);}
 }
 // DX10 BC7, one 2D texture. Require a full mip chain so edge detail is
 // filtered in VR. Skip oversized source levels before allocating GPU memory.
@@ -1063,7 +1070,7 @@ API HRESULT EnvironmentBC6(const unsigned char* file,int size){
     ctx->PSSetShaderResources(60,1,srv.GetAddressOf());return S_OK;
 }
 API HRESULT SkinBC7(const unsigned char* file,int size,unsigned slot){
-    if(!file||size<148||slot<24||slot>58)return E_INVALIDARG;
+    if(!file||size<148||slot<24||slot>=116)return E_INVALIDARG;
     unsigned h[37];memcpy(h,file,sizeof(h));
     if(h[0]!=0x20534444||h[1]!=124||h[19]!=32||h[21]!=0x30315844||
        (h[32]!=98&&h[32]!=99)||h[33]!=3||(h[34]&4)||h[35]!=1)return E_INVALIDARG;
@@ -1099,18 +1106,23 @@ API HRESULT Wood(const void* bits,UINT width,UINT height,UINT stride,UINT slot){
     ComPtr<ID3D11ShaderResourceView> srv;
     // Keep the roughness and print maps single-channel, including all mips.
     std::vector<unsigned char> red;
-    if(slot>=8&&slot<=12){
-        if(!(slot&1))glow.screenTint(bits,width,height,stride,slot==8?0:slot==10?2:1);
-        auto& map=playerMaps[slot-8];auto& view=playerViews[slot-8];
+    if((slot>=8&&slot<=12)||(slot>=128&&slot<152)){
+        if(slot>=128&&(slot>=140||!(slot&1))){
+            auto prev=glow.screen[0];glow.screenTint(bits,width,height,stride,0);
+            panelTint[slot-128]=glow.screen[0];glow.screen[0]=prev;
+        }
+        if(slot<128&&!(slot&1))glow.screenTint(bits,width,height,stride,slot==8?0:slot==10?2:1);
+        unsigned idx=slot>=128?slot-128+5:slot-8;
+        auto& map=playerMaps[idx];auto& view=playerViews[idx];
         if(!map){
             CHECK(dev->CreateTexture2D(&d,nullptr,&map));
             CHECK(dev->CreateShaderResourceView(map.Get(),nullptr,&view));
         }
         ctx->UpdateSubresource(map.Get(),0,nullptr,bits,stride,0);
-        ctx->GenerateMips(view.Get());ctx->PSSetShaderResources(slot,1,view.GetAddressOf());
+        ctx->GenerateMips(view.Get());if(slot<128)ctx->PSSetShaderResources(slot,1,view.GetAddressOf());
         return S_OK;
     }
-    if((slot!=0&&slot<13)||(slot>=40&&slot<=43)){
+    if((slot!=0&&slot<13)||(slot>=40&&slot<=43)||slot>=116||(slot>=62&&(slot-62)%9==4)){
         red.resize(width*height);
         for(UINT y=0;y<height;y++)for(UINT x=0;x<width;x++)
             red[y*width+x]=static_cast<const unsigned char*>(bits)[y*stride+x*4+2];
@@ -1155,11 +1167,27 @@ static void pointerBeam(const Frame& f,const float* controls,int side){
     }
     connect(cursor);cursor=unsigned(data.size());
 }
-API HRESULT Draw(const Vertex* button,int count,const V* left,const V* right,const Frame* frames,const float* controls,const int* ends,unsigned mask,const D3D11_RECT* rects,unsigned lod,Stats* report){
+API HRESULT Draw(const Vertex* button,int count,const V* left,const V* right,const Frame* frames,const float* controls,const int* ends,unsigned mask,const D3D11_RECT* rects,unsigned lod,Stats* report,const float* rack,int sections){
+    if(sections<0||sections>12)return E_INVALIDARG;
     bool timed=timer.begin();
     stats.draws=stats.triangles=0;
     ctx->UpdateSubresource(controlBuffer.Get(),0,nullptr,controls,0,0);
-    if(count&&(controls[58*4+2]>0||frames->mode>=2))glow.update(controls,*frames,left,right);
+    if(count&&!sections&&(controls[58*4+2]>0||frames->mode>=2))glow.update(controls,*frames,left,right);
+    if(count&&sections&&(mask&8)){
+        panelLights.resize(sections);
+        for(int j=0;j<sections;j++){
+            auto values=rack+308*j;
+            int part=int(values[305]);
+            if(part<0||(!values[234]&&frames->mode<2))continue;
+            auto& lights=panelLights[j];
+            if(!lights.view)CHECK(lights.panel(glow,part));
+            Frame frame=*frames;
+            frame.base=frame.base+frame.ax*values[306];
+            lights.screen[part]=panelTint[int(values[307])-128];
+            lights.update(values,frame,left,right);
+        }
+        ctx->PSSetShaderResources(16,1,glow.view.GetAddressOf());
+    }
     if(button && count){
         std::unordered_map<Vertex,unsigned,Exact,Exact> lookup;
         std::vector<Vertex> unique;
@@ -1193,6 +1221,9 @@ API HRESULT Draw(const Vertex* button,int count,const V* left,const V* right,con
     memcpy(map.pData,elements.data(),elements.size()*sizeof(unsigned short));
     ctx->Unmap(indices.Get(),0);
     }
+    // Borrow the existing shader slots for a bank, then restore the binding cache.
+    ID3D11ShaderResourceView* saved[128]={};
+    if(sections)ctx->PSGetShaderResources(0,128,saved);
     float clear[4]={};
     D3D11_VIEWPORT viewport={0,0,float(N),float(eyeHeight),0,1};
     ctx->ClearRenderTargetView(post.output.Get(),clear);
@@ -1221,7 +1252,44 @@ API HRESULT Draw(const Vertex* button,int count,const V* left,const V* right,con
             stats.draws++;stats.triangles+=int(elements.size()/3);
         }
         ctx->IASetVertexBuffers(0,1,scene.GetAddressOf(),&stride,&offset);
-        if(count){
+        if(count&&sections&&(mask&8)){
+            if(!(mask&64))ctx->RSSetState(backCull.Get());
+            ctx->IASetIndexBuffer(sceneIndex.Get(),DXGI_FORMAT_R32_UINT,0);
+            const int slots[]={24,27,30,37,40,44,47,50,53};
+            for(int j=-1;j<sections;j++){
+                auto values=j<0?controls:rack+308*j;
+                auto desc=values+304;
+                int part=j<0?3:int(desc[1]);
+                if(part<0)continue;
+                Frame frame=frames[i];
+                bool stock=j<0||values[224+part]==0;
+                if(j>=0){
+                    frame.base=frame.base+frame.ax*desc[2];
+                    int map=int(desc[3])-128+5;
+                    ctx->PSSetShaderResources(16,1,panelLights[j].view.GetAddressOf());
+                    if(part==1)ctx->PSSetShaderResources(12,1,playerViews[map].GetAddressOf());
+                    else{
+                        ctx->PSSetShaderResources(8+part,1,playerViews[map].GetAddressOf());
+                        ctx->PSSetShaderResources(9+part,1,playerViews[map+1].GetAddressOf());
+                    }
+                    ctx->PSSetShaderResources(2,1,saved+116+j);
+                    if(!stock){
+                        int bank=int(values[227]);
+                        for(int k=0;k<9;k++)ctx->PSSetShaderResources(slots[k]+part,1,saved+(bank<3?slots[k]+bank:62+(bank-3)*9+k));
+                    }
+                }
+                ctx->PSSetShader(stock?studioPS.Get():scenePS.Get(),nullptr,0);
+                ctx->UpdateSubresource(constants.Get(),0,nullptr,&frame,0,0);
+                ctx->UpdateSubresource(controlBuffer.Get(),0,nullptr,values,0,0);
+                int at=part+((lod&4)?4:0);
+                int start=at?ends[at-1]:0;
+                int length=ends[at]-start;
+                ctx->DrawIndexed(length,start,0);
+                stats.draws++;stats.triangles+=length/3;
+            }
+            ctx->PSSetShaderResources(2,54,saved+2);
+            ctx->UpdateSubresource(controlBuffer.Get(),0,nullptr,controls,0,0);
+        }else if(count&&!sections){
             bool stock=controls[224]==0&&controls[225]==0&&controls[226]==0;
             ctx->PSSetShader(stock?studioPS.Get():scenePS.Get(),nullptr,0);
             if(!(mask&64))ctx->RSSetState(backCull.Get());
@@ -1248,6 +1316,7 @@ API HRESULT Draw(const Vertex* button,int count,const V* left,const V* right,con
             ctx->CopySubresourceRegion(packed.Get(),0,i*N+rect.left,rect.top,0,samples==1?msaa.Get():resolved.Get(),0,&region);
         }
     }
+    if(sections)for(auto v:saved)if(v)v->Release();
     if(timed)timer.finish();*report=stats;
     ctx->End(finished.Get());pending=true;
     ctx->Flush();
@@ -1288,7 +1357,7 @@ API void Stop(){
     pending=false;finished.Reset();panel.Reset();
     if(ctx)ctx->ClearState();
     for(auto& v:playerViews)v.Reset();for(auto& t:playerMaps)t.Reset();
-    sphere.clear();textureCap=2048;probe={};glow={};post={};timer={};stats={};
+    panelLights.clear();sphere.clear();textureCap=2048;probe={};glow={};post={};timer={};stats={};
     twoSided.Reset();backCull.Reset();sceneIndex.Reset();sceneLayout.Reset();sceneVS.Reset();scenePS.Reset();studioPS.Reset();handPS.Reset();sceneSampler.Reset();panelSampler.Reset();
     controlBuffer.Reset();indices.Reset();scene.Reset();vertices.Reset();constants.Reset();target.Reset();depth.Reset();
     resolved.Reset();packed.Reset();msaa.Reset();ctx.Reset();dev.Reset();

@@ -37,7 +37,7 @@ partial class Deck {
             public bool trimmed;
         }
         // One descriptor per active image. Each shader slot is a reference.
-        readonly MapSource[] bindings=new MapSource[61];
+        readonly MapSource[] bindings=new MapSource[116];
         int mapLimit,cubeBytes,cubeSide;
         bool mapsChanged;
         string materialRoot;
@@ -88,11 +88,11 @@ partial class Deck {
             MeasureMap(slot,src);src.trimmed=false;
         }
         void LoadSkinTexture(string path,int slot,bool packed,bool decal=false){
-            int rev=slot<24?0:(slot>=33&&slot<=36||slot==43||slot>=56?handGeneration:moduleGeneration);
+            int rev=slot<24?0:(slot>=33&&slot<=36||slot==43||slot>=56&&slot<=58?handGeneration:moduleGeneration);
             for(int i=0;i<bindings.Length;i++){
                 var match=bindings[i];
                 if(i==slot||match==null||match.revision!=rev||match.packed!=packed||match.decal!=decal||
-                    (i>=40&&i<=43||i==1)!=(slot>=40&&slot<=43||slot==1)||slot==HandSlot(3)||
+                    (i>=40&&i<=43||i==1||i>=62&&(i-62)%9==4)!=(slot>=40&&slot<=43||slot==1||slot>=62&&(slot-62)%9==4)||slot==HandSlot(3)||
                     !string.Equals(match.path,path,StringComparison.OrdinalIgnoreCase))continue;
                 bindings[slot]=match;AliasMap(slot,i);mapsChanged=true;return;
             }
@@ -107,7 +107,7 @@ partial class Deck {
             }
             if(!active&&bindings[slot]!=null)ClearSkinMap(slot);
         }
-        bool Uses(int style){return skins[effective[0]].style==style||skins[effective[1]].style==style||skins[effective[2]].style==style;}
+        bool Uses(int style){foreach(int index in effective)if(skins[index].style==style)return true;return false;}
         void SpecialtyMaps(){
             Special(19,"Cardboard001.pbr",Uses(3));Special(22,"Cardboard.jpg",Uses(3));
             Special(20,"Metal048A.pbr",Uses(5));Special(23,"Gold.jpg",Uses(5));

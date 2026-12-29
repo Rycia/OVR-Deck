@@ -26,20 +26,22 @@ partial class Deck {
     }
     partial class Stereo {
         // A single mipmapped silk-screen atlas. All module geometry stays resident on the GPU.
-        public static Bitmap Print(){
-            var b=new Bitmap(4096,2048);
+        public static Bitmap Print(Section panel=null){
+            var b=panel==null?new Bitmap(4096,2048):new Bitmap(2048,1024);
             using(var g=Graphics.FromImage(b)){
                 g.Clear(Color.Black);
                 g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
                 g.SmoothingMode=SmoothingMode.AntiAlias;
-                g.TranslateTransform(2048,1024);g.ScaleTransform(4,4);
+                g.TranslateTransform(b.Width/2,b.Height/2);g.ScaleTransform(b.Width/1024,b.Width/1024);
+                string left=panel==null?"A":Rack.Tag(panel.left),right=panel==null?"B":Rack.Tag(panel.right);
                 foreach(Module m in booth.modules){
+                    if(panel!=null&&m!=booth.modules[panel.template])continue;
                     float mid=m.offset;
                     using(var printing=new Pen(Color.FromArgb(138,138,138),.65f)){
                         if(m is MixerModule){
                             foreach(int sign in new[]{-1,1}){
                                 g.DrawLine(printing,sign*43,-129,sign*43,88);
-                                Label(g,sign*32,80,sign<0?"A":"B",7);
+                                Label(g,sign*32,80,sign<0?left:right,7);
                                 Label(g,sign*32,-78,"dB",5);
                             }
                             Label(g,0,87,"BROWSE",6);
@@ -56,7 +58,7 @@ partial class Deck {
                             g.DrawLine(printing,mid-113,154,mid-113,166);
                         }
                     }
-                    Label(g,mid,153,m.title,15);
+                    Label(g,mid,153,panel==null?m.title:Rack.Label(panel.node).ToUpperInvariant(),15);
                     Label(g,mid,169,m is PlayerModule?"O V R    /    P L A Y E R":"O V R    /    M A S T E R",5);
                     foreach(Part p in m.parts){
                         float u=p.cx,v=p.cy;
@@ -79,10 +81,10 @@ partial class Deck {
                                 Label(g,u+25,v+69,"+",8);Label(g,u+25,v-69,"−",8);
                                 Label(g,u+25,v,"0",7);
                             }
-                            else Label(g,u+(p.ch==1?36:-36),v-32,p.ch==1?"A":"B",12);
+                            else Label(g,u+(p.ch==1?36:-36),v-32,p.ch==1?left:right,12);
                         }
                         if(p.kind==Motion.Cross){
-                            Label(g,u,v+35,"A      MIX      B",10);
+                            Label(g,u,v+35,left+"      MIX      "+right,10);
                             using(var pen=new Pen(Color.FromArgb(195,195,195),.85f)){
                                 for(int k=-8;k<=8;k++){
                                     float x=u+k*p.range/16;

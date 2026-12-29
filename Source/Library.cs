@@ -28,17 +28,19 @@ partial class Deck {
         static readonly System.Collections.Concurrent.ConcurrentQueue<Action> pending=new System.Collections.Concurrent.ConcurrentQueue<Action>();
         public bool enabled;
         string Selected {get{return selection>=0&&selection<matches.Count?matches[selection]:null;}}
-        static void Change(){alignDirty=dirty=PlayerA.screenDirty=PlayerB.screenDirty=true;}
+        static void Change(){alignDirty=dirty=true;foreach(var p in players)p.screenDirty=true;}
         static void Post(Action work){pending.Enqueue(work);}
         static readonly StringComparer cmp=StringComparer.OrdinalIgnoreCase;
         static int scanVersion;
         public static void Start(string directory){
             config=Path.Combine(directory,"Library.xml");
             PlayerA.enabled=PlayerB.enabled=true;
+            XElement saved=null;Plan layout=new Plan();
             RefreshOutputs();
             try{
                 if(File.Exists(config)){
-                    var doc=XElement.Load(config);
+                    var doc=saved=XElement.Load(config);
+                    try{layout=Plan.Read(doc.Element("modules"));}catch(Exception){Console.WriteLine("Invalid modules. Using Beginner.");}
                     PlayerA.enabled=doc.Attribute("internalB")==null||((bool?)doc.Attribute("internal")??true);
                     PlayerB.enabled=(bool?)doc.Attribute("internalB")??true;
                     stream=(string)doc.Attribute("stream")??"";
@@ -70,8 +72,8 @@ partial class Deck {
                 }
             }catch(Exception ex){notice="Could not read Library.xml";Console.WriteLine(ex.Message);config=null;}
             if(useMusic&&Directory.Exists(bundled)&&!roots.Contains(bundled,cmp))roots.Insert(0,bundled);
-            if(PlayerA.enabled)PlayerA.Activate();
-            if(PlayerB.enabled)PlayerB.Activate();
+            try{Configure(layout,saved);}
+            catch(FormatException ex){Console.WriteLine("Invalid deck preferences. "+ex.Message);Configure(layout);}
             if(roots.Count>0)Scan();
         }
         static bool AllowedPath(string path){
@@ -83,7 +85,7 @@ partial class Deck {
                 var doc=new XElement("library",new XAttribute("music",useMusic),new XAttribute("internal",PlayerA.enabled),new XAttribute("internalB",PlayerB.enabled),
                     new XAttribute("stream",stream),new XAttribute("phones",headphones),
                     new XAttribute("split",split),new XAttribute("monitorLevel",phonesLevel),new XAttribute("cueMix",cueMix),
-                    new XAttribute("outputA",PlayerA.endpoint),new XAttribute("outputB",PlayerB.endpoint),
+                    players.Select(p=>new XAttribute("output"+p.letter,p.endpoint)),Rack.plan.Xml(),
                     players.Select(p=>new XAttribute("ear"+p.letter,p.ear)),
                     players.Select(p=>new XAttribute("keyLock"+p.letter,p.keyLock)),
                     players.Select(p=>new XAttribute("roomy"+p.letter,p.roomy)),
@@ -232,13 +234,14 @@ partial class Deck {
             if(id==336){exclusions=!exclusions;rootPage=0;Change();return;}
             if(id==351){CycleKey();return;}
             if(id==349||id==350){CycleFilter(id==349);return;}
-            if(id>=339){AudioClick(id);return;}
+            if(id>=339&&id<=348){AudioClick(id);return;}
             if(choosing){FolderAction(id);return;}
-            if(id==317||id==318){current=id==317?PlayerA:PlayerB;Change();return;}
+            if(id==317||id==318||id>=352&&id<=355){current=Rack.Custom?Rack.deck[id<=318?id-316:id-349]:id==317?PlayerA:PlayerB;Change();return;}
             if(id==319){RefreshOutputs();return;}
             if(id==326||id==327){SwitchOutput(id==326?-1:1);return;}
             if(id==320){Folders(null);return;}
             if(id==300){
+                if(channel>2)return;
                 if(playing||loading){notice="Pause Deck "+letter+" and wait for loading to finish.";return;}
                 booth.Cancel();enabled=!enabled;
                 if(enabled)Activate();else Deactivate();
@@ -269,7 +272,7 @@ partial class Deck {
             if(id==316)Move(10);
             Change();
         }
-        static void Fit(Graphics g,string s,int x,int y,int w,int h,int size,Color tint){
+        public static void Fit(Graphics g,string s,int x,int y,int w,int h,int size,Color tint){
             using(var font=Typefaces.Screen(size,g.VisibleClipBounds.Width>801))
             using(var brush=new SolidBrush(tint))
             using(var f=new StringFormat{LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap})
@@ -279,8 +282,11 @@ partial class Deck {
             panelScroll=false;
             if(audioPage){AudioPaint(g);return;}
             if(choosing){FolderPaint(g);return;}
-            Button(g,317,41,115,100,"A",channel==1);Button(g,318,150,115,100,"B",channel==2);
-            Button(g,300,265,115,345,"Deck "+letter+(enabled?"   /   Internal":"   /   MIDI"),enabled);
+            if(Rack.Custom){
+                for(int i=0;i<players.Count;i++){var t=players[i];Button(g,t.channel<=2?316+t.channel:349+t.channel,41+63*i,115,57,t.letter,t==this);}
+            }else{Button(g,317,41,115,100,"A",channel==1);Button(g,318,150,115,100,"B",channel==2);}
+            if(channel>2)Text(g,"Internal",461,130,23,mint,true);
+            else Button(g,300,Rack.Custom?426:265,115,Rack.Custom?184:345,Rack.Custom?(enabled?"Internal":"MIDI"):"Deck "+letter+(enabled?"   /   Internal":"   /   MIDI"),enabled);
             Button(g,339,1046,713,190,"Audio");
             if(!enabled){
                 Text(g,"MIDI controller only",50,260,35,mint,true);

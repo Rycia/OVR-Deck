@@ -101,7 +101,7 @@ partial class Deck {
         }
         bool loaded;
         [DllImport(DLL)] static extern int Draw([In] Vertex[] button,int count,
-            [In] Vector3[] left,[In] Vector3[] right,[In] Frame[] frames,[In] Vector4[] controls,[In] int[] ends,int mask,[In] int[] rects,int lod,out Stats report);
+            [In] Vector3[] left,[In] Vector3[] right,[In] Frame[] frames,[In] Vector4[] controls,[In] int[] ends,int mask,[In] int[] rects,int lod,out Stats report,[In] Vector4[] rack,int sections);
         [DllImport(DLL)] static extern int ReadPixels([Out] int[] pixels);
         [DllImport(DLL)] static extern void Stop();
         [DllImport(DLL)] static extern int ResizeEyes(int n,int height,int aa,int filter,out IntPtr texture);
@@ -196,7 +196,7 @@ partial class Deck {
         public double? fixtureTime;
         static readonly System.Diagnostics.Stopwatch handClock=System.Diagnostics.Stopwatch.StartNew();
         public void Render(Vertex[] button,int count,Rig[] rigs,Frame[] frames,int[] ends,int mask,int[] rects,int lod) {
-            if(count!=0){
+            if(count!=0&&!Rack.Custom){
                 booth.Animate();
                 PlayerA.UploadPlayer(booth.anim);
                 PlayerB.UploadPlayer(booth.anim);
@@ -215,16 +215,30 @@ partial class Deck {
             // The fourth vector of the first module block is reserved for hands.
             booth.anim[67]=handStyles[appliedHand].Material(fixtureTime??handClock.Elapsed.TotalSeconds);
             booth.anim[67].W=tinted?1:0;
-            booth.anim[57].W=count==0||settings.rhythm==0?0:settings.rhythm==1?
-                Math.Max(PlayerA.Meter(),PlayerB.Meter()):Math.Max(PlayerA.BeatLight(),PlayerB.BeatLight());
-            bool changed=applied[0]!=settings.skinA||applied[1]!=settings.skinMixer||applied[2]!=settings.skinB;
-            ApplyFinish(0,settings.skinA);ApplyFinish(1,settings.skinMixer);ApplyFinish(2,settings.skinB);
+            booth.anim[57].W=count==0||settings.rhythm==0?0:LocalPlayer.Rhythm(settings.rhythm==1);
+            bool rebuilt=rackVersion!=Rack.revision;
+            if(rebuilt){
+                ResetRack();rackVersion=Rack.revision;
+                foreach(var section in Rack.sections)using(var map=Stereo.Print(section))UploadMap(map,116+section.index);
+                LocalPlayer.ResetDisplays();
+            }
+            bool changed=rebuilt;
+            for(int i=0;i<9;i++){
+                int id=bankIds[i],index=Rack.plan.order.Contains(id)?Rack.Style(id):0;
+                if(applied[i]!=index)changed=true;
+                ApplyFinish(i,index);
+            }
             if(changed)SpecialtyMaps();
             MaintainMaps();
             booth.anim[58].Z=count!=0&&(mask&7)!=0?GlowMode():0;
+            booth.anim[76]=new Vector4(Rack.Extra,0,0,0);
+            if(Rack.Custom){
+                if(count!=0&&(mask&8)!=0)BuildPackets();
+                booth.anim[58].Z=0;
+            }
             Marshal.ThrowExceptionForHR(Draw(loaded?null:button,count,
                 (mask&16)!=0?rigs[0].joints:null,
-                (mask&32)!=0?rigs[1].joints:null,frames,booth.anim,ends,mask,rects,lod,out stats));
+                (mask&32)!=0?rigs[1].joints:null,frames,booth.anim,ends,mask,rects,lod,out stats,packets,Rack.sections.Count));
             if(count!=0)loaded=true;
         }
         public int[] Capture(){

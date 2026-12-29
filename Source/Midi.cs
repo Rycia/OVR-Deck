@@ -72,7 +72,7 @@ partial class Deck {
         }
         public static void RefreshPlayerLamps(){ReadLamps();}
         static void ReadLamps(){
-            foreach(Part p in booth.all)if(p.feedback!=null&&!(IsLocal(p.ch)))
+            foreach(Part p in booth.Live)if(p.ch<=2&&p.feedback!=null&&!IsLocal(p.ch))
                 p.lit=Target(p)==0&&Volatile.Read(ref lamps[(DeckNo(p)-1)*128+p.code])!=0;
         }
         static bool firstInput;
@@ -108,7 +108,7 @@ partial class Deck {
             if(side==1){
                 TempoFeed.Reset();
                 Array.Clear(lamps,0,lamps.Length);
-                foreach(Part p in booth.all)if(!IsLocal(p.ch))p.lit=false;
+                foreach(Part p in booth.Live)if(p.ch<=2&&!IsLocal(p.ch))p.lit=false;
             }
         }
         public static void ClickPort(int id){

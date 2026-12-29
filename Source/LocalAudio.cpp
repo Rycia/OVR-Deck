@@ -341,7 +341,9 @@ EXPORT HRESULT DefaultOutput(wchar_t* name,int capacity){
     CoTaskMemFree(id);return hr;
 }
 EXPORT void LocalDial(Player* p,int index,int value){
-    if(index>=0&&index<5)p->clip->strip.dials[index].store(std::clamp(value,0,127),std::memory_order_relaxed);
+    if(index==15)p->clip->strip.depth.store(std::clamp(value,0,2));
+    else if(index>=5&&index<15)p->clip->strip.buses[index/5-1].dials[index%5].store(std::clamp(value,0,127));
+    else if(index>=0&&index<5)p->clip->strip.dials[index].store(std::clamp(value,0,127),std::memory_order_relaxed);
 }
 EXPORT HRESULT LocalSeek(Player* p,int frame,int play,const wchar_t* endpoint,int start,int end){
     if(start<0||end<start||unsigned(end)>p->clip->frames()||(end&&frame>=end))return E_INVALIDARG;

@@ -56,7 +56,7 @@ partial class Deck {
         static int Near(Vector3 palm){
             Vector3 p=palm-center;
             float side=Vector3.Dot(p,x);
-            float dx=Math.Abs(side)-RailX,dy=Math.Max(0,Math.Abs(Vector3.Dot(p,y))-RailHalf);
+            float dx=Math.Abs(side)-(RailX+Rack.Extra),dy=Math.Max(0,Math.Abs(Vector3.Dot(p,y))-RailHalf);
             float dz=Vector3.Dot(p,z)-RailZ;
             return dx*dx+dy*dy+dz*dz<=.063f*.063f?(side<0?-1:1):0;
         }
@@ -543,7 +543,7 @@ partial class Deck {
         Console.WriteLine("Waiting for tracking. Open OVR Deck in SteamVR for settings.");
         while(!quit && !stopRequest.WaitOne(0)) {
             if(!paused)pace.Wait();
-            if(!probe){PlayerA.Tick(clock.ElapsedMilliseconds);PlayerB.Tick(clock.ElapsedMilliseconds);LocalPlayer.TickPreparation(clock.ElapsedMilliseconds);}
+            if(!probe){LocalPlayer.UpdateAll(clock.ElapsedMilliseconds);}
             if(probe && surface!=null && surface.size>0 && frames==12 && !probeChanged && !steady){
                 probeChanged=true;
                 settings.aa=2;settings.resolution=50;
@@ -563,7 +563,7 @@ partial class Deck {
             }
             VREvent_t ev=new VREvent_t();
             for(int e=0;e<64&&vr.PollNextEvent(ref ev,(uint)Marshal.SizeOf(typeof(VREvent_t)));e++) {
-                PlayerA.KeyEvent((EVREventType)ev.eventType);PlayerB.KeyEvent((EVREventType)ev.eventType);
+                LocalPlayer.Events((EVREventType)ev.eventType);
                 reset.Event((EVREventType)ev.eventType,clock.ElapsedMilliseconds);
                 if(ev.trackedDeviceIndex==0&&ev.eventType>=100&&ev.eventType<=102){
                     if(ev.eventType==(uint)EVREventType.VREvent_TrackedDeviceActivated)connected=false;
@@ -892,7 +892,7 @@ partial class Deck {
                 if(vr==null || error!=0) throw new Exception("Start SteamVR with your headset connected. "+error);
                 try { Run(vr); }
                 finally {
-                    CaptureHands(0);booth.Cancel();PlayerA.Close();PlayerB.Close();Midi.Close(0);Midi.Close(1);
+                    CaptureHands(0);booth.Cancel();LocalPlayer.CloseAll();Midi.Close(0);Midi.Close(1);
                     if(panel!=0)overlay.DestroyOverlay(panel);
                     foreach(var id in layers) if(id!=0) overlay.DestroyOverlay(id);
                     if(surface!=null)surface.Dispose();else ResetGPU();

@@ -16,7 +16,7 @@ partial class Deck {
     static string logs=Path.Combine(dataDir,"Logs");
     static string prefs=Path.Combine(dataDir,"Settings.txt");
     static ulong panel,thumb;
-    enum DashboardTab { Graphics, Hands, Other, Console, MIDI, Controls, Stats, Library }
+    enum DashboardTab { Graphics, Hands, Other, Console, MIDI, Controls, Stats, Library, Modules }
     static DashboardTab tab=DashboardTab.Graphics;
     static bool dirty=true,reposition;
     static readonly string dashboardVersion=FileVersionInfo.GetVersionInfo(typeof(Deck).Assembly.Location).FileVersion;
@@ -139,7 +139,7 @@ partial class Deck {
         VREvent_t ev=new VREvent_t();
         for(int e=0;e<64&&overlay.PollNextOverlayEvent(panel,ref ev,(uint)Marshal.SizeOf(typeof(VREvent_t)));e++){
             var type=(EVREventType)ev.eventType;
-            PlayerA.KeyEvent(type);PlayerB.KeyEvent(type);
+            LocalPlayer.Events(type);
             if(type==EVREventType.VREvent_OverlayShown)dirty=true;
             if(type!=EVREventType.VREvent_MouseButtonDown && type!=EVREventType.VREvent_MouseMove)continue;
             var mouse=ev.data.mouse;
@@ -153,6 +153,7 @@ partial class Deck {
         bool result=reposition;reposition=false;return result;
     }
     static void Click(int id){
+        if(id>=60000&&id<60100){EditRack(id);return;}
         if(id==220){graphicsPage=4;return;}
         if(id>=221&&id<=225)draft.environment=id-221;
         if(id==226||id==227)draft.advanced=id-226;
@@ -177,17 +178,27 @@ partial class Deck {
         if(id>=400&&id<=403){skinTarget=id-400;skinPage=0;return;}
         if(id>=410&&id<410+skins.Count){
             if(!skins[id-410].Supports(skinTarget))return;
+            if(choosingFinish){
+                if(picked==1)draft.skinA=id-410;
+                else if(picked==2)draft.skinB=id-410;
+                else if(picked==7)draft.skinMixer=id-410;
+                else{Rack.skin[picked]=skins[id-410].id;LocalPlayer.SaveRack();}
+                choosingFinish=false;
+            }else{
             if(skinTarget==0||skinTarget==3)draft.skinA=id-410;
             if(skinTarget==1||skinTarget==3)draft.skinMixer=id-410;
             if(skinTarget==2||skinTarget==3)draft.skinB=id-410;
+            if(skinTarget==3&&Rack.Custom){foreach(int n in Rack.plan.order)Rack.skin[n]=skins[id-410].id;LocalPlayer.SaveRack();}
+            }
         }
         if(id>=180&&id<=182){graphicsPage=id-180;return;}
         if(id==183||id==184){handPage=id-183;return;}
         if(id==130){tab=DashboardTab.Graphics;graphicsPage=2;return;}
         if(id==131){monitor.Export();return;}
         if(id>=140&&id<=164)SetQuality(id);
-        if(id>=300&&id<=351){current.LibraryClick(id);return;}
-        if(id>=0 && id<=(int)DashboardTab.Library){
+        if(id>=300&&id<=351||id>=352&&id<=355){current.LibraryClick(id);return;}
+        if(id>=0 && id<=(int)DashboardTab.Modules){
+            choosingFinish=false;rackMessage="";
             Midi.Home();tab=(DashboardTab)id;
             if(status=="Recenter on dashboard close")status="";
             return;
@@ -266,7 +277,8 @@ partial class Deck {
         var b=new Bitmap(1280,800);targets.Clear();
         using(var g=Graphics.FromImage(b)){
             Header(g);
-            if(tab==DashboardTab.Library)current.LibraryPaint(g);
+            if(tab==DashboardTab.Modules)RackPanel(g);
+            else if(tab==DashboardTab.Library)current.LibraryPaint(g);
             else if(tab==DashboardTab.Graphics)GraphicsPanel(g);
             else if(tab==DashboardTab.Hands)HandPanel(g);
             else if(tab==DashboardTab.Stats)monitor.Paint(g);
@@ -421,7 +433,7 @@ partial class Deck {
         Click(Hit(1090,60));
         using(var b=Paint())if(tab!=DashboardTab.Console || Hit(1200,60)!=44 || Hit(155,710)!=43)
             throw new Exception("Console controls");
-        Click(Hit(860,60));
+        Click(Hit(801,60));
         using(var b=Paint())b.Save(FileAt("Midi.png"),ImageFormat.Png);
         if(targets.ContainsKey(72)||targets.ContainsKey(105)||targets.ContainsKey(120))throw new Exception("None exposed MIDI controls");
         Click(104);

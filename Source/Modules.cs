@@ -11,6 +11,7 @@ partial class Deck {
         public readonly int ch,code;
         public readonly string label,group,key,feedback;
         public readonly float cx,cy,w,h,top,range,defaultValue;
+        public Section section;
         public int slot,inkSlot,owner=-1;
         public float value,depth;
         public bool held,lit;
@@ -91,7 +92,7 @@ partial class Deck {
     class Booth {
         public readonly Module[] modules={new PlayerModule(1,"DECK   A",-290,10),new MixerModule(),new PlayerModule(2,"DECK   B",290,11)};
         public readonly List<Part> all=new List<Part>();
-        public readonly Vector4[] anim=new Vector4[76];
+        public readonly Vector4[] anim=new Vector4[77];
         public Action<int> send;
         class Finger {
             public Part part;
@@ -113,17 +114,17 @@ partial class Deck {
             if(last>=56)throw new Exception("Control buffer full");
         }
         public void Release(int hand){
-            if(this==booth){PlayerA.ReleaseScreen(hand);PlayerB.ReleaseScreen(hand);}
+            if(this==booth){LocalPlayer.ReleaseAll(hand);}
             Finger f=fingers[hand];Part p=f.part;
             if(p!=null){
-                if(p.held)send(p.Message(0));
+                if(p.held)Emit(p,0);
                 p.depth=0;p.owner=-1;p.held=false;f.part=null;
             }
             f.armed=false;f.tracked=false;anim[60+hand]=anim[62+hand]=Vector4.Zero;
         }
         public bool Holding(int hand){
             Finger f=fingers[hand];
-            return (this==booth&&(PlayerA.ScreenHeld(hand)||PlayerB.ScreenHeld(hand)))||f.part!=null&&(f.part.kind!=Motion.Key||f.capture!=0);
+            return (this==booth&&LocalPlayer.Held(hand))||f.part!=null&&(f.part.kind!=Motion.Key||f.capture!=0);
         }
         public void Cancel(){Release(0);Release(1);}
         static int Method(Part p){
@@ -142,13 +143,17 @@ partial class Deck {
             hit=origin+dir*dist;
             return true;
         }
+        public List<Part> Live {get{return this==booth&&Rack.Custom?Rack.live:all;}}
+        void Emit(Part p,int value){
+            if(p.section!=null)Rack.Dispatch(p,value);else send(p.Message(value));
+        }
         Part Aim(int hand,Vector3 origin,Vector3 dir,bool pointing){
             Vector3 point;
             bool landed=Plane(origin,dir,0,out point)&&Math.Abs(point.Y)<=190&&
-                Math.Abs(point.X-290*Math.Max(-1,Math.Min(1,(int)Math.Round(point.X/290))))<=140;
-            if(!landed)landed=Plane(origin,dir,-61,out point)&&Math.Abs(point.X)<=470&&Math.Abs(point.Y)<=205;
+                Math.Abs(point.X)<=430+Rack.Extra*1000;
+            if(!landed)landed=Plane(origin,dir,-61,out point)&&Math.Abs(point.X)<=470+Rack.Extra*1000&&Math.Abs(point.Y)<=205;
             Part hit=null;
-            foreach(Part p in all){
+            foreach(Part p in Live){
                 Vector3 face;
                 float height=p.top-p.depth;
                 if((!landed||height>point.Z)&&Plane(origin,dir,height,out face)&&p.Inside(face)){
@@ -191,8 +196,7 @@ partial class Deck {
             f.last=tip;f.stamp=now;f.tracked=true;f.origin=origin;f.up=up;f.click=click;f.grip=grip;
             anim[60+hand]=anim[62+hand]=Vector4.Zero;
             if(f.part==null){
-                if(this==booth&&((PlayerA.enabled&&PlayerA.Point(hand,ray,dir,pointing,edge==1,click))|
-                                  (PlayerB.enabled&&PlayerB.Point(hand,ray,dir,pointing,edge==1,click)))){
+                if(this==booth&&LocalPlayer.PointAll(hand,ray,dir,pointing,edge==1,click)){
                     f.armed=false;return;
                 }
                 Part candidate=Aim(hand,ray,dir,pointing);
@@ -208,7 +212,7 @@ partial class Deck {
                     if(tip.Z>23)f.armed=true;
                     if(!continuous||!f.armed||Vector3.DistanceSquared(tip,prior)>55*55)return;
                     candidate=null;start=tip;edge=0;
-                    foreach(Part q in all){
+                    foreach(Part q in Live){
                         if(Method(q)!=0&&!(q.kind==Motion.Key&&settings.buttons==2))continue;
                         if(q.owner!=-1||tip.Z>q.top||prior.Z<=q.top||!q.Inside(tip))continue;
                         // Resolve contact at the crossing, including diagonal strokes.
@@ -239,11 +243,11 @@ partial class Deck {
                 if(p.depth<3){f.began=now;return;}
                 if(p.held)return;
                 if(p.code==38){
-                    if(all.Exists(t=>t.ch==p.ch&&t.code==36&&t.lit)){Release(hand);return;}
+                    if(Live.Exists(t=>t.ch==p.ch&&t.code==36&&t.lit)){Release(hand);return;}
                     if(now-f.began<650)return;
                 }
                 p.flashUntil=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/6;
-                p.held=true;send(p.Message(127));return;
+                p.held=true;Emit(p,127);return;
             }
             // Reset only an existing capture. Rebase the drag so the old offset
             // and smoothing history cannot pull the control back next frame.
@@ -253,7 +257,7 @@ partial class Deck {
                 f.rebase=true;
                 f.resumeAt=now+(p.kind==Motion.Jog?0:settings.resetDelayMs);
                 // A jog sends relative steps, never an absolute position.
-                if(p.kind!=Motion.Jog)send(p.Message((int)Math.Round(p.value*127)));
+                if(p.kind!=Motion.Jog)Emit(p,(int)Math.Round(p.value*127));
             }
             Vector3 pos=physical?tip:origin;
             if(f.rebase){
@@ -287,19 +291,19 @@ partial class Deck {
                 float nextAngle=f.original+Follow(f,raw,dt)*jogScales[settings.jogGain];
                 float motion=nextAngle-p.value;p.value=nextAngle;
                 if(this==booth&&IsLocal(p.ch)){
-                    (p.ch==1?PlayerA:PlayerB).Jog(motion,dt);
+                    (Rack.Custom?Rack.deck[p.ch]:p.ch==1?PlayerA:PlayerB).Jog(motion,dt);
                     return;
                 }
                 f.turn+=motion*32;
                 int step=Math.Max(-63,Math.Min(63,(int)f.turn));
-                if(step!=0){send(p.Message(step&127));f.turn-=step;}
+                if(step!=0){Emit(p,step&127);f.turn-=step;}
                 return;
             }
             raw=Math.Min(1-f.original,Math.Max(-f.original,raw));
             float next=f.original+Follow(f,raw,dt);
             if((p.kind!=Motion.Vertical||p.code==24)&&Math.Abs(next-.5f)<.024f)next=.5f;
             int value=(int)Math.Round(next*127);
-            if(value!=(int)Math.Round(p.value*127))send(p.Message(value));
+            if(value!=(int)Math.Round(p.value*127))Emit(p,value);
             p.value=next;
         }
 

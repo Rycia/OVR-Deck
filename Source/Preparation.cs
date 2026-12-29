@@ -60,7 +60,7 @@ partial class Deck {
         }
         string OnAir(){
             if(!enabled||!playing||song==null||endpoint!=""||ProgramLevel()<=.01f||
-                Midi.ExternalMaster&&!(PlayerA.enabled&&PlayerB.enabled))return null;
+                !Rack.Custom&&Midi.ExternalMaster&&!(PlayerA.enabled&&PlayerB.enabled))return null;
             return song.path;
         }
         static void Accumulate(string path,int ms){
@@ -69,13 +69,15 @@ partial class Deck {
             total+=ms;
             if(total>=10000)MarkPlayed(path);else elapsedOnAir[path]=total;
         }
-        // Sample once per frame for the pair. Never count a duplicated track twice.
+        // Sample once per frame across the rack. Never count a duplicated track twice.
         public static void TickPreparation(long ms){
             long delta=ms-lastProgramTick;lastProgramTick=ms;
             if(delta<=0||delta>500||upcoming.Count==0)return;
-            string a=PlayerA.OnAir(),b=PlayerB.OnAir();
-            Accumulate(a,(int)delta);
-            if(!cmp.Equals(a,b))Accumulate(b,(int)delta);
+            for(int i=0;i<players.Count;i++){
+                string path=players[i].OnAir();if(path==null)continue;
+                int j=0;while(j<i&&!cmp.Equals(players[j].OnAir(),path))j++;
+                if(j==i)Accumulate(path,(int)delta);
+            }
         }
         void PrepareAction(int id){
             if(id==90){
@@ -186,8 +188,8 @@ partial class Deck {
                 bool active=cmp.Equals(path,highlighted);
                 bool ok=catalog.TryGetValue(path,out item)&&item.unavailable==null;
                 if(active)valid=ok;
-                string loaded=(PlayerA.song!=null&&cmp.Equals(PlayerA.song.path,path)?"A":"")+
-                              (PlayerB.song!=null&&cmp.Equals(PlayerB.song.path,path)?"B":"");
+                string loaded="";
+                foreach(var p in players)if(p.song!=null&&cmp.Equals(p.song.path,path))loaded+=p.letter;
                 var box=new Rectangle(12,y,776,52);keys[110+k]=box;
                 Tile(g,box,active?(ok?Accent:Color.DimGray):panelColor,4);
                 Color fg=active&&ok?ink:ok?Color.White:mutedTrack;
